@@ -47,7 +47,10 @@ export default function CartPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight text-black sm:text-3xl">
+      <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">
+        GADE — Your bag
+      </p>
+      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">
         Your cart
       </h1>
 

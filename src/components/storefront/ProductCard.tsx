@@ -51,11 +51,11 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
         <p className="text-[10px] font-semibold tracking-[0.22em] text-medium-grey uppercase">
           {product.category.name}
         </p>
-        <h3 className="text-sm font-medium text-black group-hover:underline group-hover:underline-offset-4">
+        <h3 className="text-sm font-medium text-black">
           {product.name}
         </h3>
         <p className="mt-auto pt-1.5 text-sm text-charcoal">
-          {price !== null ? formatPKR(price) : "—"}
+          {price !== null ? formatPKR(price) : "Unavailable"}
         </p>
       </div>
     </Link>

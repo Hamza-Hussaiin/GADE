@@ -25,7 +25,13 @@ export default function StoreHeader({
   const iconButtonClass =
     "relative flex h-9 w-9 items-center justify-center text-charcoal transition-colors duration-200 hover:text-black";
   return (
-    <header className="sticky top-0 z-40 border-b border-charcoal/15 bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40">
+      <div className="bg-black px-5 py-2 text-center">
+        <p className="text-[10px] font-semibold tracking-[0.28em] text-white uppercase">
+          More for less · Cash on delivery · Nationwide shipping
+        </p>
+      </div>
+      <div className="border-b border-charcoal/15 bg-white/95 backdrop-blur-sm">
       <div className="relative mx-auto flex w-full max-w-6xl items-center gap-3 px-5 py-2.5 sm:px-10">
         <nav aria-label="Shop" className="hidden flex-1 items-center gap-6 md:flex">
           <Link
@@ -67,7 +73,8 @@ export default function StoreHeader({
         </div>
       </div>
 
-      <nav aria-label="Shop" className="border-t border-charcoal/10 md:hidden">
+      </div>
+      <nav aria-label="Shop" className="border-b border-charcoal/15 bg-white md:hidden">
         <ul className="mx-auto flex w-full max-w-6xl items-center gap-6 overflow-x-auto px-5 py-2">
           <li>
             <Link

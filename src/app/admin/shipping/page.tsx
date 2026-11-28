@@ -5,7 +5,7 @@ import * as orders from "@/server/services/orders";
 import { formatPKR } from "@/lib/money";
 import ShippingForms from "./ShippingForms";
 
-export const metadata: Metadata = { title: "Shipping & checkout — GADE Admin" };
+export const metadata: Metadata = { title: "Shipping and checkout · GADE Admin" };
 
 /** Shipping zones + checkout settings (FR-CHK-2, FR-CHK-4, FR-CHK-7). */
 export default async function AdminShippingPage() {
@@ -19,7 +19,7 @@ export default async function AdminShippingPage() {
   return (
     <div>
       <h1 className="text-xl font-semibold text-black">Shipping &amp; checkout</h1>
-      <p className="mt-2 max-w-2xl text-sm text-grey">
+      <p className="mt-2 max-w-2xl text-sm text-medium-grey">
         Delivery fees come from zones: a city zone beats a province zone, which beats the
         nationwide fallback. Amounts are entered in rupees and stored as paisa.
       </p>
@@ -27,7 +27,7 @@ export default async function AdminShippingPage() {
       <section className="mt-8">
         <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Zones</h2>
         {zones.length === 0 ? (
-          <p className="mt-3 text-sm text-grey">No zones yet — delivery is free until you add one.</p>
+          <p className="mt-3 text-sm text-medium-grey">No zones yet. Delivery is free until you add one.</p>
         ) : (
           <ul className="mt-3 divide-y divide-charcoal/20 border border-charcoal/30">
             {zones.map((zone) => (

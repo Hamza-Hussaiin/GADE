@@ -44,7 +44,7 @@ export default async function VerifyEmailPage({
             <>
               <h1 className={headingClass}>Email verified</h1>
               <p className="mt-3 mb-6 text-sm text-charcoal">
-                Thank you — your email address is now verified.
+                Thank you. Your email address is now verified.
               </p>
             </>
           ) : (
@@ -52,7 +52,7 @@ export default async function VerifyEmailPage({
               <h1 className={headingClass}>Link not valid</h1>
               <p className="mt-3 mb-6 text-sm text-charcoal">
                 This verification link has expired or was already used.
-                You can still sign in and order — email verification is
+                You can still sign in and order. Email verification is
                 optional.
               </p>
             </>

@@ -56,14 +56,13 @@ export default async function HomePage() {
   // Phase-aware home (M3): when the phase is `live`, `/` becomes the
   // storefront home; while `coming_soon`, the Phase 1 page below
   // renders exactly as approved. The database setting (brand.phase)
-  // is the source of truth; the proxy's transports — the `gade_phase`
-  // cookie the Brand Settings admin mirrors on save, and the
-  // SITE_PHASE override — resolve the same way here so the home page
-  // and the proxy can never disagree about the phase.
+  // is the source of truth; the proxy's only transport — the
+  // `gade_phase` cookie (Brand Settings mirror / eye-icon preview) —
+  // resolves the same way here so the home page and the proxy can
+  // never disagree about the phase.
   const cookieStore = await cookies();
   const transportPhase = resolvePhase({
     cookiePhase: cookieStore.get("gade_phase")?.value,
-    envPhase: process.env.SITE_PHASE,
   });
   if (brand.phase === "live" || transportPhase === "live") {
     return <StoreHome />;

@@ -133,7 +133,8 @@ export default function CheckoutPage() {
   if (cart.length === 0) {
     return (
       <div className="rise mx-auto w-full max-w-3xl py-8">
-        <h1 className="text-2xl font-semibold text-black">Checkout</h1>
+        <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">GADE — Almost there</p>
+      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">Checkout</h1>
         <p className="mt-4 text-sm text-grey">Your cart is empty.</p>
         <Link href="/shop" className="mt-6 inline-block border border-black px-5 py-2 text-sm text-black">
           Continue shopping
@@ -151,7 +152,8 @@ export default function CheckoutPage() {
 
   return (
     <div className="rise mx-auto w-full max-w-5xl py-2">
-      <h1 className="text-2xl font-semibold text-black">Checkout</h1>
+      <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">GADE — Almost there</p>
+      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">Checkout</h1>
       <form onSubmit={place} className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px]">
         <div className="space-y-8">
           <section>
@@ -231,7 +233,7 @@ export default function CheckoutPage() {
           </section>
         </div>
 
-        <aside className="h-fit border border-charcoal/40 bg-light-grey p-5">
+        <aside className="h-fit border border-charcoal/15 bg-white p-6">
           <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Order summary</h2>
           <ul className="mt-4 space-y-3 text-sm text-charcoal">
             {data.lines.map((l) => (
@@ -250,7 +252,7 @@ export default function CheckoutPage() {
             {quote && quote.codFeePaisa > 0 && (
               <div className="flex justify-between"><dt>COD fee</dt><dd>{formatPKR(quote.codFeePaisa)}</dd></div>
             )}
-            <div className="flex justify-between border-t border-charcoal/40 pt-3 text-base font-semibold text-black">
+            <div className="flex justify-between bg-black px-3 py-2.5 text-base font-semibold text-white">
               <dt>Total</dt><dd>{quote ? formatPKR(quote.totalPaisa) : "—"}</dd>
             </div>
           </dl>

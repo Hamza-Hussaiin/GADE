@@ -6,20 +6,22 @@ import { getCurrentUser } from "@/server/auth/session";
 import { resolvePermissions } from "@/server/auth/permissions";
 import BrandLogo from "@/components/brand/BrandLogo";
 import LogoutButton from "@/components/auth/LogoutButton";
+import AdminNav, { type AdminNavIcon } from "@/components/admin/AdminNav";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Admin shell + guard (M1). Every /admin page passes through here:
+ * Admin shell + guard (M1, redesigned 2026-11-29). Every /admin page
+ * passes through here:
  *
- * - no valid session (including sessions of suspended/deactivated
- *   users — session validation rejects those on every request) →
- *   /login;
+ * - no valid session → /login;
  * - `mustChangePassword` → /change-password, before anything else;
  * - customers → /account (admin is staff/super_admin only).
  *
  * Individual pages add their own `requirePermission(...)` checks.
- * Navigation links are shown only for sections the user may open.
+ * Navigation shows only sections the user may open, in a black
+ * sidebar with icons and active highlighting (a horizontal scroll
+ * row on mobile). Page content animates in with the `rise` utility.
  */
 export default async function AdminLayout({
   children,
@@ -38,61 +40,60 @@ export default async function AdminLayout({
   const brand = await getBrand();
   const permissions = resolvePermissions(user);
 
-  const navItems: Array<{ href: string; label: string; show: boolean }> = [
-    { href: "/admin", label: "Dashboard", show: true },
-    { href: "/admin/brand", label: "Brand settings", show: permissions["brand.manage"] },
-    { href: "/admin/categories", label: "Categories", show: permissions["categories.manage"] },
-    { href: "/admin/products", label: "Products", show: permissions["catalog.manage"] },
-    { href: "/admin/inventory", label: "Inventory", show: permissions["inventory.manage"] },
-    { href: "/admin/orders", label: "Orders", show: permissions["orders.view"] },
-    { href: "/admin/shipping", label: "Shipping & checkout", show: permissions["settings.manage"] },
-    { href: "/admin/staff", label: "Staff", show: permissions["staff.manage"] },
+  const navItems: Array<{
+    href: string;
+    label: string;
+    icon: AdminNavIcon;
+    show: boolean;
+  }> = [
+    { href: "/admin", label: "Dashboard", icon: "dashboard", show: true },
+    { href: "/admin/orders", label: "Orders", icon: "orders", show: permissions["orders.view"] },
+    { href: "/admin/products", label: "Products", icon: "products", show: permissions["catalog.manage"] },
+    { href: "/admin/categories", label: "Categories", icon: "categories", show: permissions["categories.manage"] },
+    { href: "/admin/inventory", label: "Inventory", icon: "inventory", show: permissions["inventory.manage"] },
+    { href: "/admin/shipping", label: "Shipping", icon: "shipping", show: permissions["settings.manage"] },
+    { href: "/admin/brand", label: "Brand settings", icon: "brand", show: permissions["brand.manage"] },
+    { href: "/admin/staff", label: "Staff", icon: "staff", show: permissions["staff.manage"] },
     {
       href: "/admin/audit",
       label: "Audit log",
+      icon: "audit",
       // Audit log is Super Admin only (TRACK.md), never delegable.
       show: user.role === "super_admin" && permissions["audit.view"],
     },
   ];
+  const visibleNav = navItems
+    .filter((item) => item.show)
+    .map(({ href, label, icon }) => ({ href, label, icon }));
 
   return (
-    <div className="fade-in flex min-h-screen flex-col bg-light-grey text-charcoal">
-      <header className="border-b border-charcoal/40 bg-white">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-5 py-4 sm:px-10">
-          <div className="flex items-center justify-between">
-            <Link href="/admin" aria-label="GADE admin home" className="flex items-center gap-3">
-              <BrandLogo logoSrc={brand.logoSrc} priority className="h-8 sm:h-9" />
-              <span className="border-l border-charcoal/30 pl-3 text-sm font-medium tracking-wide text-black uppercase">
-                Admin
-              </span>
-            </Link>
-            <div className="flex items-center gap-4">
-              <span className="hidden text-sm text-medium-grey sm:block">
-                {user.email}
-              </span>
-              <LogoutButton />
-            </div>
+    <div className="fade-in min-h-screen bg-light-grey text-charcoal lg:grid lg:grid-cols-[248px_1fr]">
+      <aside className="bg-black text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-1 lg:pb-3">
+          <Link href="/admin" aria-label="GADE admin home" className="flex items-center gap-3">
+            <BrandLogo logoSrc={brand.logoSrc} priority className="h-8 sm:h-9" />
+            <span className="border-l border-white/25 pl-3 text-[11px] font-semibold tracking-[0.25em] text-light-grey uppercase">
+              Admin
+            </span>
+          </Link>
+          <div className="lg:hidden">
+            <LogoutButton />
           </div>
-          <nav aria-label="Admin">
-            <ul className="flex flex-wrap gap-x-5 gap-y-1">
-              {navItems
-                .filter((item) => item.show)
-                .map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      className="text-sm text-charcoal transition-colors duration-200 hover:text-black"
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-          </nav>
         </div>
-      </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-10">
-        {children}
+        <p className="hidden px-5 pb-1 text-xs text-light-grey lg:block">
+          {user.name} · {user.role === "super_admin" ? "Super Admin" : "Staff"}
+        </p>
+        <div className="lg:flex-1 lg:overflow-y-auto">
+          <AdminNav items={visibleNav} />
+        </div>
+        <div className="hidden border-t border-white/15 px-5 py-4 lg:block">
+          <p className="mb-3 truncate text-xs text-light-grey">{user.email}</p>
+          <LogoutButton />
+        </div>
+      </aside>
+
+      <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-5 py-8 sm:px-10">
+        <div className="rise">{children}</div>
       </main>
     </div>
   );

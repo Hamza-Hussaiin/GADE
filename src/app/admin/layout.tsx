@@ -41,6 +41,9 @@ export default async function AdminLayout({
   const navItems: Array<{ href: string; label: string; show: boolean }> = [
     { href: "/admin", label: "Dashboard", show: true },
     { href: "/admin/brand", label: "Brand settings", show: permissions["brand.manage"] },
+    { href: "/admin/categories", label: "Categories", show: permissions["categories.manage"] },
+    { href: "/admin/products", label: "Products", show: permissions["catalog.manage"] },
+    { href: "/admin/inventory", label: "Inventory", show: permissions["inventory.manage"] },
     { href: "/admin/staff", label: "Staff", show: permissions["staff.manage"] },
     {
       href: "/admin/audit",

@@ -1,0 +1,360 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { getCurrentUser } from "@/server/auth/session";
+import { hasPermission } from "@/server/auth/permissions";
+import * as catalog from "@/server/services/catalog";
+import { formatPKR } from "@/lib/money";
+import {
+  buttonClass,
+  cardClass,
+  formErrorClass,
+  headingClass,
+  inputClass,
+  labelClass,
+  noticeClass,
+  secondaryButtonClass,
+} from "@/components/forms";
+import ProductFields from "../ProductFields";
+import {
+  addVariantAction,
+  deleteProductImageAction,
+  moveProductImageAction,
+  updateProductAction,
+  updateVariantAction,
+  uploadProductImageAction,
+} from "../actions";
+
+export const metadata: Metadata = {
+  title: "Edit product",
+  description: "Edit a GADE product.",
+};
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Product edit (M2): details form, per-variant edit forms (stock is
+ * read-only here — it moves only through Inventory), add-variant form
+ * (initial stock via the inventory service), and image management
+ * (upload, ordering, delete). Guarded by `catalog.manage`.
+ */
+export default async function AdminEditProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ notice?: string; error?: string }>;
+}) {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  const { id } = await params;
+  const { notice, error } = await searchParams;
+
+  if (!hasPermission(user, "catalog.manage")) {
+    return (
+      <div>
+        <h1 className={headingClass}>Edit product</h1>
+        <p className={`${formErrorClass} mt-6`} role="alert">
+          You do not have permission to manage the catalog (catalog.manage).
+        </p>
+      </div>
+    );
+  }
+
+  const product = await catalog.getProductAdmin(id);
+  if (!product) {
+    notFound();
+  }
+  const categories = await catalog.listCategories(false);
+
+  return (
+    <div>
+      <h1 className={headingClass}>{product.name}</h1>
+      <p className="mt-2 text-sm text-medium-grey">
+        <Link href="/admin/products" className="underline underline-offset-4">
+          Back to products
+        </Link>{" "}
+        · storefront: /shop/{product.slug}
+      </p>
+
+      {notice ? (
+        <p className={`${noticeClass} mt-6`} role="status">
+          {notice}
+        </p>
+      ) : null}
+      {error ? (
+        <p className={`${formErrorClass} mt-6`} role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <section className={`${cardClass} mt-8`} aria-label="Product details">
+        <h2 className="text-lg font-semibold text-black">Details</h2>
+        <form action={updateProductAction} className="mt-4">
+          <input type="hidden" name="id" value={product.id} />
+          <ProductFields
+            categories={categories}
+            product={product}
+            idPrefix="edit"
+          />
+          <div className="mt-5">
+            <button type="submit" className={buttonClass}>
+              Save details
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className={`${cardClass} mt-8`} aria-label="Variants">
+        <h2 className="text-lg font-semibold text-black">Variants</h2>
+        <p className="mt-1 text-sm text-medium-grey">
+          Stock is shown for reference and changes only on the{" "}
+          <Link href="/admin/inventory" className="underline underline-offset-4">
+            Inventory page
+          </Link>
+          .
+        </p>
+        <div className="mt-4 flex flex-col gap-4">
+          {product.variants.map((variant) => (
+            <form
+              key={variant.id}
+              action={updateVariantAction}
+              className="grid gap-3 border border-charcoal/20 p-4 sm:grid-cols-6"
+            >
+              <input type="hidden" name="productId" value={product.id} />
+              <input type="hidden" name="variantId" value={variant.id} />
+              <div className="sm:col-span-2">
+                <label htmlFor={`sku-${variant.id}`} className={labelClass}>
+                  SKU
+                </label>
+                <input
+                  id={`sku-${variant.id}`}
+                  name="sku"
+                  defaultValue={variant.sku}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor={`size-${variant.id}`} className={labelClass}>
+                  Size
+                </label>
+                <input
+                  id={`size-${variant.id}`}
+                  name="size"
+                  defaultValue={variant.size ?? ""}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor={`colour-${variant.id}`} className={labelClass}>
+                  Colour
+                </label>
+                <input
+                  id={`colour-${variant.id}`}
+                  name="colour"
+                  defaultValue={variant.colour ?? ""}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor={`price-${variant.id}`} className={labelClass}>
+                  Price (PKR)
+                </label>
+                <input
+                  id={`price-${variant.id}`}
+                  name="price"
+                  inputMode="decimal"
+                  defaultValue={(variant.pricePaisa / 100).toString()}
+                  className={inputClass}
+                />
+                <p className="mt-1 text-xs text-medium-grey">
+                  {formatPKR(variant.pricePaisa)}
+                </p>
+              </div>
+              <div>
+                <span className={labelClass}>Stock</span>
+                <p className="border border-charcoal/10 bg-light-grey px-3 py-2 text-sm">
+                  {variant.stock}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 sm:col-span-6">
+                <label className="flex items-center gap-2 text-sm text-charcoal">
+                  <input
+                    type="checkbox"
+                    name="active"
+                    defaultChecked={variant.isActive}
+                  />
+                  Variant active
+                </label>
+                <button type="submit" className={secondaryButtonClass}>
+                  Save variant
+                </button>
+              </div>
+            </form>
+          ))}
+        </div>
+
+        <form
+          action={addVariantAction}
+          className="mt-6 grid gap-3 border border-charcoal/20 p-4 sm:grid-cols-6"
+        >
+          <input type="hidden" name="productId" value={product.id} />
+          <h3 className="text-sm font-medium text-black sm:col-span-6">
+            Add a variant
+          </h3>
+          <div className="sm:col-span-2">
+            <label htmlFor="new-sku" className={labelClass}>
+              SKU
+            </label>
+            <input id="new-sku" name="sku" required className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="new-size" className={labelClass}>
+              Size
+            </label>
+            <input id="new-size" name="size" className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="new-colour" className={labelClass}>
+              Colour
+            </label>
+            <input id="new-colour" name="colour" className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="new-price" className={labelClass}>
+              Price (PKR)
+            </label>
+            <input
+              id="new-price"
+              name="price"
+              required
+              inputMode="decimal"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="new-stock" className={labelClass}>
+              Initial stock
+            </label>
+            <input
+              id="new-stock"
+              name="stock"
+              type="number"
+              min={0}
+              defaultValue={0}
+              className={inputClass}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-4 sm:col-span-6">
+            <label className="flex items-center gap-2 text-sm text-charcoal">
+              <input type="checkbox" name="active" defaultChecked />
+              Variant active
+            </label>
+            <button type="submit" className={buttonClass}>
+              Add variant
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className={`${cardClass} mt-8`} aria-label="Images">
+        <h2 className="text-lg font-semibold text-black">Images</h2>
+        {product.images.length > 0 ? (
+          <ul className="mt-4 grid gap-4 sm:grid-cols-3">
+            {product.images.map((image, index) => (
+              <li key={image.id} className="border border-charcoal/20 p-3">
+                <div className="relative aspect-square bg-light-grey">
+                  <Image
+                    src={image.url}
+                    alt={image.alt}
+                    fill
+                    className="object-cover"
+                  />
+                </div>
+                <p className="mt-2 truncate text-xs text-medium-grey">
+                  {image.url}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <form action={moveProductImageAction}>
+                    <input type="hidden" name="productId" value={product.id} />
+                    <input type="hidden" name="imageId" value={image.id} />
+                    <input type="hidden" name="direction" value="-1" />
+                    <button
+                      type="submit"
+                      disabled={index === 0}
+                      className={secondaryButtonClass}
+                    >
+                      Earlier
+                    </button>
+                  </form>
+                  <form action={moveProductImageAction}>
+                    <input type="hidden" name="productId" value={product.id} />
+                    <input type="hidden" name="imageId" value={image.id} />
+                    <input type="hidden" name="direction" value="1" />
+                    <button
+                      type="submit"
+                      disabled={index === product.images.length - 1}
+                      className={secondaryButtonClass}
+                    >
+                      Later
+                    </button>
+                  </form>
+                  <form action={deleteProductImageAction}>
+                    <input type="hidden" name="productId" value={product.id} />
+                    <input type="hidden" name="imageId" value={image.id} />
+                    <button type="submit" className={secondaryButtonClass}>
+                      Delete
+                    </button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-medium-grey">
+            No images yet — the storefront shows a monochrome placeholder
+            until the first image is uploaded.
+          </p>
+        )}
+        <form
+          action={uploadProductImageAction}
+          encType="multipart/form-data"
+          className="mt-5 flex flex-col gap-3"
+        >
+          <input type="hidden" name="productId" value={product.id} />
+          <div>
+            <label htmlFor="product-image" className={labelClass}>
+              Upload an image (PNG, JPEG or WebP, max 5 MB)
+            </label>
+            <input
+              id="product-image"
+              name="image"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              required
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="product-image-alt" className={labelClass}>
+              Alt text (blank = product name)
+            </label>
+            <input
+              id="product-image-alt"
+              name="alt"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <button type="submit" className={buttonClass}>
+              Upload image
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}

@@ -1,7 +1,8 @@
 /**
- * Seed — slices S0.3 + M1.
+ * Seed — slices S0.3 + M1 + M2/M3.
  *
- * Creates the default site settings and, when SUPER_ADMIN_EMAIL and
+ * Creates the default site settings and the sample catalog (categories,
+ * products, variants, opening stock), and, when SUPER_ADMIN_EMAIL and
  * SUPER_ADMIN_PASSWORD are set in the environment, the first Super Admin.
  * Safe to re-run: settings are upserted and an existing Super Admin email
  * is left untouched.
@@ -13,6 +14,10 @@
  */
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/server/auth/password";
+import {
+  SAMPLE_CATEGORIES,
+  SAMPLE_PRODUCTS,
+} from "../src/server/services/sample-catalog";
 
 const prisma = new PrismaClient();
 
@@ -36,6 +41,92 @@ const DEFAULT_SETTINGS: ReadonlyArray<{ key: string; value: unknown }> = [
   { key: "coming_soon.notify_form", value: false },
 ];
 
+/**
+ * Catalog seed (M2/M3): the two root categories and the sample
+ * products, imported from the same SAMPLE_CATALOG the no-database
+ * storefront fallback serves, so both stores are identical. Idempotent
+ * by slug/SKU. Opening stock is written as an "initial" StockMovement
+ * plus the variant stock update — the same invariant the inventory
+ * service keeps (the ledger sums to the stock).
+ */
+async function seedCatalog(): Promise<void> {
+  for (const category of SAMPLE_CATEGORIES) {
+    await prisma.category.upsert({
+      where: { slug: category.slug },
+      create: {
+        name: category.name,
+        slug: category.slug,
+        sortOrder: category.sortOrder,
+        isActive: category.isActive,
+      },
+      update: {},
+    });
+  }
+
+  let variantCount = 0;
+  for (const product of SAMPLE_PRODUCTS) {
+    const category = await prisma.category.findUnique({
+      where: { slug: product.category.slug },
+    });
+    if (!category) continue;
+    const row = await prisma.product.upsert({
+      where: { slug: product.slug },
+      create: {
+        name: product.name,
+        slug: product.slug,
+        description: product.description,
+        fabric: product.fabric,
+        careNotes: product.careNotes,
+        sizeGuide: product.sizeGuide,
+        categoryId: category.id,
+        isActive: product.isActive,
+        createdAt: new Date(product.createdAt),
+      },
+      update: {},
+    });
+    for (const variant of product.variants) {
+      const created = await prisma.productVariant.upsert({
+        where: { sku: variant.sku },
+        create: {
+          productId: row.id,
+          sku: variant.sku,
+          size: variant.size,
+          colour: variant.colour,
+          pricePaisa: variant.pricePaisa,
+          isActive: variant.isActive,
+        },
+        update: {},
+      });
+      variantCount += 1;
+      if (variant.stock > 0) {
+        const movements = await prisma.stockMovement.count({
+          where: { variantId: created.id },
+        });
+        if (movements === 0) {
+          await prisma.$transaction([
+            prisma.stockMovement.create({
+              data: {
+                variantId: created.id,
+                delta: variant.stock,
+                reason: "initial",
+                note: "Seed opening stock",
+              },
+            }),
+            prisma.productVariant.update({
+              where: { id: created.id },
+              data: { stock: variant.stock },
+            }),
+          ]);
+        }
+      }
+    }
+  }
+  console.log(
+    `Seeded catalog: ${SAMPLE_CATEGORIES.length} categories, ` +
+      `${SAMPLE_PRODUCTS.length} products, ${variantCount} variants.`,
+  );
+}
+
 async function main(): Promise<void> {
   for (const setting of DEFAULT_SETTINGS) {
     await prisma.siteSetting.upsert({
@@ -45,6 +136,8 @@ async function main(): Promise<void> {
     });
   }
   console.log(`Seeded ${DEFAULT_SETTINGS.length} default site settings.`);
+
+  await seedCatalog();
 
   const email = process.env.SUPER_ADMIN_EMAIL;
   const password = process.env.SUPER_ADMIN_PASSWORD;

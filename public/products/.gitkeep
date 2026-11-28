@@ -1,0 +1,2 @@
+Product images uploaded through the catalog admin (M2) are stored in
+this directory by src/server/services/catalog.ts (saveProductImage).

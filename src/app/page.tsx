@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { cookies } from "next/headers";
 import { getBrand } from "@/server/services/brand";
+import { resolvePhase } from "@/lib/site";
 import BrandLogo from "@/components/brand/BrandLogo";
 import SocialIcons from "@/components/brand/SocialIcons";
 import WhatsAppLink from "@/components/brand/WhatsAppLink";
+import StoreHome from "@/components/storefront/StoreHome";
 
 /**
  * Phase 1 — Coming Soon page (FR-P1-1 to FR-P1-8).
@@ -49,6 +52,22 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   const brand = await getBrand();
+
+  // Phase-aware home (M3): when the phase is `live`, `/` becomes the
+  // storefront home; while `coming_soon`, the Phase 1 page below
+  // renders exactly as approved. The database setting (brand.phase)
+  // is the source of truth; the proxy's transports — the `gade_phase`
+  // cookie the Brand Settings admin mirrors on save, and the
+  // SITE_PHASE override — resolve the same way here so the home page
+  // and the proxy can never disagree about the phase.
+  const cookieStore = await cookies();
+  const transportPhase = resolvePhase({
+    cookiePhase: cookieStore.get("gade_phase")?.value,
+    envPhase: process.env.SITE_PHASE,
+  });
+  if (brand.phase === "live" || transportPhase === "live") {
+    return <StoreHome brand={brand} />;
+  }
 
   return (
     <div className="fade-in flex min-h-screen flex-col bg-light-grey text-charcoal">

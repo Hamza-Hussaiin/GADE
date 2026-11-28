@@ -63,6 +63,9 @@ model User {
   authTokens  AuthToken[]
   auditLogs   AuditLog[]   @relation("AuditActor")
 
+  stockMovements StockMovement[]
+  reviews        Review[]
+
   @@map("users")
 }
 
@@ -135,6 +138,147 @@ model SiteSetting {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("site_settings")
+}
+
+/* ------------------------------------------------------------------ */
+/* Catalog (M2) + storefront (M3).                                     */
+/*                                                                     */
+/* Money is ALWAYS integer paisa (`pricePaisa`). Stock on a variant    */
+/* changes ONLY through the inventory service                          */
+/* (src/server/services/inventory.ts), which writes a StockMovement    */
+/* for every change in the same transaction.                           */
+/* ------------------------------------------------------------------ */
+
+enum StockMovementReason {
+  initial
+  adjustment
+  order
+  release
+  return
+}
+
+enum ReviewStatus {
+  pending
+  approved
+  rejected
+}
+
+/// A product category. Categories form a tree via `parentId`
+/// (root categories: Clothing, Accessories).
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  parentId  String?  @map("parent_id")
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+/// A sellable product. Variants carry SKU, price and stock; the product
+/// itself carries the shared copy (description, fabric, care, sizing).
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String
+  fabric      String?
+  careNotes   String?  @map("care_notes")
+  sizeGuide   String?  @map("size_guide")
+  categoryId  String   @map("category_id")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  category Category        @relation(fields: [categoryId], references: [id])
+  variants ProductVariant[]
+  images   ProductImage[]
+  reviews  Review[]
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+/// One purchasable variant of a product (a size/colour combination).
+/// `pricePaisa` is integer paisa — never a float, never rupees.
+model ProductVariant {
+  id         String  @id @default(cuid())
+  productId  String  @map("product_id")
+  sku        String  @unique
+  size       String?
+  colour     String?
+  pricePaisa Int     @map("price_paisa")
+  stock      Int     @default(0)
+  isActive   Boolean @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  movements StockMovement[]
+
+  @@index([productId])
+  @@map("product_variants")
+}
+
+/// A product photograph. Product photographs are the only coloured
+/// content on the site (palette rule); everything else is monochrome.
+model ProductImage {
+  id        String @id @default(cuid())
+  productId String @map("product_id")
+  url       String
+  alt       String
+  sortOrder Int    @default(0) @map("sort_order")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+/// Append-only stock ledger. Every change to `ProductVariant.stock`
+/// goes through the inventory service and lands here in the same
+/// transaction, so the ledger always sums to the variant's stock.
+model StockMovement {
+  id        String              @id @default(cuid())
+  variantId String              @map("variant_id")
+  delta     Int
+  reason    StockMovementReason
+  note      String?
+  actorId   String?             @map("actor_id")
+  createdAt DateTime            @default(now()) @map("created_at")
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  actor   User?          @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([variantId, createdAt])
+  @@map("stock_movements")
+}
+
+/// A customer review. Display-only in M3: the storefront shows approved
+/// reviews; writing and moderation arrive with M6 / reviews.moderate.
+model Review {
+  id        String       @id @default(cuid())
+  productId String       @map("product_id")
+  userId    String?      @map("user_id")
+  rating    Int
+  body      String
+  photoUrl  String?      @map("photo_url")
+  status    ReviewStatus @default(pending)
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([productId, status])
+  @@map("reviews")
 }
 
 /// Versioned brand assets (ARCHITECTURE.md 7.1: `brand_assets`).

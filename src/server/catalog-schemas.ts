@@ -1,0 +1,102 @@
+import { z } from "zod";
+import { slugify } from "@/lib/slug";
+
+/**
+ * Catalog admin form validation (M2). Pure Zod schemas, shared by the
+ * admin Server Actions and unit tests — the same pattern as
+ * src/server/auth/validation.ts. Prices cross the form boundary in
+ * RUPEES (what a human types) and are converted to integer paisa by
+ * the actions via parseRupeesToPaisa before reaching the service.
+ */
+
+const nameSchema = z
+  .string()
+  .trim()
+  .min(2, "Enter a name (at least 2 characters).")
+  .max(120, "Name is too long.");
+
+const slugSchema = z
+  .string()
+  .trim()
+  .transform((value) => slugify(value))
+  .refine(
+    (value) => value.length >= 2,
+    "Enter a slug (letters, numbers and dashes).",
+  );
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, "Text is too long.")
+    .transform((value) => (value === "" ? null : value));
+
+export const categorySchema = z.object({
+  name: nameSchema,
+  slug: slugSchema,
+  parentId: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? null : value)),
+  sortOrder: z.coerce
+    .number("Sort order must be a number.")
+    .int("Sort order must be a whole number.")
+    .min(0, "Sort order cannot be negative.")
+    .max(9999),
+  isActive: z.boolean(),
+});
+export type CategoryInput = z.infer<typeof categorySchema>;
+
+export const productSchema = z.object({
+  name: nameSchema,
+  slug: slugSchema,
+  description: z
+    .string()
+    .trim()
+    .min(10, "Enter a description (at least 10 characters).")
+    .max(4000, "Description is too long."),
+  fabric: optionalText(200),
+  careNotes: optionalText(1000),
+  sizeGuide: optionalText(1000),
+  categoryId: z.string().trim().min(1, "Choose a category."),
+  isActive: z.boolean(),
+});
+export type ProductInput = z.infer<typeof productSchema>;
+
+/** One variant row of the admin product form (price still in rupees). */
+export const variantFormSchema = z.object({
+  sku: z
+    .string()
+    .trim()
+    .min(2, "Enter a SKU.")
+    .max(60, "SKU is too long.")
+    .transform((value) => value.toUpperCase()),
+  size: optionalText(40),
+  colour: optionalText(40),
+  /** Integer paisa, converted from the rupees field by the action. */
+  pricePaisa: z
+    .number("Enter a price.")
+    .int("Price must be a whole number of paisa.")
+    .positive("Price must be more than zero."),
+  initialStock: z.coerce
+    .number("Initial stock must be a number.")
+    .int("Initial stock must be a whole number.")
+    .min(0, "Initial stock cannot be negative.")
+    .max(100000),
+  isActive: z.boolean(),
+});
+export type VariantFormInput = z.infer<typeof variantFormSchema>;
+
+/** Variant edit (no initial stock — stock moves via inventory only). */
+export const variantEditSchema = variantFormSchema.omit({ initialStock: true });
+export type VariantEditInput = z.infer<typeof variantEditSchema>;
+
+export const stockAdjustSchema = z.object({
+  variantId: z.string().trim().min(1, "Choose a variant."),
+  delta: z.coerce
+    .number("Enter a stock change.")
+    .int("Stock change must be a whole number.")
+    .refine((value) => value !== 0, "Stock change cannot be zero."),
+  note: optionalText(300),
+});
+export type StockAdjustInput = z.infer<typeof stockAdjustSchema>;

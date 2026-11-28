@@ -54,8 +54,14 @@ export default async function AdminDashboardPage() {
     {
       title: "Catalog",
       description: "Categories, products, variants and inventory.",
-      milestone: "M2",
+      href: "/admin/products",
       show: permissions["catalog.manage"] || permissions["categories.manage"],
+    },
+    {
+      title: "Inventory",
+      description: "Stock levels, adjustments, movement history and low-stock alerts.",
+      href: "/admin/inventory",
+      show: permissions["inventory.manage"],
     },
     {
       title: "Orders",

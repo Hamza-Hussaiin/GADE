@@ -66,8 +66,14 @@ export default async function AdminDashboardPage() {
     {
       title: "Orders",
       description: "View and process orders, confirm COD, cancel and refund.",
-      milestone: "M4",
+      href: "/admin/orders",
       show: permissions["orders.view"],
+    },
+    {
+      title: "Shipping & checkout",
+      description: "Delivery zones and fees, COD fee, free-delivery threshold and guest checkout.",
+      href: "/admin/shipping",
+      show: permissions["settings.manage"],
     },
     {
       title: "Analytics",

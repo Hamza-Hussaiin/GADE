@@ -36,12 +36,12 @@ function collectSources(dir: string): string[] {
   return files;
 }
 
-describe("Coming Soon page copy (client-approved design)", () => {
+describe("Coming Soon page copy (owner-approved)", () => {
   it("contains the exact copy, in the design's order", () => {
     const heading = pageSource.indexOf("COMING SOON");
     const tagline = pageSource.indexOf("MORE FOR LESS.");
     const supporting = pageSource.indexOf(
-      "A new perspective on everyday fashion.",
+      "Quality you'd expect. Prices you'll appreciate.",
     );
     const copyright = pageSource.indexOf("© 2026 GADE. All rights reserved.");
 
@@ -53,9 +53,9 @@ describe("Coming Soon page copy (client-approved design)", () => {
     expect(supporting).toBeLessThan(copyright);
   });
 
-  it("does not use the superseded PRD supporting line", () => {
+  it("does not use the superseded design supporting line", () => {
     expect(pageSource).not.toContain(
-      "Quality you'd expect. Prices you'll appreciate.",
+      "A new perspective on everyday fashion.",
     );
   });
 });

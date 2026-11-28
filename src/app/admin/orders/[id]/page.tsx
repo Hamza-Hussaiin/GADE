@@ -15,7 +15,7 @@ import { formatPKR } from "@/lib/money";
 import { toWaMe } from "@/lib/pk";
 import TransitionPanel from "./TransitionPanel";
 
-export const metadata: Metadata = { title: "Order — GADE Admin" };
+export const metadata: Metadata = { title: "Order · GADE Admin" };
 
 /** Admin order detail (FR-ORD-4, FR-ORD-5, FR-ORD-11, FR-ORD-12). */
 export default async function AdminOrderPage({
@@ -101,7 +101,7 @@ export default async function AdminOrderPage({
           <ul className="mt-3 space-y-2 text-sm text-grey">
             {order.events.map((event) => (
               <li key={event.id}>
-                {event.createdAt.toLocaleString("en-PK", { timeZone: "Asia/Karachi" })} —{" "}
+                {event.createdAt.toLocaleString("en-PK", { timeZone: "Asia/Karachi" })} ·{" "}
                 {ORDER_STATUS_LABELS[event.toStatus as OrderStatusValue]}
                 {event.note ? ` · ${event.note}` : ""}
               </li>

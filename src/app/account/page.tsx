@@ -9,7 +9,7 @@ import {
   MailIcon,
   PackageIcon,
 } from "@/components/icons";
-import { cardClass, eyebrowClass, headingClass } from "@/components/forms";
+import { cardClass } from "@/components/forms";
 
 export const metadata: Metadata = {
   title: "My account",
@@ -69,12 +69,29 @@ export default async function AccountPage() {
     },
   ];
 
+  const initial = (user.name.trim()[0] ?? "G").toUpperCase();
+
   return (
     <div className="rise mx-auto w-full max-w-3xl py-2">
-      <p className={eyebrowClass}>GADE · Account</p>
-      <h1 className={`${headingClass} mt-2`}>Hello, {firstName}</h1>
+      <div className="flex items-center gap-4 bg-black px-6 py-6 sm:gap-5 sm:px-8 sm:py-7">
+        <span
+          aria-hidden="true"
+          className="flex h-13 w-13 shrink-0 items-center justify-center bg-white text-lg font-extrabold text-black sm:h-14 sm:w-14"
+        >
+          {initial}
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold tracking-[0.3em] text-light-grey uppercase">
+            GADE · Account
+          </p>
+          <h1 className="mt-1 truncate text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            Hello, {firstName}
+          </h1>
+          <p className="mt-0.5 truncate text-sm text-light-grey">{user.email}</p>
+        </div>
+      </div>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {actions.map(({ href, Icon, title, text }) => (
           <Link
             key={href}

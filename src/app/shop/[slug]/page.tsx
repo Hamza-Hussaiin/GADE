@@ -93,29 +93,44 @@ export default async function ProductPage({
             <ProductPurchase variants={product.variants} />
           </div>
 
-          <div className="mt-8 flex flex-col gap-5 text-sm text-charcoal">
+          <div className="mt-8 text-sm leading-6 text-charcoal">
             <p>{product.description}</p>
-            {product.fabric ? (
-              <p>
-                <span className="font-medium text-black">Fabric: </span>
-                {product.fabric}
-              </p>
-            ) : null}
-            {product.careNotes ? (
-              <p>
-                <span className="font-medium text-black">Care: </span>
-                {product.careNotes}
-              </p>
-            ) : null}
-            {product.sizeGuide ? (
-              <p>
-                <span className="font-medium text-black">Size guide: </span>
-                {product.sizeGuide}
-              </p>
-            ) : null}
-            <p className="border border-charcoal/20 bg-white px-4 py-3">
-              {PRODUCT_DELIVERY_RETURNS}
-            </p>
+            <div className="mt-6">
+              {product.fabric ? (
+                <details className="group border-t border-charcoal/15 py-3.5">
+                  <summary className="flex cursor-pointer items-center justify-between text-[11px] font-semibold tracking-[0.2em] text-black uppercase">
+                    Fabric
+                    <span aria-hidden="true" className="text-medium-grey transition-transform duration-200 group-open:rotate-180">▾</span>
+                  </summary>
+                  <p className="pt-3">{product.fabric}</p>
+                </details>
+              ) : null}
+              {product.careNotes ? (
+                <details className="group border-t border-charcoal/15 py-3.5">
+                  <summary className="flex cursor-pointer items-center justify-between text-[11px] font-semibold tracking-[0.2em] text-black uppercase">
+                    Care
+                    <span aria-hidden="true" className="text-medium-grey transition-transform duration-200 group-open:rotate-180">▾</span>
+                  </summary>
+                  <p className="pt-3">{product.careNotes}</p>
+                </details>
+              ) : null}
+              {product.sizeGuide ? (
+                <details className="group border-t border-charcoal/15 py-3.5">
+                  <summary className="flex cursor-pointer items-center justify-between text-[11px] font-semibold tracking-[0.2em] text-black uppercase">
+                    Size guide
+                    <span aria-hidden="true" className="text-medium-grey transition-transform duration-200 group-open:rotate-180">▾</span>
+                  </summary>
+                  <p className="pt-3">{product.sizeGuide}</p>
+                </details>
+              ) : null}
+              <details className="group border-t border-b border-charcoal/15 py-3.5">
+                <summary className="flex cursor-pointer items-center justify-between text-[11px] font-semibold tracking-[0.2em] text-black uppercase">
+                  Delivery &amp; returns
+                  <span aria-hidden="true" className="text-medium-grey transition-transform duration-200 group-open:rotate-180">▾</span>
+                </summary>
+                <p className="pt-3">{PRODUCT_DELIVERY_RETURNS}</p>
+              </details>
+            </div>
           </div>
         </div>
       </div>

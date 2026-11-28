@@ -77,7 +77,7 @@ export default function ProductPurchase({
   return (
     <div>
       <p className="text-xl font-semibold text-black" aria-live="polite">
-        {selected ? formatPKR(selected.pricePaisa) : "—"}
+        {selected ? formatPKR(selected.pricePaisa) : "…"}
       </p>
       <p className="mt-1 text-sm text-medium-grey">
         {selected
@@ -176,7 +176,7 @@ export default function ProductPurchase({
       {added && selected ? (
         <p className="mt-3 text-sm text-charcoal" role="status">
           Added to your cart.{" "}
-          <Link href="/cart" className="font-medium underline underline-offset-4">
+          <Link href="/cart" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
             View cart
           </Link>
         </p>

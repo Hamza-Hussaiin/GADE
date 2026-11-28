@@ -1,18 +1,18 @@
 /**
- * Seed — slice S0.3.
+ * Seed — slices S0.3 + M1.
  *
  * Creates the default site settings and, when SUPER_ADMIN_EMAIL and
  * SUPER_ADMIN_PASSWORD are set in the environment, the first Super Admin.
  * Safe to re-run: settings are upserted and an existing Super Admin email
  * is left untouched.
  *
- * Password hashing here is a PLACEHOLDER: Node's built-in scrypt with a
- * per-user salt, stored as `scrypt:<salt>:<hash>`. Milestone M1 replaces
- * this with argon2id (AGENTS.md section 2.3 / FR-AUTH-2) before any real
- * account can sign in — nothing in Phase 1 authenticates against this hash.
+ * Passwords are hashed with argon2id through the app's own password
+ * module (src/server/auth/password.ts, FR-AUTH-2) — the M1 replacement
+ * for the S0.3 scrypt placeholder. The module has no server-only
+ * imports, so the seed and the app hash identically.
  */
-import { randomBytes, scryptSync } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
+import { hashPassword } from "../src/server/auth/password";
 
 const prisma = new PrismaClient();
 
@@ -35,12 +35,6 @@ const DEFAULT_SETTINGS: ReadonlyArray<{ key: string; value: unknown }> = [
   { key: "contact_email", value: "gade.official01@gmail.com" },
   { key: "coming_soon.notify_form", value: false },
 ];
-
-function hashPasswordPlaceholder(password: string): string {
-  const salt = randomBytes(16).toString("hex");
-  const hash = scryptSync(password, salt, 64).toString("hex");
-  return `scrypt:${salt}:${hash}`;
-}
 
 async function main(): Promise<void> {
   for (const setting of DEFAULT_SETTINGS) {
@@ -73,7 +67,7 @@ async function main(): Promise<void> {
     data: {
       email,
       name: "Super Admin",
-      passwordHash: hashPasswordPlaceholder(password),
+      passwordHash: await hashPassword(password),
       role: "super_admin",
       status: "active",
     },

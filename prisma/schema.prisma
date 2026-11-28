@@ -1,9 +1,11 @@
-// GADE database schema — slice S0.3 (database foundation).
+// GADE database schema — slices S0.3 (database foundation) + M1 (auth).
 //
-// This slice is intentionally minimal: site settings, brand assets, and a
-// first User model so the seed can create the first Super Admin. Milestone
-// M1 extends auth (sessions, staff permissions, 2FA); later milestones add
-// catalog, cart, orders and payments per ARCHITECTURE.md section 9.
+// S0.3 delivered site settings, brand assets, and a first User model so the
+// seed can create the first Super Admin. M1 (Big Slice 2) extends User with
+// auth fields (mobile, email verification, forced password change, last
+// login, TOTP placeholders, staff permission flags) and adds Session,
+// AuditLog and AuthToken models. Later milestones add catalog, cart,
+// orders and payments per ARCHITECTURE.md section 9.
 
 generator client {
   provider = "prisma-client-js"
@@ -26,28 +28,105 @@ enum UserStatus {
   deactivated
 }
 
-/// Minimal user record for the seed (first Super Admin). M1 extends this
-/// with sessions, staff permission flags and 2FA fields.
+enum AuthTokenType {
+  email_verify
+  password_reset
+}
+
+/// A registered account. Customers sign up themselves; staff and Super
+/// Admin accounts are created by the Super Admin (FR-AUTH-1..11).
+/// Staff permission flags live in `permissions` (Json object keyed by
+/// permission name, e.g. { "orders.view": true }); Super Admins hold every
+/// permission implicitly and customers none (see
+/// src/server/auth/permissions.ts).
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique
-  name         String
-  phone        String?
-  passwordHash String?    @map("password_hash")
-  role         Role       @default(customer)
-  status       UserStatus @default(active)
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  id                 String     @id @default(cuid())
+  email              String     @unique
+  name               String
+  mobile             String?
+  passwordHash       String?    @map("password_hash")
+  role               Role       @default(customer)
+  status             UserStatus @default(active)
+  emailVerifiedAt    DateTime?  @map("email_verified_at")
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  lastLoginAt        DateTime?  @map("last_login_at")
+  /// TOTP two-factor (schema only in M1; enrolment UI is a later slice).
+  totpSecret         String?    @map("totp_secret")
+  totpEnabled        Boolean    @default(false) @map("totp_enabled")
+  /// Staff permission flags (Json object). Null = role defaults apply.
+  permissions        Json?
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
 
   brandAssets BrandAsset[]
+  sessions    Session[]
+  authTokens  AuthToken[]
+  auditLogs   AuditLog[]   @relation("AuditActor")
 
   @@map("users")
 }
 
+/// Database-backed session (FR-AUTH-3). Only the SHA-256 hash of the
+/// session token is stored; the raw token lives only in the client's
+/// httpOnly cookie. Validation runs on every request and rejects sessions
+/// whose user is suspended or deactivated, so suspension takes effect
+/// immediately (TRACK.md staff flow, step 5).
+model Session {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  userAgent String?  @map("user_agent")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Append-only audit trail (FR-AUTH / TRACK.md Super Admin flow step 8):
+/// every sensitive change — brand, staff, permissions, settings — records
+/// who, what, when, and the old and new value. Super Admin only.
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?  @map("actor_id")
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  oldValue  Json?    @map("old_value")
+  newValue  Json?    @map("new_value")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}
+
+/// Single-use, hashed tokens for email verification and password reset.
+/// Only the SHA-256 hash is stored; the raw token is sent to the user.
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String        @map("user_id")
+  type      AuthTokenType
+  tokenHash String        @unique @map("token_hash")
+  expiresAt DateTime      @map("expires_at")
+  usedAt    DateTime?     @map("used_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+
 /// Key/value site settings (ARCHITECTURE.md 7.1: `site_settings`).
 /// Known keys: `phase` ("coming_soon" | "live"), `whatsapp_number`,
-/// `whatsapp_prefill`, `instagram_url`, `facebook_url`, `contact`,
-/// `coming_soon.notify_form` (boolean, default off), plus feature flags.
+/// `whatsapp_prefill`, `instagram_url`, `facebook_url`, `contact_email`,
+/// `logo_src`, `coming_soon.notify_form` (boolean, default off), plus
+/// feature flags.
 model SiteSetting {
   id        String   @id @default(cuid())
   key       String   @unique

@@ -132,25 +132,25 @@ export default function CheckoutPage() {
 
   if (cart.length === 0) {
     return (
-      <main className="mx-auto w-full max-w-3xl px-5 py-16 sm:px-10">
+      <div className="rise mx-auto w-full max-w-3xl py-8">
         <h1 className="text-2xl font-semibold text-black">Checkout</h1>
         <p className="mt-4 text-sm text-grey">Your cart is empty.</p>
         <Link href="/shop" className="mt-6 inline-block border border-black px-5 py-2 text-sm text-black">
           Continue shopping
         </Link>
-      </main>
+      </div>
     );
   }
   if (!data) {
     return (
-      <main className="mx-auto w-full max-w-3xl px-5 py-16 sm:px-10">
+      <div className="rise mx-auto w-full max-w-3xl py-8">
         <p className="text-sm text-grey">Preparing your checkout…</p>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-10">
+    <div className="rise mx-auto w-full max-w-5xl py-2">
       <h1 className="text-2xl font-semibold text-black">Checkout</h1>
       <form onSubmit={place} className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px]">
         <div className="space-y-8">
@@ -268,6 +268,6 @@ export default function CheckoutPage() {
           <p className="mt-3 text-xs text-grey">By placing this order you agree to our delivery and returns terms shown on the product pages.</p>
         </aside>
       </form>
-    </main>
+    </div>
   );
 }

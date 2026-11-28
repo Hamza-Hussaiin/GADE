@@ -37,6 +37,7 @@ const ALLOWED_PREFIXES = [
   "/change-password",
   "/verify-email",
   "/account",
+  "/checkout",
 ] as const;
 
 export function proxy(request: NextRequest) {

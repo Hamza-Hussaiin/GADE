@@ -1,5 +1,11 @@
+import { unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { BrandAsset } from "@prisma/client";
 import { getDb } from "@/server/db";
 import { isSitePhase, type SitePhase } from "@/lib/site";
+import { logAudit } from "@/server/auth/audit";
+import { AuthError } from "@/server/auth/permissions";
+import type { BrandSettingsInput } from "@/server/auth/validation";
 
 /**
  * Brand service (slice P1.1, ARCHITECTURE.md section 7).
@@ -8,8 +14,9 @@ import { isSitePhase, type SitePhase } from "@/lib/site";
  * social URLs and the site phase come from the `site_settings` table
  * through this service. Until a database is connected — and whenever a
  * read fails — the typed defaults below are used, so the Phase 1 page
- * always builds and renders. Slice P1.3 adds the admin write path, logo
- * versions in `brand_assets`, and cache revalidation on change.
+ * always builds and renders. The admin write path (settings updates,
+ * logo versions in `brand_assets`, rollback) lives at the bottom of
+ * this file — P1.3, delivered with M1.
  */
 
 export interface BrandData {
@@ -98,4 +105,200 @@ export async function getBrand(): Promise<BrandData> {
   } catch {
     return DEFAULT_BRAND;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Brand Settings admin write path (P1.3, delivered with M1).          */
+/* Every mutation is guarded by `requirePermission("brand.manage")`    */
+/* in the calling Server Action and recorded in the audit log here.    */
+/* ------------------------------------------------------------------ */
+
+/** Logo versions retained per kind (FR-BRAND-6). */
+export const LOGO_VERSIONS_KEPT = 10;
+
+function requireDb() {
+  const db = getDb();
+  if (!db) {
+    throw new AuthError(
+      "UNAVAILABLE",
+      "Brand settings are unavailable until a database is connected.",
+    );
+  }
+  return db;
+}
+
+async function upsertSetting(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  key: string,
+  value: unknown,
+): Promise<void> {
+  await db.siteSetting.upsert({
+    where: { key },
+    create: { key, value: value as object },
+    update: { value: value as object },
+  });
+}
+
+/**
+ * Save the Brand Settings form: WhatsApp number/prefill, social URLs,
+ * contact email and the site phase switch (FR-BRAND-7). Audit-logged
+ * with the old and new values.
+ */
+export async function updateBrandSettings(
+  actorId: string,
+  input: BrandSettingsInput,
+): Promise<void> {
+  const db = requireDb();
+  const before = await getBrand();
+
+  await upsertSetting(db, "whatsapp_number", input.whatsappNumber);
+  await upsertSetting(db, "whatsapp_prefill", input.whatsappPrefill);
+  await upsertSetting(db, "instagram_url", input.instagramUrl);
+  await upsertSetting(db, "facebook_url", input.facebookUrl);
+  await upsertSetting(db, "contact_email", input.contactEmail);
+  await upsertSetting(db, "phase", input.phase);
+
+  await logAudit({
+    actorId,
+    action: "brand.settings.update",
+    entity: "brand",
+    oldValue: {
+      whatsappNumber: before.whatsappNumber,
+      whatsappPrefill: before.whatsappPrefill,
+      instagramUrl: before.instagramUrl,
+      facebookUrl: before.facebookUrl,
+      email: before.email,
+      phase: before.phase,
+    },
+    newValue: { ...input, email: input.contactEmail },
+  });
+}
+
+/** All stored logo versions, newest first. [] without a database. */
+export async function listLogoVersions(): Promise<BrandAsset[]> {
+  const db = getDb();
+  if (!db) {
+    return [];
+  }
+  try {
+    return await db.brandAsset.findMany({
+      where: { kind: "logo" },
+      orderBy: { version: "desc" },
+    });
+  } catch {
+    return [];
+  }
+}
+
+export interface LogoUpload {
+  data: Uint8Array;
+  mime: string;
+  /** File extension without a dot, e.g. "png". */
+  extension: string;
+  width?: number;
+  height?: number;
+}
+
+/** Map a stored logo's public path to its file under `public/`. */
+function publicFilePath(storageKey: string): string {
+  return path.join(process.cwd(), "public", storageKey.replace(/^\//, ""));
+}
+
+/**
+ * Store a new logo version: writes the file under `public/brand/` with
+ * a versioned name, creates the BrandAsset row, makes it the active
+ * logo everywhere (the `logo_src` setting), prunes to the last
+ * LOGO_VERSIONS_KEPT versions, and audit-logs the change.
+ */
+export async function saveLogoUpload(
+  actorId: string,
+  upload: LogoUpload,
+): Promise<BrandAsset> {
+  const db = requireDb();
+
+  const latest = await db.brandAsset.findFirst({
+    where: { kind: "logo" },
+    orderBy: { version: "desc" },
+  });
+  const version = (latest?.version ?? 0) + 1;
+  const storageKey = `/brand/logo-v${version}.${upload.extension}`;
+  await writeFile(publicFilePath(storageKey), upload.data);
+
+  await db.brandAsset.updateMany({
+    where: { kind: "logo" },
+    data: { isActive: false },
+  });
+  const asset = await db.brandAsset.create({
+    data: {
+      kind: "logo",
+      version,
+      storageKey,
+      mime: upload.mime,
+      width: upload.width,
+      height: upload.height,
+      isActive: true,
+      createdBy: actorId,
+    },
+  });
+  await upsertSetting(db, "logo_src", storageKey);
+
+  // Prune old versions (rows + their files), keeping the newest 10.
+  const stale = await db.brandAsset.findMany({
+    where: { kind: "logo" },
+    orderBy: { version: "desc" },
+    skip: LOGO_VERSIONS_KEPT,
+  });
+  for (const old of stale) {
+    await db.brandAsset.delete({ where: { id: old.id } });
+    if (/^\/brand\/logo-v\d+\./.test(old.storageKey)) {
+      await unlink(publicFilePath(old.storageKey)).catch(() => undefined);
+    }
+  }
+
+  await logAudit({
+    actorId,
+    action: "brand.logo.upload",
+    entity: "brand_asset",
+    entityId: asset.id,
+    newValue: { version, storageKey },
+  });
+  return asset;
+}
+
+/**
+ * Roll back to a previously uploaded logo version (FR-BRAND-6):
+ * makes it active and points `logo_src` at it. Audit-logged.
+ */
+export async function rollbackLogo(
+  actorId: string,
+  version: number,
+): Promise<BrandAsset> {
+  const db = requireDb();
+  const asset = await db.brandAsset.findUnique({
+    where: { kind_version: { kind: "logo", version } },
+  });
+  if (!asset) {
+    throw new AuthError("VALIDATION", `Logo version ${version} not found.`);
+  }
+  const before = await getBrand();
+
+  await db.brandAsset.updateMany({
+    where: { kind: "logo" },
+    data: { isActive: false },
+  });
+  const active = await db.brandAsset.update({
+    where: { id: asset.id },
+    data: { isActive: true },
+  });
+  await upsertSetting(db, "logo_src", asset.storageKey);
+
+  await logAudit({
+    actorId,
+    action: "brand.logo.rollback",
+    entity: "brand_asset",
+    entityId: asset.id,
+    oldValue: { logoSrc: before.logoSrc },
+    newValue: { version, storageKey: asset.storageKey },
+  });
+  return active;
 }

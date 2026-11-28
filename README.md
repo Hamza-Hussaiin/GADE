@@ -13,16 +13,34 @@ in `ARCHITECTURE.md`, and the working rules in `AGENTS.md`.
 
 - Node.js 20 or newer
 - pnpm
+- PostgreSQL — **optional for Phase 1**. Without a database the site renders
+  the Coming Soon page with default brand data.
 
 ## Run locally
 
 ```bash
 pnpm install
+cp .env.example .env
 pnpm dev
 ```
 
-Then open http://localhost:3000. At slice S0.1 this shows a scaffold
-placeholder page only — the Coming Soon page arrives in slice P1.2.
+Then open http://localhost:3000 — the Phase 1 Coming Soon page. While the
+phase is `coming_soon`, every other public route redirects to `/`
+(`src/proxy.ts`).
+
+## With a database (optional in Phase 1)
+
+Set `DATABASE_URL` (and, for the first Super Admin, `SUPER_ADMIN_EMAIL` /
+`SUPER_ADMIN_PASSWORD`) in `.env`, then:
+
+```bash
+pnpm db:migrate   # apply the Prisma schema
+pnpm db:seed      # default site settings + first Super Admin
+```
+
+The brand service then reads WhatsApp number, social URLs and the site
+phase from the `site_settings` table; any read failure falls back to the
+defaults in `src/server/services/brand.ts`.
 
 ## Checks
 
@@ -40,9 +58,9 @@ tests exist.
 
 ## Working method
 
-- One short branch per slice, for example `slice/S0.1-repo-tooling`. Nothing
-  goes straight to `main`.
+- One branch per slice; slices are big, phase-sized chunks (owner revision,
+  2026-11-28). Nothing goes straight to `main`.
 - Every slice opens a pull request into `main` and is squash-merged.
 - Every pull request lists the `FR-…` requirement IDs it covers and its test
   results.
-- See TRACK.md for the slice list and statuses.
+- See TRACK.md for the slice list, statuses and decision notes.

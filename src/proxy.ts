@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { resolvePhase } from "./lib/site";
+import { SESSION_COOKIE_NAME } from "./lib/session-cookie";
 
 /**
  * Phase switch (P1.3 basics, FR-P1-8, ARCHITECTURE.md section 6).
@@ -8,16 +9,35 @@ import { resolvePhase } from "./lib/site";
  * Next.js 16 renamed the middleware convention to Proxy: this file is
  * `src/proxy.ts` and exports `proxy`.
  *
- * While the phase is `coming_soon`, every public route other than `/`
- * redirects to `/`. Brand assets (`/brand/…`), API routes, and the staff
- * entry points (`/admin`, `/login`) stay reachable, as do static files
- * (excluded by the matcher and by the extension check below). When the
- * Super Admin flips `site.phase` to `live` (P1.3 admin; the value reaches
- * the proxy through the SITE_PHASE override or the `gade_phase` cookie
- * until then), normal routing applies.
+ * While the phase is `coming_soon`, public routes redirect to `/`,
+ * except the pages that must stay reachable: the Coming Soon page
+ * itself, brand assets, API routes, and the account/admin entry points
+ * (`/login`, `/signup`, `/change-password`, `/verify-email/…`,
+ * `/account`, `/admin/…`) — staff and Super Admin can sign in and work
+ * during Phase 1, and customers can create accounts.
+ *
+ * A request carrying a session cookie is also let through (staff
+ * preview of the storefront). The proxy can only check the cookie's
+ * presence — it runs at the edge without database access; the real
+ * session validation (hash, expiry, user status) happens server-side
+ * on every request (src/server/auth/session.ts), and protected pages
+ * enforce their own guards regardless of this preview pass.
+ *
+ * When `site.phase` is `live` (the value reaches the proxy through the
+ * SITE_PHASE override or the `gade_phase` cookie, which the Brand
+ * Settings admin mirrors on save), normal routing applies.
  */
 
-const ALLOWED_PREFIXES = ["/brand", "/api", "/admin", "/login"] as const;
+const ALLOWED_PREFIXES = [
+  "/brand",
+  "/api",
+  "/admin",
+  "/login",
+  "/signup",
+  "/change-password",
+  "/verify-email",
+  "/account",
+] as const;
 
 export function proxy(request: NextRequest) {
   const phase = resolvePhase({
@@ -37,6 +57,11 @@ export function proxy(request: NextRequest) {
   }
   // Static files and metadata routes carry a file extension.
   if (pathname.includes(".")) {
+    return NextResponse.next();
+  }
+  // Signed-in staff / Super Admin preview (presence check only — see
+  // the module comment; server-side validation is authoritative).
+  if (request.cookies.has(SESSION_COOKIE_NAME)) {
     return NextResponse.next();
   }
 

@@ -1,6 +1,10 @@
-/* GADE global styles — slice S0.1: minimal reset only.
-   No colour values here. The locked design tokens arrive in
-   src/styles/tokens.css in slice S0.2. */
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/* GADE global styles.
+   Colour values are never written here — they live only in
+   src/styles/tokens.css and are referenced through its variables and the
+   Tailwind utilities it defines. */
 
 *,
 *::before,
@@ -10,12 +14,10 @@
 
 body {
   margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
+  background-color: var(--gade-light-grey);
+  color: var(--gade-charcoal);
 }
 
 img,
@@ -23,4 +25,32 @@ picture,
 svg {
   display: block;
   max-width: 100%;
+}
+
+/* Visible focus for keyboard users (AGENTS.md: accessibility is part of
+   the feature). */
+:focus-visible {
+  outline: 2px solid var(--gade-black);
+  outline-offset: 2px;
+}
+
+/* The only animation used on the site: a quick fade, at most 250 ms
+   (AGENTS.md section 2.1). */
+@keyframes gade-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fade-in {
+  animation: gade-fade-in 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in {
+    animation: none;
+  }
 }

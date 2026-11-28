@@ -10,8 +10,9 @@ import {
   formErrorClass,
   headingClass,
   noticeClass,
-  secondaryButtonClass,
 } from "@/components/forms";
+import Image from "next/image";
+import { BagIcon } from "@/components/icons";
 import { setProductActiveAction } from "./actions";
 
 export const metadata: Metadata = {
@@ -83,6 +84,7 @@ export default async function AdminProductsPage({
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr className="border-b border-charcoal/20 text-xs tracking-wide text-medium-grey uppercase">
+                <th className="px-4 py-3 font-medium">Picture</th>
                 <th className="px-4 py-3 font-medium">Product</th>
                 <th className="px-4 py-3 font-medium">Category</th>
                 <th className="px-4 py-3 font-medium">Variants</th>
@@ -93,7 +95,24 @@ export default async function AdminProductsPage({
             </thead>
             <tbody className="divide-y divide-charcoal/10">
               {products.map((product) => (
-                <tr key={product.id}>
+                <tr key={product.id} className="transition-colors duration-200 hover:bg-light-grey/60">
+                  <td className="px-4 py-3">
+                    <Link href={`/admin/products/${product.id}`} className="block h-14 w-12 shrink-0 overflow-hidden bg-light-grey">
+                      {product.imageUrl ? (
+                        <Image
+                          src={product.imageUrl}
+                          alt={product.name}
+                          width={48}
+                          height={56}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-full w-full items-center justify-center text-medium-grey">
+                          <BagIcon className="h-5 w-5" />
+                        </span>
+                      )}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3">
                     <Link
                       href={`/admin/products/${product.id}`}
@@ -109,9 +128,24 @@ export default async function AdminProductsPage({
                   <td className="px-4 py-3">{product.variantCount}</td>
                   <td className="px-4 py-3">{product.totalStock}</td>
                   <td className="px-4 py-3">
-                    {product.isActive ? "Active" : "Inactive"}
+                    {product.isActive ? (
+                      <span className="bg-black px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-white uppercase">
+                        Active
+                      </span>
+                    ) : (
+                      <span className="border border-charcoal/30 px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase">
+                        Inactive
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                    <Link
+                      href={`/admin/products/${product.id}`}
+                      className="bg-black px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.12em] text-white uppercase transition-opacity duration-200 hover:opacity-80"
+                    >
+                      Edit
+                    </Link>
                     <form action={setProductActiveAction}>
                       <input type="hidden" name="id" value={product.id} />
                       <input
@@ -119,10 +153,14 @@ export default async function AdminProductsPage({
                         name="isActive"
                         value={product.isActive ? "false" : "true"}
                       />
-                      <button type="submit" className={secondaryButtonClass}>
+                      <button
+                        type="submit"
+                        className="border border-charcoal/30 px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.12em] text-black uppercase transition-colors duration-200 hover:bg-black hover:text-white"
+                      >
                         {product.isActive ? "Deactivate" : "Activate"}
                       </button>
                     </form>
+                    </div>
                   </td>
                 </tr>
               ))}

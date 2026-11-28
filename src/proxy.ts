@@ -24,8 +24,9 @@ import { SESSION_COOKIE_NAME } from "./lib/session-cookie";
  * enforce their own guards regardless of this preview pass.
  *
  * When `site.phase` is `live` (the value reaches the proxy through the
- * SITE_PHASE override or the `gade_phase` cookie, which the Brand
- * Settings admin mirrors on save), normal routing applies.
+ * `gade_phase` cookie, which the Brand Settings admin mirrors on save
+ * and the Coming Soon eye icon sets for owner testing), normal routing
+ * applies.
  */
 
 const ALLOWED_PREFIXES = [
@@ -67,7 +68,6 @@ export function proxy(request: NextRequest) {
 
   const phase = resolvePhase({
     cookiePhase: request.cookies.get("gade_phase")?.value,
-    envPhase: process.env.SITE_PHASE,
   });
   if (phase === "live") {
     return NextResponse.next();

@@ -1,13 +1,21 @@
+import Image from "next/image";
 import Link from "next/link";
 import * as catalog from "@/server/services/catalog";
+import {
+  ArrowRightIcon,
+  BanknoteIcon,
+  ReturnsIcon,
+  TruckIcon,
+} from "@/components/icons";
 import ProductCard from "./ProductCard";
 import StorefrontShell from "./StorefrontShell";
 
 /**
- * Storefront home (M3) — rendered at `/` only when the site phase is
- * `live`. A simple monochrome hero (logo + the locked tagline + Shop
- * now) over the New arrivals grid. While the phase is `coming_soon`,
- * `/` renders the Phase 1 Coming Soon page instead (src/app/page.tsx).
+ * Storefront home (M3, redesigned 2026-11-29). Rendered at `/` only
+ * when the site phase is `live`; while `coming_soon`, `/` renders the
+ * Phase 1 Coming Soon page instead (src/app/page.tsx). Editorial
+ * split hero: quiet white type block beside the hanger photograph,
+ * then compact category tiles, an icon trust strip, and New arrivals.
  */
 export default async function StoreHome() {
   const arrivals = (await catalog.listProducts({ sort: "newest" })).slice(0, 8);
@@ -19,38 +27,60 @@ export default async function StoreHome() {
     <StorefrontShell>
       <section
         aria-label="Welcome to GADE"
-        className="rise flex flex-col items-center bg-black px-5 py-16 text-center sm:py-24"
+        className="rise grid overflow-hidden border border-charcoal/15 bg-white lg:grid-cols-2"
       >
-        <p className="text-[11px] font-semibold tracking-[0.4em] text-light-grey uppercase">
-          GADE — Everyday essentials
-        </p>
-        <h2 className="mt-5 text-5xl leading-none font-extrabold tracking-tight text-white uppercase sm:text-7xl">
-          More for less.
-        </h2>
-        <p className="mt-5 max-w-xl text-base font-normal tracking-wide text-light-grey sm:text-lg">
-          {"Quality you'd expect. Prices you'll appreciate."}
-        </p>
-        <Link
-          href="/shop"
-          className="mt-9 inline-block bg-white px-8 py-3.5 text-xs font-semibold tracking-[0.2em] text-black uppercase transition-opacity duration-200 hover:opacity-85"
-        >
-          Shop now
-        </Link>
+        <div className="flex flex-col justify-center px-6 py-10 sm:px-10 sm:py-14">
+          <p className="text-[11px] font-semibold tracking-[0.35em] text-medium-grey uppercase">
+            GADE · Everyday essentials
+          </p>
+          <h2 className="mt-4 text-4xl leading-[1.02] font-extrabold tracking-tight text-black uppercase sm:text-6xl">
+            More for less.
+          </h2>
+          <p className="mt-4 max-w-md text-base leading-7 text-charcoal">
+            {"Quality you'd expect. Prices you'll appreciate."} Minimal pieces
+            in black, white and grey, made to be worn every day.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <Link
+              href="/shop"
+              className="inline-flex items-center gap-2.5 bg-black px-7 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-opacity duration-200 hover:opacity-80"
+            >
+              Shop now
+              <ArrowRightIcon className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/shop?category=clothing"
+              className="nav-link text-xs font-semibold tracking-[0.18em] text-black uppercase"
+            >
+              Clothing
+            </Link>
+          </div>
+        </div>
+        <div className="relative min-h-56 lg:min-h-full">
+          <Image
+            src="/brand/coming-soon-hero.jpg"
+            alt="Minimal clothing on hangers in black, white and grey"
+            fill
+            priority
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            className="object-cover"
+          />
+        </div>
       </section>
 
       {categories.length > 0 ? (
-        <section aria-label="Shop by category" className="mt-10">
-          <ul className="grid grid-cols-2 gap-4">
+        <section aria-label="Shop by category" className="mt-8">
+          <ul className="grid grid-cols-2 gap-3">
             {categories.map((category) => (
               <li key={category.id}>
                 <Link
                   href={`/shop?category=${category.slug}`}
-                  className="lift flex items-center justify-between border border-charcoal/15 bg-white px-6 py-8 hover:border-black"
+                  className="lift flex items-center justify-between border border-charcoal/15 bg-white px-5 py-4 hover:border-black"
                 >
-                  <span className="text-lg font-extrabold tracking-tight text-black uppercase sm:text-xl">
+                  <span className="text-sm font-bold tracking-wide text-black uppercase sm:text-base">
                     {category.name}
                   </span>
-                  <span aria-hidden="true" className="text-charcoal">→</span>
+                  <ArrowRightIcon className="h-4 w-4 text-charcoal" />
                 </Link>
               </li>
             ))}
@@ -60,16 +90,33 @@ export default async function StoreHome() {
 
       <section
         aria-label="Why GADE"
-        className="mt-10 grid gap-px border border-charcoal/20 bg-charcoal/20 text-center sm:grid-cols-3"
+        className="mt-8 grid gap-px border border-charcoal/15 bg-charcoal/15 sm:grid-cols-3"
       >
         {[
-          ["Cash on Delivery", "Pay at your door, anywhere in Pakistan"],
-          ["Easy returns", "Size exchanges and returns within 7 days"],
-          ["Nationwide delivery", "Flat, honest shipping — no surprises"],
-        ].map(([title, text]) => (
-          <div key={title} className="bg-white px-4 py-5">
-            <p className="text-sm font-semibold tracking-wide text-black uppercase">{title}</p>
-            <p className="mt-1 text-xs text-medium-grey">{text}</p>
+          {
+            Icon: BanknoteIcon,
+            title: "Cash on delivery",
+            text: "Pay at your door, anywhere in Pakistan",
+          },
+          {
+            Icon: ReturnsIcon,
+            title: "Easy returns",
+            text: "Size exchanges and returns within 7 days",
+          },
+          {
+            Icon: TruckIcon,
+            title: "Nationwide delivery",
+            text: "Flat, honest shipping with no surprises",
+          },
+        ].map(({ Icon, title, text }) => (
+          <div key={title} className="flex items-start gap-3.5 bg-white px-5 py-4">
+            <Icon className="mt-0.5 h-6 w-6 shrink-0 text-black" />
+            <div>
+              <p className="text-[13px] font-semibold tracking-wide text-black uppercase">
+                {title}
+              </p>
+              <p className="mt-0.5 text-xs leading-5 text-medium-grey">{text}</p>
+            </div>
           </div>
         ))}
       </section>
@@ -86,14 +133,15 @@ export default async function StoreHome() {
           </div>
           <Link
             href="/shop"
-            className="text-sm text-charcoal underline underline-offset-4 hover:text-black"
+            className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.15em] text-black uppercase transition-opacity duration-200 hover:opacity-70"
           >
             View all
+            <ArrowRightIcon className="h-4 w-4" />
           </Link>
         </div>
         {arrivals.length === 0 ? (
           <p className="mt-4 text-sm text-medium-grey">
-            New products are on their way — check back soon.
+            New products are on their way. Check back soon.
           </p>
         ) : (
           <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4">

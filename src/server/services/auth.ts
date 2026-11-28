@@ -194,3 +194,65 @@ export async function verifyEmail(rawToken: string): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Request a password reset email (2026-11-29). Deliberately silent
+ * about whether the account exists: known, active accounts get a
+ * single use token (1 hour) emailed through the mailer; anything else
+ * simply returns, so the form can never be used to probe which
+ * emails are registered.
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const db = getDb();
+  if (!db) {
+    return;
+  }
+  const user = await db.user.findUnique({
+    where: { email: email.toLowerCase() },
+  });
+  if (!user || user.status !== "active" || !user.passwordHash) {
+    return;
+  }
+  const rawToken = await createAuthToken(user.id, "password_reset");
+  await mailer.sendPasswordReset(user.email, rawToken);
+}
+
+/**
+ * Complete a password reset from the emailed link: consumes the
+ * token, stores the new argon2id hash, clears any forced change
+ * flag, and revokes EVERY session for the account (anyone signed in
+ * anywhere is signed out). Returns false for an invalid, used or
+ * expired link.
+ */
+export async function resetPassword(
+  rawToken: string,
+  newPassword: string,
+): Promise<boolean> {
+  const db = getDb();
+  if (!db) {
+    return false;
+  }
+  const userId = await consumeAuthToken(rawToken, "password_reset");
+  if (!userId) {
+    return false;
+  }
+  try {
+    await db.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash: await hashPassword(newPassword),
+        mustChangePassword: false,
+      },
+    });
+  } catch {
+    return false;
+  }
+  await revokeOtherSessions(userId);
+  await logAudit({
+    actorId: userId,
+    action: "user.reset_password",
+    entity: "user",
+    entityId: userId,
+  });
+  return true;
+}

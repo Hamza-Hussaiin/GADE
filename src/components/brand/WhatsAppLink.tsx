@@ -8,7 +8,7 @@ interface WhatsAppLinkProps {
 }
 
 const tapTarget =
-  "flex h-12 w-12 items-center justify-center text-black transition-opacity duration-200 hover:opacity-70";
+  "flex h-14 w-14 items-center justify-center text-black transition-opacity duration-200 hover:opacity-70";
 
 /**
  * WhatsApp contact icon (FR-P1-1, FR-P1-2).
@@ -25,7 +25,7 @@ export default function WhatsAppLink({ brand, className }: WhatsAppLinkProps) {
   if (!url) {
     return (
       <span role="img" aria-label="WhatsApp" className={classes}>
-        <WhatsAppIcon className="h-8 w-8" />
+        <WhatsAppIcon className="h-10 w-10" />
       </span>
     );
   }
@@ -38,7 +38,7 @@ export default function WhatsAppLink({ brand, className }: WhatsAppLinkProps) {
       aria-label="Chat with GADE on WhatsApp"
       className={classes}
     >
-      <WhatsAppIcon className="h-8 w-8" />
+      <WhatsAppIcon className="h-10 w-10" />
     </a>
   );
 }

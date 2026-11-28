@@ -55,6 +55,15 @@ export default async function ChangePasswordPage() {
           <div className="mt-6">
             <ChangePasswordForm />
           </div>
+          <p className="mt-6 text-sm text-charcoal">
+            Do not remember your current password?{" "}
+            <Link
+              href="/forgot-password"
+              className="font-semibold text-black transition-opacity duration-200 hover:opacity-70"
+            >
+              Reset it by email
+            </Link>
+          </p>
         </div>
       </main>
     </div>

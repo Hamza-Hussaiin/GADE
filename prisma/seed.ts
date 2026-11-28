@@ -39,6 +39,13 @@ const DEFAULT_SETTINGS: ReadonlyArray<{ key: string; value: unknown }> = [
   { key: "facebook_url", value: "https://www.facebook.com/share/1DqVC3JTDL/" },
   { key: "contact_email", value: "gade.official01@gmail.com" },
   { key: "coming_soon.notify_form", value: false },
+  // Checkout (M4): guest checkout OFF by default (FR-CHK-2), no COD fee,
+  // no free-delivery threshold (key absent = none), COD enabled as the
+  // launch payment method (owner decision 2026-11-29), 7-day returns.
+  { key: "allow_guest_checkout", value: false },
+  { key: "cod_fee_paisa", value: 0 },
+  { key: "pay.cod_enabled", value: true },
+  { key: "return_window_days", value: 7 },
 ];
 
 /**
@@ -138,6 +145,26 @@ async function main(): Promise<void> {
   console.log(`Seeded ${DEFAULT_SETTINGS.length} default site settings.`);
 
   await seedCatalog();
+
+  // Shipping (M4, FR-CHK-4): one fallback zone so checkout can price
+  // delivery before the Super Admin defines city/province zones in
+  // /admin/shipping. PKR 250 flat — an editable placeholder, not a
+  // client-confirmed rate.
+  const fallbackZone = await prisma.shippingZone.findFirst({
+    where: { matchType: "all" },
+  });
+  if (!fallbackZone) {
+    await prisma.shippingZone.create({
+      data: {
+        name: "Nationwide (default)",
+        matchType: "all",
+        matchValue: null,
+        feePaisa: 25000,
+        isActive: true,
+      },
+    });
+    console.log("Seeded default shipping zone (Nationwide, PKR 250).");
+  }
 
   const email = process.env.SUPER_ADMIN_EMAIL;
   const password = process.env.SUPER_ADMIN_PASSWORD;

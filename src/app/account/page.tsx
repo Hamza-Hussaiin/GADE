@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 /**
- * Customer account placeholder (M1). Shows the account basics; orders,
+ * Customer account (M1, orders added M4). Shows the account basics; orders,
  * addresses and returns arrive with M4/M6. Staff and Super Admin are
  * sent to /admin instead.
  */
@@ -71,9 +71,13 @@ export default async function AccountPage() {
               </div>
             ))}
           </dl>
-          <p className="mt-6 text-sm text-medium-grey">
-            Your orders, saved addresses and returns will appear here once
-            the store launches.
+          <p className="mt-6 text-sm">
+            <Link href="/account/orders" className="font-medium text-black underline">
+              My orders
+            </Link>{" "}
+            <span className="text-medium-grey">
+              — track, cancel or return your orders.
+            </span>
           </p>
           <p className="mt-4 text-sm">
             <Link href="/change-password" className="font-medium text-black underline">

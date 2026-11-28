@@ -194,7 +194,7 @@ export default function CartPage() {
               Shipping is calculated at checkout from your city. Prices
               and stock were just re-checked with the server.
             </p>
-            <Link href="/login?next=/checkout" className={`${buttonClass} mt-5 w-full text-center`}>
+            <Link href="/checkout" className={`${buttonClass} mt-5 w-full text-center`}>
               Proceed to checkout
             </Link>
             <Link

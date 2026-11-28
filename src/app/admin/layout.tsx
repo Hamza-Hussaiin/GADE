@@ -44,6 +44,8 @@ export default async function AdminLayout({
     { href: "/admin/categories", label: "Categories", show: permissions["categories.manage"] },
     { href: "/admin/products", label: "Products", show: permissions["catalog.manage"] },
     { href: "/admin/inventory", label: "Inventory", show: permissions["inventory.manage"] },
+    { href: "/admin/orders", label: "Orders", show: permissions["orders.view"] },
+    { href: "/admin/shipping", label: "Shipping & checkout", show: permissions["settings.manage"] },
     { href: "/admin/staff", label: "Staff", show: permissions["staff.manage"] },
     {
       href: "/admin/audit",

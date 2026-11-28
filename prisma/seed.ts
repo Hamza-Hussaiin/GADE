@@ -194,7 +194,27 @@ async function main(): Promise<void> {
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    console.log(`Super Admin already exists (${email}); leaving it as is.`);
+    // Re-running the seed with SUPER_ADMIN_PASSWORD set RESETS the
+    // Super Admin password to that value (owner recovery path, added
+    // 2026-11-29 after a placeholder env left the owner locked out).
+    // Only ever touches the account named by SUPER_ADMIN_EMAIL, and
+    // only when it really is the super_admin.
+    if (existing.role === "super_admin") {
+      await prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          passwordHash: await hashPassword(password),
+          mustChangePassword: false,
+          status: "active",
+        },
+      });
+      console.log(
+        `Super Admin already exists (${email}); password reset to the ` +
+          "SUPER_ADMIN_PASSWORD value from the environment.",
+      );
+    } else {
+      console.log(`Super Admin already exists (${email}); leaving it as is.`);
+    }
     return;
   }
 

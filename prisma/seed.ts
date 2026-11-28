@@ -19,14 +19,20 @@ const prisma = new PrismaClient();
 /** Default site settings, mirrored by the brand service's fallbacks. */
 const DEFAULT_SETTINGS: ReadonlyArray<{ key: string; value: unknown }> = [
   { key: "phase", value: "coming_soon" },
-  { key: "whatsapp_number", value: "" },
+  // Client-supplied 2026-11-28: 03001896186 in international format.
+  { key: "whatsapp_number", value: "923001896186" },
   {
     key: "whatsapp_prefill",
     value: "Hello GADE, I have a question about your launch.",
   },
-  // Placeholders until the client supplies the real URLs (TRACK.md).
-  { key: "instagram_url", value: "#" },
-  { key: "facebook_url", value: "#" },
+  // Client-supplied URLs and contact email (2026-11-28).
+  {
+    key: "instagram_url",
+    value:
+      "https://www.instagram.com/gade.pk?utm_source=qr&dmpr=bDR1ZGkzMzNmY3Nk",
+  },
+  { key: "facebook_url", value: "https://www.facebook.com/share/1DqVC3JTDL/" },
+  { key: "contact_email", value: "gade.official01@gmail.com" },
   { key: "coming_soon.notify_form", value: false },
 ];
 

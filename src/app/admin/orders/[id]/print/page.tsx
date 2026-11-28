@@ -8,7 +8,7 @@ import * as orders from "@/server/services/orders";
 import { formatOrderNumber } from "@/lib/order-machine";
 import { formatPKR } from "@/lib/money";
 
-export const metadata: Metadata = { title: "Packing slip — GADE Admin" };
+export const metadata: Metadata = { title: "Packing slip · GADE Admin" };
 
 /**
  * Printable packing slip + shipping label (FR-ORD-11). Carries the
@@ -31,7 +31,7 @@ export default async function PrintOrderPage({
     <div className="bg-white text-black">
       <section className="border-b-2 border-black pb-6">
         <BrandLogo logoSrc={brand.logoSrc} className="h-10" />
-        <h1 className="mt-6 text-lg font-semibold">Packing slip — {formatOrderNumber(order.number)}</h1>
+        <h1 className="mt-6 text-lg font-semibold">Packing slip · {formatOrderNumber(order.number)}</h1>
         <table className="mt-4 w-full text-left text-sm">
           <thead>
             <tr className="border-b border-black">
@@ -58,7 +58,7 @@ export default async function PrintOrderPage({
       </section>
 
       <section className="mt-8 border-2 border-black p-6">
-        <p className="text-xs tracking-wide uppercase">Shipping label — deliver to</p>
+        <p className="text-xs tracking-wide uppercase">Shipping label · Deliver to</p>
         <p className="mt-3 text-xl font-semibold">{order.customerName}</p>
         <p className="mt-1 text-base">{order.addressLine}</p>
         <p className="text-base">{order.city}, {order.province}</p>

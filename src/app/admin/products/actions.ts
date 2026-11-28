@@ -1,0 +1,303 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import type { User } from "@prisma/client";
+import { getCurrentUser } from "@/server/auth/session";
+import { AuthError, requirePermission } from "@/server/auth/permissions";
+import { firstIssue } from "@/server/auth/validation";
+import {
+  productSchema,
+  variantEditSchema,
+  variantFormSchema,
+  type VariantFormInput,
+} from "@/server/catalog-schemas";
+import { parseRupeesToPaisa } from "@/lib/money";
+import * as catalog from "@/server/services/catalog";
+
+/**
+ * Product admin Server Actions (M2). Every action re-checks
+ * `catalog.manage` server-side; mutations are audit-logged inside the
+ * catalog service, and variant stock only ever moves through the
+ * inventory service. Prices cross the form in rupees and are converted
+ * to integer paisa here — the service never sees rupees.
+ */
+
+function backTo(
+  path: string,
+  message: { notice?: string; error?: string },
+): never {
+  const params = new URLSearchParams();
+  if (message.notice) params.set("notice", message.notice);
+  if (message.error) params.set("error", message.error);
+  const query = params.toString();
+  redirect(query ? `${path}?${query}` : path);
+}
+
+async function requireCatalogManager(): Promise<User> {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  try {
+    return requirePermission(user, "catalog.manage");
+  } catch (error) {
+    if (error instanceof AuthError) {
+      backTo("/admin/products", {
+        error: "You do not have permission to manage the catalog.",
+      });
+    }
+    throw error;
+  }
+}
+
+function formValue(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+function handleError(path: string, error: unknown): never {
+  if (error instanceof AuthError) {
+    backTo(path, { error: error.message });
+  }
+  throw error;
+}
+
+function parseProductForm(formData: FormData) {
+  return productSchema.safeParse({
+    name: formValue(formData, "name"),
+    slug: formValue(formData, "slug") || formValue(formData, "name"),
+    description: formValue(formData, "description"),
+    fabric: formValue(formData, "fabric"),
+    careNotes: formValue(formData, "careNotes"),
+    sizeGuide: formValue(formData, "sizeGuide"),
+    categoryId: formValue(formData, "categoryId"),
+    isActive: formData.get("isActive") === "on",
+  });
+}
+
+/**
+ * Parse one variant row of a product form. `prefix` is like "v0." on
+ * the create form or "" on the standalone variant forms. Returns null
+ * for a completely empty create-form row (skipped), throws via
+ * backTo-style error string otherwise — the caller turns the string
+ * into a redirect.
+ */
+function parseVariantRow(
+  formData: FormData,
+  prefix: string,
+  backPath: string,
+): VariantFormInput | null {
+  const sku = formValue(formData, `${prefix}sku`);
+  if (sku.trim() === "") {
+    return null;
+  }
+  const pricePaisa = parseRupeesToPaisa(formValue(formData, `${prefix}price`));
+  if (pricePaisa === null) {
+    backTo(backPath, {
+      error: `Variant ${sku}: enter a valid price in rupees (for example 2499 or 2,499.50).`,
+    });
+  }
+  const parsed = variantFormSchema.safeParse({
+    sku,
+    size: formValue(formData, `${prefix}size`),
+    colour: formValue(formData, `${prefix}colour`),
+    pricePaisa,
+    initialStock: formValue(formData, `${prefix}stock`) || "0",
+    isActive: formData.get(`${prefix}active`) === "on",
+  });
+  if (!parsed.success) {
+    backTo(backPath, { error: `Variant ${sku}: ${firstIssue(parsed.error)}` });
+  }
+  return parsed.data;
+}
+
+const CREATE_VARIANT_ROWS = 5;
+
+export async function createProductAction(formData: FormData): Promise<void> {
+  const actor = await requireCatalogManager();
+  const parsed = parseProductForm(formData);
+  if (!parsed.success) {
+    backTo("/admin/products/new", { error: firstIssue(parsed.error) });
+  }
+  const variants: VariantFormInput[] = [];
+  for (let i = 0; i < CREATE_VARIANT_ROWS; i += 1) {
+    const row = parseVariantRow(formData, `v${i}.`, "/admin/products/new");
+    if (row) variants.push(row);
+  }
+  if (variants.length === 0) {
+    backTo("/admin/products/new", {
+      error: "Add at least one variant (SKU, price) before saving.",
+    });
+  }
+  let created: Awaited<ReturnType<typeof catalog.createProduct>>;
+  try {
+    created = await catalog.createProduct(actor.id, parsed.data, variants);
+  } catch (error) {
+    handleError("/admin/products/new", error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(`/admin/products/${created.id}`, { notice: "Product created." });
+}
+
+export async function updateProductAction(formData: FormData): Promise<void> {
+  const actor = await requireCatalogManager();
+  const id = formValue(formData, "id");
+  const path = `/admin/products/${id}`;
+  const parsed = parseProductForm(formData);
+  if (!parsed.success) {
+    backTo(path, { error: firstIssue(parsed.error) });
+  }
+  try {
+    await catalog.updateProduct(actor.id, id, parsed.data);
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Product saved." });
+}
+
+export async function setProductActiveAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireCatalogManager();
+  const id = formValue(formData, "id");
+  const isActive = formValue(formData, "isActive") === "true";
+  try {
+    await catalog.setProductActive(actor.id, id, isActive);
+  } catch (error) {
+    handleError("/admin/products", error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo("/admin/products", {
+    notice: isActive ? "Product activated." : "Product deactivated.",
+  });
+}
+
+export async function addVariantAction(formData: FormData): Promise<void> {
+  const actor = await requireCatalogManager();
+  const productId = formValue(formData, "productId");
+  const path = `/admin/products/${productId}`;
+  const row = parseVariantRow(formData, "", path);
+  if (!row) {
+    backTo(path, { error: "Enter the new variant's SKU." });
+  }
+  try {
+    await catalog.addVariant(actor.id, productId, row);
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Variant added." });
+}
+
+export async function updateVariantAction(formData: FormData): Promise<void> {
+  const actor = await requireCatalogManager();
+  const productId = formValue(formData, "productId");
+  const variantId = formValue(formData, "variantId");
+  const path = `/admin/products/${productId}`;
+  const pricePaisa = parseRupeesToPaisa(formValue(formData, "price"));
+  if (pricePaisa === null) {
+    backTo(path, { error: "Enter a valid price in rupees." });
+  }
+  const parsed = variantEditSchema.safeParse({
+    sku: formValue(formData, "sku"),
+    size: formValue(formData, "size"),
+    colour: formValue(formData, "colour"),
+    pricePaisa,
+    isActive: formData.get("active") === "on",
+  });
+  if (!parsed.success) {
+    backTo(path, { error: firstIssue(parsed.error) });
+  }
+  try {
+    await catalog.updateVariant(actor.id, variantId, parsed.data);
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Variant saved." });
+}
+
+const IMAGE_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+export async function uploadProductImageAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireCatalogManager();
+  const productId = formValue(formData, "productId");
+  const path = `/admin/products/${productId}`;
+
+  const file = formData.get("image");
+  if (!(file instanceof File) || file.size === 0) {
+    backTo(path, { error: "Choose an image file to upload." });
+  }
+  const extension = IMAGE_TYPES[file.type];
+  if (!extension) {
+    backTo(path, { error: "Image must be a PNG, JPEG or WebP file." });
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    backTo(path, { error: "Image file is too large (maximum 5 MB)." });
+  }
+  try {
+    const data = new Uint8Array(await file.arrayBuffer());
+    await catalog.saveProductImage(
+      actor.id,
+      productId,
+      { data, mime: file.type, extension },
+      formValue(formData, "alt"),
+    );
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Image uploaded." });
+}
+
+export async function deleteProductImageAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireCatalogManager();
+  const productId = formValue(formData, "productId");
+  const path = `/admin/products/${productId}`;
+  try {
+    await catalog.deleteProductImage(actor.id, formValue(formData, "imageId"));
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Image deleted." });
+}
+
+export async function moveProductImageAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireCatalogManager();
+  const productId = formValue(formData, "productId");
+  const path = `/admin/products/${productId}`;
+  const direction = formValue(formData, "direction") === "-1" ? -1 : 1;
+  try {
+    await catalog.moveProductImage(
+      actor.id,
+      formValue(formData, "imageId"),
+      direction as -1 | 1,
+    );
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Image order updated." });
+}

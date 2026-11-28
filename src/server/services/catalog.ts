@@ -454,6 +454,7 @@ export interface AdminProductRow {
   variantCount: number;
   totalStock: number;
   isActive: boolean;
+  imageUrl: string | null;
 }
 
 export async function listProductsAdmin(): Promise<AdminProductRow[]> {
@@ -467,6 +468,7 @@ export async function listProductsAdmin(): Promise<AdminProductRow[]> {
       variantCount: product.variants.length,
       totalStock: product.variants.reduce((sum, v) => sum + v.stock, 0),
       isActive: product.isActive,
+      imageUrl: product.images[0]?.url ?? null,
     }));
   }
   try {
@@ -475,6 +477,7 @@ export async function listProductsAdmin(): Promise<AdminProductRow[]> {
       include: {
         category: { select: { name: true } },
         variants: { select: { stock: true } },
+        images: { orderBy: { sortOrder: "asc" }, take: 1 },
       },
     });
     return rows.map((row) => ({
@@ -485,6 +488,7 @@ export async function listProductsAdmin(): Promise<AdminProductRow[]> {
       variantCount: row.variants.length,
       totalStock: row.variants.reduce((sum, v) => sum + v.stock, 0),
       isActive: row.isActive,
+      imageUrl: row.images[0]?.url ?? null,
     }));
   } catch {
     return [];

@@ -26,6 +26,15 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
         <p className="text-xs text-charcoal">
           © 2026 GADE. All rights reserved.
         </p>
+        {brand.phase === "coming_soon" ? (
+          <p className="mt-2 text-xs text-medium-grey">
+            You are previewing the store before launch.{" "}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full reload required: the proxy clears the preview cookie on the document request */}
+            <a href="/?preview=off" className="underline underline-offset-4 hover:text-black">
+              Exit preview
+            </a>
+          </p>
+        ) : null}
       </div>
     </footer>
   );

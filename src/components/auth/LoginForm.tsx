@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { loginAction, type AuthFormState } from "@/app/actions/auth";
 import {
   buttonClass,
@@ -48,6 +49,14 @@ export default function LoginForm() {
           required
           className={inputClass}
         />
+        <p className="mt-2 text-right text-sm">
+          <Link
+            href="/forgot-password"
+            className="font-medium text-charcoal transition-colors duration-200 hover:text-black"
+          >
+            Forgot password?
+          </Link>
+        </p>
       </div>
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? "Signing in…" : "Sign in"}

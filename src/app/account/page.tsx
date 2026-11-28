@@ -6,6 +6,7 @@ import LogoutButton from "@/components/auth/LogoutButton";
 import {
   ChevronRightIcon,
   LockIcon,
+  MailIcon,
   PackageIcon,
 } from "@/components/icons";
 import { cardClass, eyebrowClass, headingClass } from "@/components/forms";
@@ -60,6 +61,12 @@ export default async function AccountPage() {
       title: "Change password",
       text: "Keep your account secure",
     },
+    {
+      href: "/forgot-password",
+      Icon: MailIcon,
+      title: "Forgot password",
+      text: "Get a reset link by email",
+    },
   ];
 
   return (
@@ -67,7 +74,7 @@ export default async function AccountPage() {
       <p className={eyebrowClass}>GADE · Account</p>
       <h1 className={`${headingClass} mt-2`}>Hello, {firstName}</h1>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {actions.map(({ href, Icon, title, text }) => (
           <Link
             key={href}

@@ -56,6 +56,11 @@ export default async function LoginPage({
               and never blocks ordering.
             </p>
           ) : null}
+          {notice === "password-reset" ? (
+            <p className={`${noticeClass} mb-6`} role="status">
+              Password reset complete. Sign in with your new password.
+            </p>
+          ) : null}
           {notice === "password-changed" ? (
             <p className={`${noticeClass} mb-6`} role="status">
               Password changed. Sign in with your new password.

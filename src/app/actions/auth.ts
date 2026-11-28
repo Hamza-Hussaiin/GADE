@@ -6,7 +6,9 @@ import { getCurrentUser } from "@/server/auth/session";
 import {
   changePasswordSchema,
   firstIssue,
+  forgotPasswordSchema,
   loginSchema,
+  resetPasswordSchema,
   signupSchema,
 } from "@/server/auth/validation";
 import * as authService from "@/server/services/auth";
@@ -118,4 +120,49 @@ export async function changePasswordAction(
 export async function logoutAction(): Promise<void> {
   await authService.logout();
   redirect("/login");
+}
+
+/**
+ * Forgot password: always redirects to the same "check your email"
+ * state, whether or not the account exists (no account probing).
+ */
+export async function forgotPasswordAction(
+  _prevState: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const parsed = forgotPasswordSchema.safeParse({
+    email: formValue(formData, "email"),
+  });
+  if (!parsed.success) {
+    return { error: firstIssue(parsed.error) };
+  }
+  try {
+    await authService.requestPasswordReset(parsed.data.email);
+  } catch {
+    // A mail failure must look identical to success from the outside.
+  }
+  redirect("/forgot-password?sent=1");
+}
+
+/** Reset password from the emailed link (token rides a hidden field). */
+export async function resetPasswordAction(
+  _prevState: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const token = formValue(formData, "token");
+  const parsed = resetPasswordSchema.safeParse({
+    newPassword: formValue(formData, "newPassword"),
+    confirmPassword: formValue(formData, "confirmPassword"),
+  });
+  if (!parsed.success) {
+    return { error: firstIssue(parsed.error) };
+  }
+  const done = await authService.resetPassword(token, parsed.data.newPassword);
+  if (!done) {
+    return {
+      error:
+        "That reset link is invalid or has expired. Request a new one from the forgot password page.",
+    };
+  }
+  redirect("/login?notice=password-reset");
 }

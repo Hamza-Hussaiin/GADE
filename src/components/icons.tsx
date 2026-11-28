@@ -153,3 +153,12 @@ export function CheckIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function MailIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3" y="5.5" width="18" height="13" rx="1.5" />
+      <path d="m4 7.5 8 6 8-6" />
+    </svg>
+  );
+}

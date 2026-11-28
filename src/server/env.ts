@@ -17,6 +17,12 @@ const envSchema = z.object({
   SUPER_ADMIN_PASSWORD: z.string().min(1).optional(),
   /** Optional phase override: "coming_soon" | "live". */
   SITE_PHASE: z.enum(["coming_soon", "live"]).optional(),
+  /** Public base URL used to build links in emails. */
+  APP_URL: z.string().min(1).optional(),
+  /** From address for transactional email, on the verified domain. */
+  EMAIL_FROM: z.string().min(1).optional(),
+  /** Resend API key for real email delivery (resend.com). */
+  RESEND_API_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

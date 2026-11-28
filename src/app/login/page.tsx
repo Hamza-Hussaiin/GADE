@@ -51,7 +51,7 @@ export default async function LoginPage({
           </p>
           {notice === "verification-sent" ? (
             <p className={`${noticeClass} mb-6`} role="status">
-              Account created. We sent a verification link to your email —
+              Account created. We sent a verification link to your email.
               you can sign in right away; verifying your email is optional
               and never blocks ordering.
             </p>
@@ -64,7 +64,7 @@ export default async function LoginPage({
           <LoginForm />
           <p className="mt-6 text-sm text-charcoal">
             New to GADE?{" "}
-            <Link href="/signup" className="font-medium text-black underline">
+            <Link href="/signup" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
               Create an account
             </Link>
           </p>

@@ -708,19 +708,25 @@ export async function saveProductImage(
   if (!product) {
     throw new AuthError("VALIDATION", "Product not found.");
   }
+  const existing = await db.productImage.count({ where: { productId } });
+  if (existing >= 5) {
+    throw new AuthError(
+      "VALIDATION",
+      "A product can have at most 5 pictures. Delete one before adding another.",
+    );
+  }
   const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const storageKey = `/products/${product.slug}-${unique}.${upload.extension}`;
   await writeFile(
     path.join(process.cwd(), "public", storageKey.replace(/^\//, "")),
     upload.data,
   );
-  const count = await db.productImage.count({ where: { productId } });
   const image = await db.productImage.create({
     data: {
       productId,
       url: storageKey,
       alt: alt || product.name,
-      sortOrder: count,
+      sortOrder: existing,
     },
   });
   await logAudit({

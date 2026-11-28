@@ -1,0 +1,26 @@
+/* GADE global styles — slice S0.1: minimal reset only.
+   No colour values here. The locked design tokens arrive in
+   src/styles/tokens.css in slice S0.2. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  line-height: 1.5;
+}
+
+img,
+picture,
+svg {
+  display: block;
+  max-width: 100%;
+}

@@ -15,16 +15,18 @@ Locked palette — the only interface colours, anywhere:
 
 ## Working method
 
-- **One short branch per slice**, for example `slice/S0.1-repo-tooling`.
-  A milestone is 5 to 12 slices; a milestone never gets one long-lived
-  branch or one huge pull request.
+- **One branch per slice**, for example `slice/S0.1-repo-tooling`.
 - Every slice opens a **pull request into `main`** and is **squash-merged**.
 - **Nothing goes straight to `main`.**
 - Every pull request lists the **`FR-…` requirement IDs** it covers and its
   **test results** (`pnpm lint`, `pnpm typecheck`, `pnpm check:palette`,
   `pnpm test`, plus `pnpm test:e2e` for changes that touch user flows).
-- Each milestone below will be split into small slices of its own when it is
-  started, following the same rule.
+- **Revised by the owner, 2026-11-28: slices are BIG.** A slice is a whole
+  phase-sized chunk (for example the Phase P1 slice below combines S0.2,
+  S0.3, P1.1, P1.2 and P1.3 in one branch and one pull request). Work does
+  not stop at each sub-part; it stops at the end of the big slice for the
+  owner's review. This supersedes the original "one short branch per small
+  slice" rule above.
 
 ## Slice and milestone plan
 
@@ -32,21 +34,23 @@ Locked palette — the only interface colours, anywhere:
 
 | ID | Slice | Status |
 | --- | --- | --- |
-| S0.1 | Repo tooling — Next.js + TypeScript strict scaffold, lint, typecheck, palette-check script, Vitest smoke test, CI, this tracker | In progress |
-| S0.2 | Design tokens + palette enforcement — `src/styles/tokens.css` with the five locked colours, Tailwind wired to the tokens only | Not started |
-| S0.3 | Database foundation — Prisma schema for `site_settings` and `brand_assets`, seed for the first Super Admin and default settings | Not started |
+| S0.1 | Repo tooling — Next.js + TypeScript strict scaffold, lint, typecheck, palette-check script, Vitest smoke test, CI, this tracker | Done (PR #1) |
+| S0.2 | Design tokens + palette enforcement — `src/styles/tokens.css` with the five locked colours, Tailwind wired to the tokens only | In progress — part of the big Phase P1 slice |
+| S0.3 | Database foundation — Prisma schema for `site_settings` and `brand_assets`, seed for the first Super Admin and default settings | In progress — part of the big Phase P1 slice |
 
-Notes on sequencing: Tailwind lands in S0.2 (not S0.1), Prisma lands in S0.3
-(not S0.1), and Zod lands with the first slice that validates input. This
-keeps every slice small, testable and reviewable on its own.
+Notes on sequencing: S0.2, S0.3 and all of Phase P1 are delivered together
+in one big slice (owner revision, 2026-11-28 — see Working method). Zod
+lands in S0.3 for environment validation. The database is optional for the
+Phase 1 page: with no `DATABASE_URL` set, the brand service serves typed
+defaults and the page renders statically.
 
 ### Phase P1 — Coming Soon + Brand Settings
 
 | ID | Slice | Status |
 | --- | --- | --- |
-| P1.1 | Brand service + `<BrandLogo />` + brand assets — `getBrand()`, the received logo and hero assets committed, logo served at a fixed height with automatic width, never typed text | Not started |
-| P1.2 | Coming Soon page — FR-P1-1 to FR-P1-8: header (logo left, WhatsApp icon right, no nav/search/cart/account), hero with the hanger photograph, exact locked copy, footer (logo, Instagram, Facebook, copyright), SEO/Open Graph, every other public route redirects to `/` while `site.phase` is `coming_soon`, "Notify me" form only behind its flag (default off) | Not started |
-| P1.3 | Brand Settings admin + phase switch — Super Admin only (`brand.manage`): logo upload with versions and rollback, WhatsApp number, social URLs, hero image, and the `site.phase` switch (`coming_soon` / `live`), all audit-logged | Not started |
+| P1.1 | Brand service + `<BrandLogo />` + brand assets — `getBrand()`, the received logo and hero assets committed, logo served at a fixed height with automatic width, never typed text | In progress — part of the big Phase P1 slice |
+| P1.2 | Coming Soon page — FR-P1-1 to FR-P1-8: header (logo left, WhatsApp icon right, no nav/search/cart/account), hero with the hanger photograph, exact locked copy, footer (logo, Instagram, Facebook, copyright), SEO/Open Graph, every other public route redirects to `/` while `site.phase` is `coming_soon`, "Notify me" form only behind its flag (default off) | In progress — part of the big Phase P1 slice |
+| P1.3 | Brand Settings admin + phase switch — Super Admin only (`brand.manage`): logo upload with versions and rollback, WhatsApp number, social URLs, hero image, and the `site.phase` switch (`coming_soon` / `live`), all audit-logged | In progress — basics only in the big Phase P1 slice: the proxy phase switch (`src/proxy.ts`) and the settings-backed brand service. The Brand Settings admin UI itself lands with M1 auth/RBAC |
 
 ### Phase 2 milestones
 
@@ -171,25 +175,37 @@ Each milestone is split into small slices when it is started.
    settings, order actions — is recorded with who, what, when, and the old
    and new value. Super Admin only, never delegable.
 
+## Decision notes
+
+1. **2026-11-28 — Coming Soon supporting line: the design wins (owner
+   decision).** The owner instructed that the Coming Soon page be made
+   "exactly the same" as the supplied design image. That is a written
+   owner decision, which outranks the PRD per the authority order in
+   `AGENTS.md`. The page therefore uses the design's supporting line,
+   **"A new perspective on everyday fashion."**, and NOT the PRD LC-5 /
+   `AGENTS.md` section 2.2 line
+   "Quality you'd expect. Prices you'll appreciate." A unit test guards
+   this: the page source must contain the design's line and must not
+   contain the superseded line.
+2. **2026-11-28 — Big slices (owner revision).** Slices are phase-sized
+   chunks delivered in one branch/PR without stopping at sub-parts. See
+   Working method.
+
 ## Open conflicts for the client — do not resolve without a client decision
 
 These are flagged, not decided. Work that depends on them must not guess.
 
-1. **Coming Soon supporting line.** The supplied Coming Soon design image
-   (1600 x 900, received 2026-11-28) uses the supporting line
-   "A new perspective on everyday fashion." The locked copy in PRD LC-5 and
-   `AGENTS.md` section 2.2 is
-   "Quality you'd expect. Prices you'll appreciate."
-   A client decision is needed **before slice P1.2**.
-2. **Logo format.** The supplied logo (1600 x 665 JPEG, received
-   2026-11-28) has cream lettering on a black background and is not
-   transparent. FR-BRAND-1 prefers SVG, or PNG/WebP with transparency.
-   A transparent / SVG version, or written client approval of this version,
-   is needed **before slice P1.1**.
+1. **Logo format (still open).** The supplied logo (1600 x 665 JPEG,
+   received 2026-11-28) has cream lettering on a black background and is
+   not transparent. FR-BRAND-1 prefers SVG, or PNG/WebP with
+   transparency. The supplied file is used as-is in the Phase P1 slice; a
+   transparent / SVG version, or written client approval of this version,
+   is still wanted.
 
-Both assets were received on 2026-11-28. Their binary files will be
-committed in slice P1.1 — GitHub snapshot pushes are text-only, so binaries
-are deliberately not part of S0.1. See `public/assets/README.md`.
+Both assets were received on 2026-11-28 and their files live in
+`public/brand/` from the Phase P1 slice. They are binary files: the
+per-file GitHub API used to push S0.1 cannot carry binaries, so they need
+a normal `git push` to reach the repo. See `public/assets/README.md`.
 
 Other inputs still not received (from `MEMORY.md`): official logo files in
 final form, WhatsApp number, Instagram and Facebook URLs, return / shipping
@@ -201,4 +217,5 @@ clearly marked placeholders until they arrive; never invent business rules.
 
 | Date | Slice | What happened | Next |
 | --- | --- | --- | --- |
-| 2026-11-28 | S0.1 | Repo tooling slice started: scaffold, checks, CI and this tracker | Finish S0.1 checks, open its pull request, then S0.2 |
+| 2026-11-28 | S0.1 | Repo tooling slice: scaffold, checks, CI and this tracker. Opened as PR #1 on branch `slice/S0.1-repo-tooling` | Squash-merge PR #1 |
+| 2026-11-28 | S0.2 + S0.3 + P1.1 + P1.2 + P1.3 (one big Phase P1 slice) | Owner revised the working method to big slices. Delivered: Tailwind v4 wired to the five locked tokens only; Prisma schema (`site_settings`, `brand_assets`, minimal `users`) + seed with default settings and first Super Admin; Zod env validation (lazy); brand service with no-database defaults; `<BrandLogo />`, WhatsApp and social icon components; the Coming Soon page matching the approved design (supporting line per owner decision, see Decision notes); proxy phase switch redirecting public routes to `/` while `coming_soon`. The two brand JPEGs exist locally in `public/brand/` and need a normal git push (binaries cannot go through the per-file GitHub API) | Owner review; then Phase 2 milestone M1 |

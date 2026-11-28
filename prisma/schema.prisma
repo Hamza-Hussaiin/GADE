@@ -1,0 +1,80 @@
+// GADE database schema — slice S0.3 (database foundation).
+//
+// This slice is intentionally minimal: site settings, brand assets, and a
+// first User model so the seed can create the first Super Admin. Milestone
+// M1 extends auth (sessions, staff permissions, 2FA); later milestones add
+// catalog, cart, orders and payments per ARCHITECTURE.md section 9.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  customer
+  staff
+  super_admin
+}
+
+enum UserStatus {
+  active
+  suspended
+  deactivated
+}
+
+/// Minimal user record for the seed (first Super Admin). M1 extends this
+/// with sessions, staff permission flags and 2FA fields.
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  phone        String?
+  passwordHash String?    @map("password_hash")
+  role         Role       @default(customer)
+  status       UserStatus @default(active)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  brandAssets BrandAsset[]
+
+  @@map("users")
+}
+
+/// Key/value site settings (ARCHITECTURE.md 7.1: `site_settings`).
+/// Known keys: `phase` ("coming_soon" | "live"), `whatsapp_number`,
+/// `whatsapp_prefill`, `instagram_url`, `facebook_url`, `contact`,
+/// `coming_soon.notify_form` (boolean, default off), plus feature flags.
+model SiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}
+
+/// Versioned brand assets (ARCHITECTURE.md 7.1: `brand_assets`).
+/// The last 10 versions of each kind are retained with one-click rollback
+/// (FR-BRAND-6, slice P1.3).
+model BrandAsset {
+  id         String   @id @default(cuid())
+  kind       String // "logo" | "favicon" | "og_image" | "hero"
+  version    Int
+  storageKey String   @map("storage_key")
+  mime       String
+  width      Int?
+  height     Int?
+  isActive   Boolean  @default(false) @map("is_active")
+  createdBy  String?  @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  creator User? @relation(fields: [createdBy], references: [id])
+
+  @@unique([kind, version])
+  @@map("brand_assets")
+}

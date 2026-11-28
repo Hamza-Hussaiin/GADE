@@ -20,15 +20,15 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
   return (
     <Link
       href={`/shop/${product.slug}`}
-      className="group flex flex-col border border-charcoal/20 bg-white"
+      className="group lift flex h-full flex-col border border-charcoal/20 bg-white hover:border-charcoal/50"
     >
-      <div className="relative aspect-square bg-light-grey">
+      <div className="relative aspect-square overflow-hidden bg-light-grey">
         {image ? (
           <Image
             src={image.url}
             alt={image.alt}
             fill
-            className="object-cover"
+            className="object-cover transition-transform duration-200 group-hover:scale-[1.04]"
             sizes="(max-width: 640px) 50vw, 25vw"
           />
         ) : (

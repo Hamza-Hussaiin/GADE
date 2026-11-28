@@ -59,7 +59,7 @@ export default async function AdminNewProductPage({
     <div>
       <h1 className={headingClass}>New product</h1>
       <p className="mt-2 text-sm text-medium-grey">
-        <Link href="/admin/products" className="underline underline-offset-4">
+        <Link href="/admin/products" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
           Back to products
         </Link>
       </p>

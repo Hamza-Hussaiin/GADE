@@ -130,15 +130,67 @@ export async function createProductAction(formData: FormData): Promise<void> {
       error: "Add at least one variant (SKU, price) before saving.",
     });
   }
+  // Pictures (2026-11-29): up to 5 file inputs on the create form.
+  // Slot 1 is the front, slot 2 is the back, slots 3 to 5 are extras.
+  // Validate everything before creating so a bad file never leaves a
+  // half finished product behind.
+  const imageFiles: Array<{ file: File; extension: string; slot: number }> = [];
+  for (let slot = 0; slot < 5; slot += 1) {
+    const file = formData.get(`image${slot}`);
+    if (file instanceof File && file.size > 0) {
+      const extension = IMAGE_TYPES[file.type];
+      if (!extension) {
+        backTo("/admin/products/new", {
+          error: `Picture ${slot + 1} must be a PNG, JPEG or WebP file.`,
+        });
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        backTo("/admin/products/new", {
+          error: `Picture ${slot + 1} is too large (maximum 5 MB).`,
+        });
+      }
+      imageFiles.push({ file, extension: extension as string, slot });
+    }
+  }
+
   let created: Awaited<ReturnType<typeof catalog.createProduct>>;
   try {
     created = await catalog.createProduct(actor.id, parsed.data, variants);
   } catch (error) {
     handleError("/admin/products/new", error);
   }
+  let savedPictures = 0;
+  for (const { file, extension, slot } of imageFiles) {
+    try {
+      const data = new Uint8Array(await file.arrayBuffer());
+      const alt =
+        slot === 0
+          ? `${parsed.data.name} front`
+          : slot === 1
+            ? `${parsed.data.name} back`
+            : parsed.data.name;
+      await catalog.saveProductImage(
+        actor.id,
+        created.id,
+        { data, mime: file.type, extension },
+        alt,
+      );
+      savedPictures += 1;
+    } catch {
+      backTo(`/admin/products/${created.id}`, {
+        error:
+          "Product created, but one picture could not be saved. Add it here instead.",
+      });
+    }
+  }
   revalidatePath("/admin/products");
   revalidatePath("/shop");
-  backTo(`/admin/products/${created.id}`, { notice: "Product created." });
+  backTo(`/admin/products/${created.id}`, {
+    notice:
+      savedPictures > 0
+        ? `Product created with ${savedPictures} picture${savedPictures === 1 ? "" : "s"}.`
+        : "Product created.",
+  });
 }
 
 export async function updateProductAction(formData: FormData): Promise<void> {

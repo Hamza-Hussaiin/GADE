@@ -75,7 +75,7 @@ export default async function AdminNewProductPage({
         </p>
       ) : null}
 
-      <form action={createProductAction} className="mt-8 flex flex-col gap-8">
+      <form action={createProductAction} encType="multipart/form-data" className="mt-8 flex flex-col gap-8">
         <section className={cardClass} aria-label="Product details">
           <h2 className="text-lg font-semibold text-black">Details</h2>
           <div className="mt-4">
@@ -166,6 +166,38 @@ export default async function AdminNewProductPage({
                   Variant active
                 </label>
               </fieldset>
+            ))}
+          </div>
+        </section>
+
+        <section className={cardClass} aria-label="Pictures">
+          <h2 className="text-lg font-semibold text-black">Pictures</h2>
+          <p className="mt-2 text-sm text-medium-grey">
+            Up to 5 pictures. The first is the front and the second is
+            the back. On the shop, hovering a product that has a back
+            picture flips to it with a fade. All five are optional and
+            can be changed later on the product page.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {[
+              "Front picture",
+              "Back picture",
+              "Extra picture 3",
+              "Extra picture 4",
+              "Extra picture 5",
+            ].map((label, slot) => (
+              <div key={label}>
+                <label htmlFor={`product-image-${slot}`} className={labelClass}>
+                  {label}
+                </label>
+                <input
+                  id={`product-image-${slot}`}
+                  name={`image${slot}`}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className={inputClass}
+                />
+              </div>
             ))}
           </div>
         </section>

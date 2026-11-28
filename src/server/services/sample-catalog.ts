@@ -93,6 +93,12 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
         alt: "Essential Crew Neck Tee",
         sortOrder: 0,
       },
+      {
+        id: "sample-image-essential-crew-neck-tee-back",
+        url: "/products/essential-crew-neck-tee-back.png",
+        alt: "Essential Crew Neck Tee back",
+        sortOrder: 1,
+      },
     ],
   },
   {
@@ -119,6 +125,12 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
         url: "/products/slim-fit-oxford-shirt.png",
         alt: "Slim Fit Oxford Shirt",
         sortOrder: 0,
+      },
+      {
+        id: "sample-image-slim-fit-oxford-shirt-back",
+        url: "/products/slim-fit-oxford-shirt-back.png",
+        alt: "Slim Fit Oxford Shirt back",
+        sortOrder: 1,
       },
     ],
   },

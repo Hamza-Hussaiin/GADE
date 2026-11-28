@@ -261,7 +261,13 @@ export default async function AdminEditProductPage({
       </section>
 
       <section className={`${cardClass} mt-8`} aria-label="Images">
-        <h2 className="text-lg font-semibold text-black">Images</h2>
+        <h2 className="text-lg font-semibold text-black">
+            Images · {product.images.length} of 5
+          </h2>
+          <p className="mt-1 text-sm text-medium-grey">
+            Picture 1 is the front, picture 2 is the back. On the shop,
+            hovering a product with a back picture flips to it.
+          </p>
         {product.images.length > 0 ? (
           <ul className="mt-4 grid gap-4 sm:grid-cols-3">
             {product.images.map((image, index) => (
@@ -273,6 +279,9 @@ export default async function AdminEditProductPage({
                     fill
                     className="object-cover"
                   />
+                  <span className="absolute top-2 left-2 bg-black px-2 py-0.5 text-[10px] font-semibold tracking-[0.14em] text-white uppercase">
+                    {index === 0 ? "Front" : index === 1 ? "Back" : `Extra ${index + 1}`}
+                  </span>
                 </div>
                 <p className="mt-2 truncate text-xs text-medium-grey">
                   {image.url}
@@ -319,6 +328,11 @@ export default async function AdminEditProductPage({
             until the first image is uploaded.
           </p>
         )}
+        {product.images.length >= 5 ? (
+          <p className="mt-5 border border-charcoal/20 bg-light-grey px-4 py-3 text-sm text-charcoal">
+            Maximum of 5 pictures reached. Delete one to add another.
+          </p>
+        ) : (
         <form
           action={uploadProductImageAction}
           encType="multipart/form-data"
@@ -354,6 +368,7 @@ export default async function AdminEditProductPage({
             </button>
           </div>
         </form>
+        )}
       </section>
     </div>
   );

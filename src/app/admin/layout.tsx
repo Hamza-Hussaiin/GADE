@@ -81,7 +81,7 @@ export default async function AdminLayout({
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      className="text-sm text-charcoal underline-offset-4 hover:text-black hover:underline"
+                      className="text-sm text-charcoal transition-colors duration-200 hover:text-black"
                     >
                       {item.label}
                     </Link>

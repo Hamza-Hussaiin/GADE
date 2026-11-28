@@ -1,30 +1,50 @@
 import type { BrandData } from "@/server/services/brand";
-import { FacebookIcon, InstagramIcon } from "./icons";
+import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import { EmailIcon, FacebookIcon, InstagramIcon, WhatsAppIcon } from "./icons";
 
 interface SocialIconsProps {
-  brand: Pick<BrandData, "instagramUrl" | "facebookUrl">;
+  brand: Pick<
+    BrandData,
+    "instagramUrl" | "facebookUrl" | "whatsappNumber" | "whatsappPrefill" | "email"
+  >;
 }
 
 const tapTarget =
   "flex h-11 w-11 items-center justify-center text-charcoal transition-opacity duration-200 hover:opacity-70";
 
 /**
- * Footer social icons (FR-P1-5). An icon is hidden when its URL is empty;
- * links open in a new tab with `rel="noopener"`.
+ * Footer contact icons (FR-P1-5, client links supplied 2026-11-28):
+ * Instagram, Facebook, WhatsApp click-to-chat and email. An icon is
+ * hidden when its value is empty; external links open in a new tab
+ * with `rel="noopener"`, the email link uses `mailto:`.
  */
 export default function SocialIcons({ brand }: SocialIconsProps) {
+  const whatsappUrl = buildWhatsAppUrl(brand.whatsappNumber, brand.whatsappPrefill);
+
   const links = [
     {
       label: "GADE on Instagram",
       url: brand.instagramUrl,
       Icon: InstagramIcon,
-      iconClassName: "h-5 w-5",
+      external: true,
     },
     {
       label: "GADE on Facebook",
       url: brand.facebookUrl,
       Icon: FacebookIcon,
-      iconClassName: "h-5 w-5",
+      external: true,
+    },
+    {
+      label: "Chat with GADE on WhatsApp",
+      url: whatsappUrl ?? "",
+      Icon: WhatsAppIcon,
+      external: true,
+    },
+    {
+      label: `Email GADE at ${brand.email}`,
+      url: brand.email ? `mailto:${brand.email}` : "",
+      Icon: EmailIcon,
+      external: false,
     },
   ].filter((link) => link.url.trim() !== "");
 
@@ -33,17 +53,18 @@ export default function SocialIcons({ brand }: SocialIconsProps) {
   }
 
   return (
-    <ul className="flex items-center gap-1" aria-label="GADE on social media">
-      {links.map(({ label, url, Icon, iconClassName }) => (
+    <ul className="flex items-center gap-1" aria-label="Contact GADE">
+      {links.map(({ label, url, Icon, external }) => (
         <li key={label}>
           <a
             href={url}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...(external
+              ? { target: "_blank", rel: "noopener noreferrer" }
+              : {})}
             aria-label={label}
             className={tapTarget}
           >
-            <Icon className={iconClassName} />
+            <Icon className="h-5 w-5" />
           </a>
         </li>
       ))}

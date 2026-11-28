@@ -8,17 +8,19 @@ describe("brand defaults (no database connected)", () => {
     expect(DEFAULT_BRAND.notifyForm).toBe(false);
   });
 
-  it("serves the uploaded logo asset and placeholder social URLs", () => {
+  it("serves the uploaded logo asset and the client's real social URLs", () => {
     expect(DEFAULT_BRAND.logoSrc).toBe("/brand/gade-logo.jpg");
-    expect(DEFAULT_BRAND.instagramUrl).not.toBe("");
-    expect(DEFAULT_BRAND.facebookUrl).not.toBe("");
+    expect(DEFAULT_BRAND.instagramUrl).toContain("instagram.com/gade.pk");
+    expect(DEFAULT_BRAND.facebookUrl).toContain("facebook.com/share/1DqVC3JTDL");
+    expect(DEFAULT_BRAND.email).toBe("gade.official01@gmail.com");
   });
 
-  it("has no WhatsApp number until the client supplies one", () => {
-    expect(DEFAULT_BRAND.whatsappNumber).toBe("");
+  it("chats to the client's WhatsApp number in international format", () => {
+    // Client supplied 03001896186; wa.me needs the international form.
+    expect(DEFAULT_BRAND.whatsappNumber).toBe("923001896186");
     expect(
       buildWhatsAppUrl(DEFAULT_BRAND.whatsappNumber, DEFAULT_BRAND.whatsappPrefill),
-    ).toBeNull();
+    ).toContain("https://wa.me/923001896186?text=");
   });
 });
 
@@ -40,7 +42,7 @@ describe("resolveBrand", () => {
   it("ignores invalid phase values and non-string settings", () => {
     const brand = resolveBrand({ phase: "banana", whatsapp_number: 42 });
     expect(brand.phase).toBe("coming_soon");
-    expect(brand.whatsappNumber).toBe("");
+    expect(brand.whatsappNumber).toBe(DEFAULT_BRAND.whatsappNumber);
   });
 
   it("hides a social icon when its stored URL is empty (FR-P1-5)", () => {

@@ -23,6 +23,8 @@ export interface BrandData {
   instagramUrl: string;
   /** Facebook page URL; "" hides the icon (FR-P1-5). */
   facebookUrl: string;
+  /** Public contact email; "" hides the email link. */
+  email: string;
   /** Active site phase, switched by the Super Admin (FR-BRAND-7). */
   phase: SitePhase;
   /** "Notify me" form flag (FR-P1-7) — off by default. */
@@ -31,12 +33,15 @@ export interface BrandData {
 
 export const DEFAULT_BRAND: BrandData = {
   logoSrc: "/brand/gade-logo.jpg",
-  whatsappNumber: "",
+  // Client-supplied 2026-11-28: 03001896186 in international format,
+  // as wa.me requires (FR-P1-2).
+  whatsappNumber: "923001896186",
   whatsappPrefill: "Hello GADE, I have a question about your launch.",
-  // Placeholders until the client supplies the real URLs (TRACK.md);
-  // an empty string would hide the footer icons.
-  instagramUrl: "#",
-  facebookUrl: "#",
+  // Client-supplied URLs (2026-11-28).
+  instagramUrl:
+    "https://www.instagram.com/gade.pk?utm_source=qr&dmpr=bDR1ZGkzMzNmY3Nk",
+  facebookUrl: "https://www.facebook.com/share/1DqVC3JTDL/",
+  email: "gade.official01@gmail.com",
   phase: "coming_soon",
   notifyForm: false,
 };
@@ -65,6 +70,7 @@ export function resolveBrand(
       asString(settings["whatsapp_prefill"]) ?? defaults.whatsappPrefill,
     instagramUrl: asString(settings["instagram_url"]) ?? defaults.instagramUrl,
     facebookUrl: asString(settings["facebook_url"]) ?? defaults.facebookUrl,
+    email: asString(settings["contact_email"]) ?? defaults.email,
     phase: isSitePhase(phase) ? phase : defaults.phase,
     notifyForm:
       typeof settings["coming_soon.notify_form"] === "boolean"

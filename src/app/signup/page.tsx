@@ -41,12 +41,12 @@ export default async function SignupPage() {
         <div className={cardClass}>
           <h1 className={headingClass}>Create account</h1>
           <p className="mt-2 mb-6 text-sm text-medium-grey">
-            Join GADE — MORE FOR LESS.
+            Join GADE · MORE FOR LESS.
           </p>
           <SignupForm />
           <p className="mt-6 text-sm text-charcoal">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-black underline">
+            <Link href="/login" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
               Sign in
             </Link>
           </p>

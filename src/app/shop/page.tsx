@@ -25,6 +25,7 @@ function first(value: string | string[] | undefined): string {
 
 interface FilterFieldsProps {
   p: string;
+  topBar?: boolean;
   filters: ProductFilters;
   categories: Awaited<ReturnType<typeof catalog.listCategories>>;
   facets: ReturnType<typeof catalog.productFacets>;
@@ -32,7 +33,7 @@ interface FilterFieldsProps {
   maxRaw: string;
 }
 
-function FilterFields({ p, filters, categories, facets, minRaw, maxRaw }: FilterFieldsProps) {
+function FilterFields({ p, filters, categories, facets, minRaw, maxRaw, topBar }: FilterFieldsProps) {
   return (
     <>
               <div>
@@ -47,6 +48,7 @@ function FilterFields({ p, filters, categories, facets, minRaw, maxRaw }: Filter
                   className={inputClass}
                 />
               </div>
+              {topBar ? null : (
               <div>
                 <label htmlFor={`${p}-category`} className={labelClass}>
                   Category
@@ -65,6 +67,7 @@ function FilterFields({ p, filters, categories, facets, minRaw, maxRaw }: Filter
                   ))}
                 </select>
               </div>
+              )}
               <div>
                 <label htmlFor={`${p}-size`} className={labelClass}>
                   Size
@@ -225,6 +228,30 @@ export default async function ShopPage({
       filters.search,
   );
 
+  const chipParams = (categorySlug: string | null): string => {
+    const query = new URLSearchParams();
+    if (categorySlug) query.set("category", categorySlug);
+    if (filters.search) query.set("q", filters.search);
+    if (filters.size) query.set("size", filters.size);
+    if (filters.colour) query.set("colour", filters.colour);
+    if (filters.fabric) query.set("fabric", filters.fabric);
+    if (first(params.min)) query.set("min", first(params.min));
+    if (first(params.max)) query.set("max", first(params.max));
+    if (filters.inStockOnly) query.set("availability", "in-stock");
+    if (filters.sort && filters.sort !== "newest") query.set("sort", filters.sort);
+    const text = query.toString();
+    return text ? `/shop?${text}` : "/shop";
+  };
+  const rootCategories = categories.filter((c) => c.parentId === null && c.isActive);
+  const chipLinks = [
+    { label: "All", href: chipParams(null), active: !filters.category },
+    ...rootCategories.map((category) => ({
+      label: category.name,
+      href: chipParams(category.slug),
+      active: filters.category === category.slug,
+    })),
+  ];
+
   return (
     <div>
       <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">
@@ -245,35 +272,44 @@ export default async function ShopPage({
         ) : null}
       </p>
 
-      <div className="mt-8 grid items-start gap-10 lg:grid-cols-[230px_1fr]">
-      <div>
-      {/* Desktop: filter sidebar (sticky). Mobile: collapsed behind a
-          toggle so products start near the top instead of after a
-          long form. */}
+      {/* All controls live at the TOP of the list now (owner request
+          2026-11-29): category chips first, then one filter bar with
+          search, size, colour, fabric, price, sort and availability,
+          then the products below at full width. */}
+      <nav aria-label="Categories" className="mt-6 flex flex-wrap gap-2">
+        {chipLinks.map((chip) => (
+          <Link
+            key={chip.label}
+            href={chip.href}
+            aria-current={chip.active ? "page" : undefined}
+            className={
+              chip.active
+                ? "bg-black px-4 py-2 text-[11px] font-semibold tracking-[0.15em] text-white uppercase"
+                : "border border-charcoal/25 bg-white px-4 py-2 text-[11px] font-semibold tracking-[0.15em] text-charcoal uppercase transition-colors duration-200 hover:border-black hover:text-black"
+            }
+          >
+            {chip.label}
+          </Link>
+        ))}
+      </nav>
+
       <form
         method="get"
         action="/shop"
-        className="hidden gap-5 self-start lg:sticky lg:top-24 lg:grid"
         aria-label="Filter products"
+        className="mt-4 border border-charcoal/15 bg-white p-4 sm:p-5"
       >
-        <FilterFields p="filter" filters={filters} categories={categories} facets={facets} minRaw={first(params.min)} maxRaw={first(params.max)} />
+        {filters.category ? (
+          <input type="hidden" name="category" value={filters.category} />
+        ) : null}
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+          <FilterFields p="filter" filters={filters} categories={categories} facets={facets} minRaw={first(params.min)} maxRaw={first(params.max)} topBar />
+        </div>
       </form>
-      <details className="group border border-charcoal/20 bg-white lg:hidden">
-        <summary className="flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-medium text-black">
-          Filters &amp; sort
-          <span aria-hidden="true" className="text-medium-grey transition-transform duration-200 group-open:rotate-180">
-            ▾
-          </span>
-        </summary>
-        <form method="get" action="/shop" className="grid gap-3 border-t border-charcoal/20 p-4" aria-label="Filter products">
-          <FilterFields p="mfilter" filters={filters} categories={categories} facets={facets} minRaw={first(params.min)} maxRaw={first(params.max)} />
-        </form>
-      </details>
-      </div>
-      <div>
 
+      <div className="mt-8">
       {products.length === 0 ? (
-        <p className="border border-charcoal/20 bg-white px-4 py-8 text-center text-sm text-charcoal">
+        <p className="border border-charcoal/15 bg-white px-4 py-8 text-center text-sm text-charcoal">
           No products match those filters yet.{" "}
           <Link href="/shop" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
             Browse everything
@@ -281,7 +317,7 @@ export default async function ShopPage({
           .
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-10 xl:grid-cols-3">
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
           {products.map((product) => (
             <li key={product.id}>
               <ProductCard product={product} />
@@ -290,7 +326,6 @@ export default async function ShopPage({
         </ul>
       )}
       </div>
-      </div>
-    </div>
+</div>
   );
 }

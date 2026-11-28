@@ -39,7 +39,7 @@ export default async function ChangePasswordPage() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12">
+      <main className="rise mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12">
         <div className={cardClass}>
           <h1 className={headingClass}>Change password</h1>
           {user.mustChangePassword ? (

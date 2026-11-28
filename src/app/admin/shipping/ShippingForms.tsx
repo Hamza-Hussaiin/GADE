@@ -122,7 +122,7 @@ export default function ShippingForms({
         >
           <label className="flex items-center gap-2 text-sm text-charcoal">
             <input type="checkbox" checked={cfg.allowGuestCheckout} onChange={(e) => setCfg({ ...cfg, allowGuestCheckout: e.target.checked })} />
-            Allow guest checkout (off by default — customers log in first)
+            Allow guest checkout (off by default, customers log in first)
           </label>
           <label className="flex items-center gap-2 text-sm text-charcoal">
             <input type="checkbox" checked={cfg.codEnabled} onChange={(e) => setCfg({ ...cfg, codEnabled: e.target.checked })} />

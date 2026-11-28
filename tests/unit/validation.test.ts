@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   brandSettingsSchema,
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
+  resetPasswordSchema,
   signupSchema,
   staffCreateSchema,
 } from "@/server/auth/validation";
@@ -207,6 +209,31 @@ describe("brandSettingsSchema (P1.3 Brand Settings form)", () => {
   it("accepts the live phase", () => {
     expect(
       brandSettingsSchema.safeParse({ ...valid, phase: "live" }).success,
+    ).toBe(true);
+  });
+});
+
+describe("forgot and reset password schemas", () => {
+  it("forgot accepts a valid email only", () => {
+    expect(forgotPasswordSchema.safeParse({ email: "a@b.com" }).success).toBe(true);
+    expect(forgotPasswordSchema.safeParse({ email: "nope" }).success).toBe(false);
+  });
+
+  it("reset needs 10+ characters and matching confirmation", () => {
+    expect(
+      resetPasswordSchema.safeParse({ newPassword: "short", confirmPassword: "short" }).success,
+    ).toBe(false);
+    expect(
+      resetPasswordSchema.safeParse({
+        newPassword: "long-enough-1",
+        confirmPassword: "long-enough-2",
+      }).success,
+    ).toBe(false);
+    expect(
+      resetPasswordSchema.safeParse({
+        newPassword: "long-enough-1",
+        confirmPassword: "long-enough-1",
+      }).success,
     ).toBe(true);
   });
 });

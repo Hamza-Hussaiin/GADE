@@ -119,3 +119,21 @@ export type BrandSettingsInput = z.infer<typeof brandSettingsSchema>;
 export function firstIssue(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Invalid input.";
 }
+
+/** Forgot password: just the account email. */
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+/** Reset password from an emailed link: new password + confirmation. */
+export const resetPasswordSchema = z
+  .object({
+    newPassword: passwordSchema,
+    confirmPassword: z.string().min(1, "Confirm your new password."),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "New passwords do not match.",
+  });
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

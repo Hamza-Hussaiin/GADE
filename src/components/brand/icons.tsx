@@ -59,6 +59,33 @@ export function InstagramIcon({ className }: IconProps) {
   );
 }
 
+export function EmailIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect
+        x="5"
+        y="10"
+        width="38"
+        height="28"
+        stroke="currentColor"
+        strokeWidth="2.6"
+      />
+      <path
+        d="M7 13l17 13 17-13"
+        stroke="currentColor"
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function FacebookIcon({ className }: IconProps) {
   return (
     <svg

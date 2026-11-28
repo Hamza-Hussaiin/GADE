@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { getBrand } from "@/server/services/brand";
 import BrandLogo from "@/components/brand/BrandLogo";
-import Hanger from "@/components/brand/Hanger";
 import SocialIcons from "@/components/brand/SocialIcons";
 import WhatsAppLink from "@/components/brand/WhatsAppLink";
 
@@ -39,24 +39,6 @@ export const metadata: Metadata = {
   },
 };
 
-/** Soft diagonal window-shadow bands, palette greys with opacity only. */
-function ShadowBands() {
-  return (
-    <svg
-      className="pointer-events-none absolute inset-0 h-full w-full text-charcoal"
-      viewBox="0 0 1440 900"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <polygon points="880,0 1080,0 760,900 560,900" fill="currentColor" opacity="0.04" />
-      <polygon points="1180,0 1290,0 970,900 860,900" fill="currentColor" opacity="0.05" />
-      <polygon points="1440,180 1440,330 420,900 250,900" fill="currentColor" opacity="0.035" />
-      <polygon points="1440,560 1440,650 830,900 720,900" fill="currentColor" opacity="0.04" />
-    </svg>
-  );
-}
-
 export default async function HomePage() {
   const brand = await getBrand();
 
@@ -70,13 +52,26 @@ export default async function HomePage() {
       </header>
 
       <main className="relative flex-1 overflow-hidden">
-        <ShadowBands />
+        {/*
+          Hero: the real photograph from the client-approved design
+          (public/brand/coming-soon-hero.jpg, 1600x382), full-bleed so
+          the wall shadows run edge to edge exactly as in the design.
+        */}
+        <div className="relative w-full">
+          <Image
+            src="/brand/coming-soon-hero.jpg"
+            alt="A black clothes hanger hanging from a thin line against a light wall"
+            width={1600}
+            height={382}
+            priority
+            className="h-auto w-full object-cover"
+          />
+        </div>
         <section
           aria-label="GADE is coming soon"
-          className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-5 pt-2 pb-14 text-center sm:pb-20"
+          className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-5 pt-6 pb-14 text-center sm:pb-20"
         >
-          <Hanger className="h-36 w-auto text-black sm:h-52" />
-          <h1 className="mt-2 text-[2.6rem] leading-none font-extrabold tracking-tight text-black uppercase sm:mt-4 sm:text-7xl lg:text-8xl">
+          <h1 className="text-[2.6rem] leading-none font-extrabold tracking-tight text-black uppercase sm:text-7xl lg:text-8xl">
             COMING SOON
           </h1>
           <p className="mt-4 text-base font-medium tracking-[0.35em] text-black uppercase sm:mt-6 sm:text-2xl">
@@ -101,6 +96,14 @@ export default async function HomePage() {
             <span aria-hidden="true" className="h-6 w-px bg-charcoal" />
             <SocialIcons brand={brand} />
           </div>
+          {brand.email ? (
+            <a
+              href={`mailto:${brand.email}`}
+              className="text-sm text-charcoal underline-offset-4 transition-opacity duration-200 hover:opacity-70 hover:underline"
+            >
+              {brand.email}
+            </a>
+          ) : null}
           <p className="text-xs text-charcoal">© 2026 GADE. All rights reserved.</p>
         </div>
       </footer>

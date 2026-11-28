@@ -39,12 +39,50 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * Window-shadow bands across the WHOLE page, as in the design — the
+ * photograph only carries them behind the hanger, so the same soft
+ * diagonal bands continue behind the header, the copy and the footer.
+ * Palette greys with opacity only, edges blurred to match the soft
+ * shadows in the photograph (this replicates the photo's shadows; it
+ * is not a colour gradient).
+ */
+function PageShadows() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+    >
+      <svg
+        className="h-full w-full text-charcoal"
+        viewBox="0 0 1600 1600"
+        preserveAspectRatio="xMidYMin slice"
+        focusable="false"
+      >
+        <defs>
+          <filter id="page-shadow-blur" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="30" />
+          </filter>
+        </defs>
+        <g filter="url(#page-shadow-blur)" fill="currentColor">
+          <polygon points="1050,-100 1420,-100 620,1700 250,1700" opacity="0.07" />
+          <polygon points="1520,-100 1700,-100 900,1700 720,1700" opacity="0.09" />
+          <polygon points="700,-100 860,-100 60,1700 -100,1700" opacity="0.05" />
+          <polygon points="1750,300 1750,560 350,1700 150,1700" opacity="0.045" />
+          <polygon points="1750,1050 1750,1230 1050,1700 900,1700" opacity="0.05" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 export default async function HomePage() {
   const brand = await getBrand();
 
   return (
-    <div className="fade-in flex min-h-screen flex-col bg-light-grey text-charcoal">
-      <header className="border-b border-charcoal/40 bg-light-grey">
+    <div className="fade-in relative flex min-h-screen flex-col bg-light-grey text-charcoal">
+      <PageShadows />
+      <header className="relative border-b border-charcoal/40">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:h-20 sm:px-10">
           <BrandLogo logoSrc={brand.logoSrc} priority className="h-8 sm:h-10" />
           <WhatsAppLink brand={brand} />
@@ -56,13 +94,15 @@ export default async function HomePage() {
           Hero: the real photograph from the client-approved design
           (public/brand/coming-soon-hero.jpg, 1600x382), full-bleed so
           the wall shadows run edge to edge exactly as in the design.
+          Below the photograph, PageShadows continues the same shadow
+          bands over the rest of the screen.
         */}
         <div className="relative w-full">
           <Image
             src="/brand/coming-soon-hero.jpg"
             alt="A black clothes hanger hanging from a thin line against a light wall"
-            width={1600}
-            height={382}
+            width={3200}
+            height={764}
             priority
             className="h-auto w-full object-cover"
           />

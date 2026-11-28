@@ -79,8 +79,8 @@ export default async function HomePage() {
           priority
           className="object-cover"
         />
-        <div className="relative mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:h-20 sm:px-10">
-          <BrandLogo logoSrc={brand.logoSrc} priority className="h-8 sm:h-10" />
+        <div className="relative mx-auto flex h-20 w-full max-w-6xl items-center justify-between px-5 sm:h-24 sm:px-10">
+          <BrandLogo logoSrc={brand.logoSrc} priority className="h-11 sm:h-14" />
           <WhatsAppLink brand={brand} />
         </div>
       </header>

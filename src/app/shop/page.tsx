@@ -227,7 +227,10 @@ export default async function ShopPage({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight text-black sm:text-3xl">
+      <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">
+        GADE — Collection
+      </p>
+      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">
         Shop
       </h1>
       <p className="mt-1 text-sm text-medium-grey">
@@ -242,17 +245,20 @@ export default async function ShopPage({
         ) : null}
       </p>
 
-      {/* Desktop: full filter bar. Mobile: collapsed behind a toggle so
-          the products start near the top instead of after a long form. */}
+      <div className="mt-8 grid items-start gap-10 lg:grid-cols-[230px_1fr]">
+      <div>
+      {/* Desktop: filter sidebar (sticky). Mobile: collapsed behind a
+          toggle so products start near the top instead of after a
+          long form. */}
       <form
         method="get"
         action="/shop"
-        className="mt-6 hidden gap-3 border border-charcoal/20 bg-white p-4 sm:grid sm:grid-cols-3 lg:grid-cols-4"
+        className="hidden gap-5 self-start lg:sticky lg:top-24 lg:grid"
         aria-label="Filter products"
       >
         <FilterFields p="filter" filters={filters} categories={categories} facets={facets} minRaw={first(params.min)} maxRaw={first(params.max)} />
       </form>
-      <details className="group mt-6 border border-charcoal/20 bg-white sm:hidden">
+      <details className="group border border-charcoal/20 bg-white lg:hidden">
         <summary className="flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-medium text-black">
           Filters &amp; sort
           <span aria-hidden="true" className="text-medium-grey transition-transform duration-200 group-open:rotate-180">
@@ -263,9 +269,11 @@ export default async function ShopPage({
           <FilterFields p="mfilter" filters={filters} categories={categories} facets={facets} minRaw={first(params.min)} maxRaw={first(params.max)} />
         </form>
       </details>
+      </div>
+      <div>
 
       {products.length === 0 ? (
-        <p className="mt-10 border border-charcoal/20 bg-white px-4 py-8 text-center text-sm text-charcoal">
+        <p className="border border-charcoal/20 bg-white px-4 py-8 text-center text-sm text-charcoal">
           No products match those filters yet.{" "}
           <Link href="/shop" className="underline underline-offset-4">
             Browse everything
@@ -273,7 +281,7 @@ export default async function ShopPage({
           .
         </p>
       ) : (
-        <ul className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-10 xl:grid-cols-3">
           {products.map((product) => (
             <li key={product.id}>
               <ProductCard product={product} />
@@ -281,6 +289,8 @@ export default async function ShopPage({
           ))}
         </ul>
       )}
+      </div>
+      </div>
     </div>
   );
 }

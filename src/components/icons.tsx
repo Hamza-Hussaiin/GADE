@@ -162,3 +162,82 @@ export function MailIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function GridIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3.5" y="3.5" width="7" height="7" />
+      <rect x="13.5" y="3.5" width="7" height="7" />
+      <rect x="3.5" y="13.5" width="7" height="7" />
+      <rect x="13.5" y="13.5" width="7" height="7" />
+    </svg>
+  );
+}
+
+export function TagIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M3.5 12.5v-9h9L21 12l-8.5 8.5L3.5 12.5Z" />
+      <circle cx="8" cy="8" r="1.4" />
+    </svg>
+  );
+}
+
+export function UsersIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="9" cy="8.5" r="3.5" />
+      <path d="M2.8 20c1.2-3.2 3.4-4.8 6.2-4.8s5 1.6 6.2 4.8" />
+      <path d="M16 5.4a3.5 3.5 0 0 1 0 6.2" />
+      <path d="M17.8 15.6c1.7.7 2.9 2.1 3.5 4.4" />
+    </svg>
+  );
+}
+
+export function SlidersIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M5 7h6M15 7h4M5 17h10M19 17h0M5 12h2M11 12h8" />
+      <circle cx="13" cy="7" r="2" />
+      <circle cx="17" cy="17" r="2" />
+      <circle cx="9" cy="12" r="2" />
+    </svg>
+  );
+}
+
+export function ClipboardIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="5" y="4.5" width="14" height="17" rx="1.5" />
+      <path d="M9 4.5V3h6v1.5" />
+      <path d="M9 11h6M9 15h4" />
+    </svg>
+  );
+}
+
+export function ChartIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 4v16h16" />
+      <path d="M8 16v-5M12 16V8M16 16v-8" />
+    </svg>
+  );
+}
+
+export function LayersIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m12 3.5 9 4.5-9 4.5-9-4.5 9-4.5Z" />
+      <path d="m4.5 12.5 7.5 3.7 7.5-3.7" />
+      <path d="m4.5 16.5 7.5 3.7 7.5-3.7" />
+    </svg>
+  );
+}
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}

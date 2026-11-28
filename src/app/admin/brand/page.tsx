@@ -130,7 +130,7 @@ export default async function AdminBrandPage({
                   className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 text-sm"
                 >
                   <span>
-                    Version {asset.version} — {asset.storageKey}{" "}
+                    Version {asset.version} · {asset.storageKey}{" "}
                     <span className="text-medium-grey">
                       ({formatDateTime(asset.createdAt)})
                     </span>
@@ -242,9 +242,9 @@ export default async function AdminBrandPage({
                 className={inputClass}
               >
                 <option value="coming_soon">
-                  Coming soon — only the Coming Soon page is public
+                  Coming soon · Only the Coming Soon page is public
                 </option>
-                <option value="live">Live — the storefront is public</option>
+                <option value="live">Live · The storefront is public</option>
               </select>
               <p className="mt-1 text-xs text-medium-grey">
                 Switching to Live is the launch action (milestone M8).

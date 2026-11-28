@@ -29,7 +29,7 @@ export default async function SignupPage() {
 
   return (
     <div className="fade-in flex min-h-screen flex-col bg-light-grey text-charcoal">
-      <header className="border-b border-charcoal/40">
+      <header className="bg-black">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center px-5 sm:h-20 sm:px-10">
           <Link href="/" aria-label="GADE home">
             <BrandLogo logoSrc={brand.logoSrc} priority className="h-8 sm:h-10" />

@@ -13,22 +13,22 @@ import { buildWhatsAppUrl } from "@/lib/whatsapp";
 export default function StoreFooter({ brand }: { brand: BrandData }) {
   const whatsapp = buildWhatsAppUrl(brand.whatsappNumber, brand.whatsappPrefill);
   const linkClass =
-    "text-sm text-charcoal transition-colors duration-200 hover:text-black";
+    "text-sm text-light-grey transition-colors duration-200 hover:text-white";
   return (
-    <footer className="border-t border-charcoal/15 bg-white">
+    <footer className="bg-black text-white">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:grid-cols-3 sm:px-10">
         <div>
           <BrandLogo logoSrc={brand.logoSrc} className="h-9 sm:h-10" />
-          <p className="mt-4 max-w-xs text-sm leading-6 text-medium-grey">
+          <p className="mt-4 max-w-xs text-sm leading-6 text-light-grey">
             Minimalist clothing and accessories. Quality you&apos;d expect.
             Prices you&apos;ll appreciate.
           </p>
           <div className="mt-4">
-            <SocialIcons brand={brand} />
+            <SocialIcons brand={brand} tone="light" />
           </div>
         </div>
         <nav aria-label="Shop">
-          <h3 className="text-[11px] font-semibold tracking-[0.25em] text-black uppercase">
+          <h3 className="text-[11px] font-semibold tracking-[0.25em] text-white uppercase">
             Shop
           </h3>
           <ul className="mt-4 space-y-2.5">
@@ -40,7 +40,7 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
           </ul>
         </nav>
         <div>
-          <h3 className="text-[11px] font-semibold tracking-[0.25em] text-black uppercase">
+          <h3 className="text-[11px] font-semibold tracking-[0.25em] text-white uppercase">
             Help
           </h3>
           <ul className="mt-4 space-y-2.5">
@@ -60,21 +60,21 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
             ) : null}
             <li><Link href="/account" className={linkClass}>Your account</Link></li>
             <li>
-              <span className="text-sm text-medium-grey">
+              <span className="text-sm text-light-grey">
                 Cash on Delivery · Nationwide shipping · 7-day returns
               </span>
             </li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-charcoal/15">
+      <div className="border-t border-white/15">
         <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-1 px-5 py-5 sm:px-10">
           <p className="text-xs text-medium-grey">© 2026 GADE. All rights reserved.</p>
           {brand.phase === "coming_soon" ? (
             <p className="text-xs text-medium-grey">
               You are previewing the store before launch.{" "}
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full reload required: the proxy clears the preview cookie on the document request */}
-              <a href="/?preview=off" className="font-medium text-charcoal transition-colors duration-200 hover:text-black">
+              <a href="/?preview=off" className="font-medium text-light-grey transition-colors duration-200 hover:text-white">
                 Exit preview
               </a>
             </p>

@@ -10,7 +10,7 @@ interface SocialIconsProps {
 }
 
 const tapTarget =
-  "flex h-11 w-11 items-center justify-center text-charcoal transition-opacity duration-200 hover:opacity-70";
+  "flex h-11 w-11 items-center justify-center transition-opacity duration-200 hover:opacity-70";
 
 /**
  * Footer contact icons (FR-P1-5, client links supplied 2026-11-28):
@@ -18,7 +18,7 @@ const tapTarget =
  * hidden when its value is empty; external links open in a new tab
  * with `rel="noopener"`, the email link uses `mailto:`.
  */
-export default function SocialIcons({ brand }: SocialIconsProps) {
+export default function SocialIcons({ brand, tone = "dark" }: SocialIconsProps & { tone?: "dark" | "light" }) {
   const whatsappUrl = buildWhatsAppUrl(brand.whatsappNumber, brand.whatsappPrefill);
 
   const links = [
@@ -53,7 +53,7 @@ export default function SocialIcons({ brand }: SocialIconsProps) {
   }
 
   return (
-    <ul className="flex items-center gap-1" aria-label="Contact GADE">
+    <ul className={`flex items-center gap-1 ${tone === "light" ? "text-light-grey" : "text-charcoal"}`} aria-label="Contact GADE">
       {links.map(({ label, url, Icon, external }) => (
         <li key={label}>
           <a

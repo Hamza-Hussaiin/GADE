@@ -23,6 +23,16 @@ export default async function StoreHome() {
     (c) => c.parentId === null && c.isActive,
   );
 
+  const tileImage = (slug: string): string | null => {
+    const fromCatalog = arrivals.find(
+      (product) => product.category.slug === slug && product.images[0],
+    );
+    if (fromCatalog?.images[0]) return fromCatalog.images[0].url;
+    if (slug === "clothing") return "/products/essential-crew-neck-tee.png";
+    if (slug === "accessories") return "/products/canvas-tote-bag.png";
+    return null;
+  };
+
   return (
     <StorefrontShell>
       <section
@@ -33,7 +43,7 @@ export default async function StoreHome() {
           <p className="text-[11px] font-semibold tracking-[0.35em] text-medium-grey uppercase">
             GADE · Everyday essentials
           </p>
-          <h2 className="mt-4 text-4xl leading-[1.02] font-extrabold tracking-tight text-black uppercase sm:text-6xl">
+          <h2 className="mt-4 text-5xl leading-[0.98] font-extrabold tracking-tight text-black uppercase sm:text-7xl">
             More for less.
           </h2>
           <p className="mt-4 max-w-md text-base leading-7 text-charcoal">
@@ -56,10 +66,10 @@ export default async function StoreHome() {
             </Link>
           </div>
         </div>
-        <div className="relative min-h-56 lg:min-h-full">
+        <div className="relative min-h-72 sm:min-h-96 lg:min-h-full">
           <Image
-            src="/brand/coming-soon-hero.jpg"
-            alt="Minimal clothing on hangers in black, white and grey"
+            src="/brand/home-hero.png"
+            alt="Black, white and grey clothing on a rail"
             fill
             priority
             sizes="(min-width: 1024px) 50vw, 100vw"
@@ -75,12 +85,23 @@ export default async function StoreHome() {
               <li key={category.id}>
                 <Link
                   href={`/shop?category=${category.slug}`}
-                  className="lift flex items-center justify-between border border-charcoal/15 bg-white px-5 py-4 hover:border-black"
+                  className="lift group relative block h-32 overflow-hidden bg-black sm:h-40"
                 >
-                  <span className="text-sm font-bold tracking-wide text-black uppercase sm:text-base">
-                    {category.name}
+                  {tileImage(category.slug) ? (
+                    <Image
+                      src={tileImage(category.slug) as string}
+                      alt=""
+                      fill
+                      sizes="(min-width: 640px) 50vw, 50vw"
+                      className="object-cover opacity-80 transition-all duration-200 group-hover:scale-[1.03] group-hover:opacity-70"
+                    />
+                  ) : null}
+                  <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/55 px-5 py-3">
+                    <span className="text-sm font-bold tracking-wide text-white uppercase sm:text-base">
+                      {category.name}
+                    </span>
+                    <ArrowRightIcon className="h-4 w-4 text-white" />
                   </span>
-                  <ArrowRightIcon className="h-4 w-4 text-charcoal" />
                 </Link>
               </li>
             ))}
@@ -152,6 +173,25 @@ export default async function StoreHome() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section
+        aria-label="Shop the full collection"
+        className="mt-14 bg-black px-6 py-12 text-center sm:py-16"
+      >
+        <p className="text-[11px] font-semibold tracking-[0.35em] text-light-grey uppercase">
+          GADE · The full collection
+        </p>
+        <h2 className="mx-auto mt-3 max-w-2xl text-3xl font-extrabold tracking-tight text-white uppercase sm:text-5xl">
+          Everything in black, white and grey
+        </h2>
+        <Link
+          href="/shop"
+          className="mt-7 inline-flex items-center gap-2.5 bg-white px-8 py-3.5 text-xs font-semibold tracking-[0.18em] text-black uppercase transition-opacity duration-200 hover:opacity-85"
+        >
+          Shop all products
+          <ArrowRightIcon className="h-4 w-4" />
+        </Link>
       </section>
     </StorefrontShell>
   );

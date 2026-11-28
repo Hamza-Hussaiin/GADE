@@ -20,16 +20,16 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
   return (
     <Link
       href={`/shop/${product.slug}`}
-      className="group lift flex h-full flex-col border border-charcoal/20 bg-white hover:border-charcoal/50"
+      className="group flex h-full flex-col"
     >
-      <div className="relative aspect-square overflow-hidden bg-light-grey">
+      <div className="relative aspect-[4/5] overflow-hidden bg-light-grey">
         {image ? (
           <Image
             src={image.url}
             alt={image.alt}
             fill
             className="object-cover transition-transform duration-200 group-hover:scale-[1.04]"
-            sizes="(max-width: 640px) 50vw, 25vw"
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
           />
         ) : (
           <div
@@ -47,14 +47,14 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
           </span>
         ) : null}
       </div>
-      <div className="flex flex-1 flex-col gap-1 p-4">
-        <h3 className="text-sm font-semibold text-black group-hover:underline group-hover:underline-offset-4">
-          {product.name}
-        </h3>
-        <p className="text-xs tracking-wide text-medium-grey uppercase">
+      <div className="flex flex-1 flex-col gap-0.5 pt-4">
+        <p className="text-[10px] font-semibold tracking-[0.22em] text-medium-grey uppercase">
           {product.category.name}
         </p>
-        <p className="mt-auto pt-2 text-sm font-medium text-charcoal">
+        <h3 className="text-sm font-medium text-black group-hover:underline group-hover:underline-offset-4">
+          {product.name}
+        </h3>
+        <p className="mt-auto pt-1.5 text-sm text-charcoal">
           {price !== null ? formatPKR(price) : "—"}
         </p>
       </div>

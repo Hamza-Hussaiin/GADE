@@ -175,24 +175,6 @@ export default async function StoreHome() {
         )}
       </section>
 
-      <section
-        aria-label="Shop the full collection"
-        className="mt-14 bg-black px-6 py-12 text-center sm:py-16"
-      >
-        <p className="text-[11px] font-semibold tracking-[0.35em] text-light-grey uppercase">
-          GADE · The full collection
-        </p>
-        <h2 className="mx-auto mt-3 max-w-2xl text-3xl font-extrabold tracking-tight text-white uppercase sm:text-5xl">
-          Everything in black, white and grey
-        </h2>
-        <Link
-          href="/shop"
-          className="mt-7 inline-flex items-center gap-2.5 bg-white px-8 py-3.5 text-xs font-semibold tracking-[0.18em] text-black uppercase transition-opacity duration-200 hover:opacity-85"
-        >
-          Shop all products
-          <ArrowRightIcon className="h-4 w-4" />
-        </Link>
-      </section>
     </StorefrontShell>
   );
 }

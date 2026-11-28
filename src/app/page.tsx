@@ -12,9 +12,9 @@ import WhatsAppLink from "@/components/brand/WhatsAppLink";
  * header (logo left, WhatsApp icon right, thin divider), hero with the
  * hanger, then in order: COMING SOON, MORE FOR LESS., a thin divider,
  * and the supporting line. Footer: logo, social icons, copyright.
- * All text is real HTML text. The supporting line is the design's
- * line — an owner decision recorded in TRACK.md, which outranks the
- * PRD copy.
+ * All text is real HTML text. The supporting line is the PRD-locked
+ * line — the owner first chose the design's line, then reversed that
+ * decision on 2026-11-28 (see TRACK.md decision notes).
  *
  * The window-shadow lines run across the WHOLE screen exactly as in
  * the design because the page background is built from the design
@@ -30,11 +30,11 @@ import WhatsAppLink from "@/components/brand/WhatsAppLink";
 export const metadata: Metadata = {
   title: "GADE — Coming Soon",
   description:
-    "GADE is coming soon. MORE FOR LESS. A new perspective on everyday fashion.",
+    "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
   openGraph: {
     title: "GADE — Coming Soon",
     description:
-      "GADE is coming soon. MORE FOR LESS. A new perspective on everyday fashion.",
+      "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
     type: "website",
     images: [{ url: "/brand/gade-logo.jpg", alt: "GADE" }],
   },
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "GADE — Coming Soon",
     description:
-      "GADE is coming soon. MORE FOR LESS. A new perspective on everyday fashion.",
+      "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
     images: ["/brand/gade-logo.jpg"],
   },
 };
@@ -97,7 +97,7 @@ export default async function HomePage() {
             </p>
             <div aria-hidden="true" className="mt-5 h-px w-14 bg-charcoal sm:mt-7 sm:w-16" />
             <p className="mt-5 text-sm tracking-[0.18em] text-charcoal sm:mt-7 sm:text-base">
-              A new perspective on everyday fashion.
+              {"Quality you'd expect. Prices you'll appreciate."}
             </p>
             {brand.notifyForm ? (
               <p className="mt-8 text-sm text-medium-grey">

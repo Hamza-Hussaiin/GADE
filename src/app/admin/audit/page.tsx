@@ -11,7 +11,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Audit log",
-  description: "GADE audit log — who changed what, when.",
+  description: "GADE audit log · Who changed what, when.",
 };
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ function formatDateTime(value: Date): string {
 }
 
 function shortJson(value: unknown): string {
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined) return "None";
   const text = JSON.stringify(value);
   return text.length > 160 ? `${text.slice(0, 160)}…` : text;
 }

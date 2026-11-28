@@ -66,10 +66,10 @@ function variant(
 export const SAMPLE_PRODUCTS: CatalogProduct[] = [
   {
     id: "sample-product-essential-crew-neck-tee",
-    name: "Essential Crew-Neck Tee",
+    name: "Essential Crew Neck Tee",
     slug: "essential-crew-neck-tee",
     description:
-      "A heavyweight crew-neck tee with a clean, boxy cut. Pre-shrunk and garment-dyed for a soft hand feel that keeps its shape wash after wash.",
+      "A heavyweight crew neck tee with a clean, boxy cut. Preshrunk and garment dyed for a soft hand feel that keeps its shape wash after wash.",
     fabric: "Combed cotton jersey, 220 GSM",
     careNotes: "Machine wash cold with like colours. Do not bleach. Line dry.",
     sizeGuide:
@@ -86,17 +86,24 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
       variant("TEE-WHT-L", "L", "White", 249900, 4),
       variant("TEE-CHA-M", "M", "Charcoal", 249900, 5),
     ],
-    images: [],
+    images: [
+      {
+        id: "sample-image-essential-crew-neck-tee",
+        url: "/products/essential-crew-neck-tee.png",
+        alt: "Essential Crew Neck Tee",
+        sortOrder: 0,
+      },
+    ],
   },
   {
     id: "sample-product-slim-fit-oxford-shirt",
-    name: "Slim-Fit Oxford Shirt",
+    name: "Slim Fit Oxford Shirt",
     slug: "slim-fit-oxford-shirt",
     description:
-      "A button-down oxford with a tailored slim fit, single chest pocket and matte buttons. Dresses up or down without trying.",
+      "A button down oxford with a tailored slim fit, single chest pocket and matte buttons. Dresses up or down without trying.",
     fabric: "Cotton oxford weave",
     careNotes: "Machine wash warm. Iron on medium heat.",
-    sizeGuide: "M: chest 104 cm · L: chest 110 cm. Cut slim — size up for a relaxed fit.",
+    sizeGuide: "M: chest 104 cm · L: chest 110 cm. Cut slim, so size up for a relaxed fit.",
     category: clothing,
     isActive: true,
     createdAt: "2026-11-24T09:00:00.000Z",
@@ -106,7 +113,14 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
       variant("OXF-CHA-M", "M", "Charcoal", 399900, 3),
       variant("OXF-CHA-L", "L", "Charcoal", 399900, 6),
     ],
-    images: [],
+    images: [
+      {
+        id: "sample-image-slim-fit-oxford-shirt",
+        url: "/products/slim-fit-oxford-shirt.png",
+        alt: "Slim Fit Oxford Shirt",
+        sortOrder: 0,
+      },
+    ],
   },
   {
     id: "sample-product-ribbed-knit-sweater",
@@ -114,7 +128,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     slug: "ribbed-knit-sweater",
     description:
       "A dense ribbed knit with a crew neck and reinforced cuffs. Warm without bulk, in the two colours that go with everything.",
-    fabric: "Wool-blend knit",
+    fabric: "Wool blend knit",
     careNotes: "Hand wash cold or dry clean. Dry flat.",
     sizeGuide: "S: chest 98 cm · M: chest 104 cm · L: chest 110 cm.",
     category: clothing,
@@ -126,14 +140,21 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
       variant("SWT-BLK-M", "M", "Black", 549900, 4),
       variant("SWT-BLK-L", "L", "Black", 549900, 0),
     ],
-    images: [],
+    images: [
+      {
+        id: "sample-image-ribbed-knit-sweater",
+        url: "/products/ribbed-knit-sweater.png",
+        alt: "Ribbed Knit Sweater",
+        sortOrder: 0,
+      },
+    ],
   },
   {
     id: "sample-product-canvas-tote-bag",
     name: "Canvas Tote Bag",
     slug: "canvas-tote-bag",
     description:
-      "A heavy-duty everyday tote with reinforced handles and an inside pocket. Fits a 14-inch laptop, a change of clothes, and then some.",
+      "A heavy duty everyday tote with reinforced handles and an inside pocket. Fits a 14 inch laptop, a change of clothes, and then some.",
     fabric: "Heavy cotton canvas, 16 oz",
     careNotes: "Spot clean with a damp cloth. Do not machine wash.",
     sizeGuide: "One size: 38 cm wide × 40 cm tall, 55 cm handles.",
@@ -144,7 +165,14 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
       variant("TOTE-BLK", null, "Black", 149900, 15),
       variant("TOTE-WHT", null, "White", 149900, 11),
     ],
-    images: [],
+    images: [
+      {
+        id: "sample-image-canvas-tote-bag",
+        url: "/products/canvas-tote-bag.png",
+        alt: "Canvas Tote Bag",
+        sortOrder: 0,
+      },
+    ],
   },
 ];
 

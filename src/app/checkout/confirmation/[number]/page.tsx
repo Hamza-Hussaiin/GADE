@@ -14,7 +14,7 @@ export default async function ConfirmationPage({
   const { number } = await params;
   return (
     <div className="rise mx-auto w-full max-w-3xl py-8">
-      <h1 className="text-2xl font-semibold text-black">Thank you — order placed</h1>
+      <h1 className="text-2xl font-semibold text-black">Thank you · Order placed</h1>
       <p className="mt-4 text-sm leading-6 text-charcoal">
         Your order <span className="font-semibold text-black">{number}</span> is
         now <span className="font-semibold text-black">Pending</span>. Our team
@@ -22,7 +22,7 @@ export default async function ConfirmationPage({
         is delivered.
       </p>
       <p className="mt-3 text-sm leading-6 text-grey">
-        Keep your order number handy — you can quote it on WhatsApp any time.
+        Keep your order number handy. You can quote it on WhatsApp any time.
         Signed-in customers can follow the order under Account → My orders.
       </p>
       <div className="mt-8 flex gap-3">

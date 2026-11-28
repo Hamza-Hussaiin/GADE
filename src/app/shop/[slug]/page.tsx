@@ -66,13 +66,13 @@ export default async function ProductPage({
   return (
     <div>
       <p className="text-sm text-medium-grey">
-        <Link href="/shop" className="underline underline-offset-4">
+        <Link href="/shop" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
           Shop
         </Link>{" "}
         /{" "}
         <Link
           href={`/shop?category=${product.category.slug}`}
-          className="underline underline-offset-4"
+          className="font-semibold text-black transition-opacity duration-200 hover:opacity-70"
         >
           {product.category.name}
         </Link>{" "}
@@ -141,7 +141,7 @@ export default async function ProductPage({
         </h2>
         {reviews.length === 0 ? (
           <p className="mt-3 text-sm text-medium-grey">
-            No reviews yet — be the first to review this product after
+            No reviews yet. Be the first to review this product after
             your order is delivered.
           </p>
         ) : (

@@ -2,12 +2,17 @@ import Link from "next/link";
 import type { BrandData } from "@/server/services/brand";
 import type { CatalogCategory } from "@/server/services/catalog";
 import BrandLogo from "@/components/brand/BrandLogo";
+import { BagIcon, SearchIcon, UserIcon } from "@/components/icons";
 import CartBadge from "./CartBadge";
 
 /**
- * Storefront header (M3) — shop pages only, NOT the Coming Soon page
- * (whose header is locked to logo + WhatsApp by FR-P1-2). Logo left;
- * nav (Shop + root categories), search, account and cart right.
+ * Storefront header (M3, redesigned 2026-11-29). Shop pages only, NOT
+ * the Coming Soon page (whose header is locked by FR-P1-2). Slim bar:
+ * nav left, logo centred, icon actions right (search, account, bag
+ * with the cart count badge). On mobile the logo sits left, the icons
+ * stay right, and the nav drops to a compact second row. No plain
+ * underlined text links: nav items use the animated underline from
+ * globals.css and actions are proper icon buttons.
  */
 export default function StoreHeader({
   brand,
@@ -17,56 +22,73 @@ export default function StoreHeader({
   categories: CatalogCategory[];
 }) {
   const roots = categories.filter((c) => c.parentId === null && c.isActive);
+  const iconButtonClass =
+    "relative flex h-9 w-9 items-center justify-center text-charcoal transition-colors duration-200 hover:text-black";
   return (
     <header className="sticky top-0 z-40 border-b border-charcoal/15 bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-7 gap-y-3 px-5 py-3.5 sm:px-10">
-        <Link href="/" aria-label="GADE home">
-          <BrandLogo logoSrc={brand.logoSrc} priority className="h-9 sm:h-10" />
-        </Link>
-        <nav aria-label="Shop" className="order-3 w-full sm:order-2 sm:w-auto">
-          <ul className="flex flex-wrap gap-x-6 gap-y-1 text-[11px] font-semibold tracking-[0.18em] uppercase">
-            <li>
-              <Link
-                href="/shop"
-                className="nav-link text-black"
-              >
-                Shop
-              </Link>
-            </li>
-            {roots.map((category) => (
-              <li key={category.id}>
-                <Link
-                  href={`/shop?category=${category.slug}`}
-                  className="text-charcoal underline-offset-4 hover:text-black hover:underline"
-                >
-                  {category.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="order-2 ml-auto flex items-center gap-6 text-[11px] font-semibold tracking-[0.18em] uppercase sm:order-3">
+      <div className="relative mx-auto flex w-full max-w-6xl items-center gap-3 px-5 py-2.5 sm:px-10">
+        <nav aria-label="Shop" className="hidden flex-1 items-center gap-6 md:flex">
           <Link
             href="/shop"
-            className="nav-link text-charcoal hover:text-black"
+            className="nav-link text-[11px] font-semibold tracking-[0.18em] text-black uppercase"
           >
-            Search
+            Shop
           </Link>
-          <Link
-            href="/account"
-            className="nav-link text-charcoal hover:text-black"
-          >
-            Account
+          {roots.map((category) => (
+            <Link
+              key={category.id}
+              href={`/shop?category=${category.slug}`}
+              className="nav-link text-[11px] font-semibold tracking-[0.18em] text-charcoal uppercase hover:text-black"
+            >
+              {category.name}
+            </Link>
+          ))}
+        </nav>
+
+        <Link
+          href="/"
+          aria-label="GADE home"
+          className="shrink-0 md:absolute md:left-1/2 md:-translate-x-1/2"
+        >
+          <BrandLogo logoSrc={brand.logoSrc} priority className="h-7 sm:h-8" />
+        </Link>
+
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <Link href="/shop" aria-label="Search the shop" className={iconButtonClass}>
+            <SearchIcon className="h-5 w-5" />
           </Link>
-          <Link
-            href="/cart"
-            className="nav-link relative text-black"
-          >
-            Cart
+          <Link href="/account" aria-label="Your account" className={iconButtonClass}>
+            <UserIcon className="h-5 w-5" />
+          </Link>
+          <Link href="/cart" aria-label="Your bag" className={iconButtonClass}>
+            <BagIcon className="h-5 w-5" />
             <CartBadge />
           </Link>
         </div>
       </div>
+
+      <nav aria-label="Shop" className="border-t border-charcoal/10 md:hidden">
+        <ul className="mx-auto flex w-full max-w-6xl items-center gap-6 overflow-x-auto px-5 py-2">
+          <li>
+            <Link
+              href="/shop"
+              className="text-[11px] font-semibold tracking-[0.18em] text-black uppercase"
+            >
+              Shop
+            </Link>
+          </li>
+          {roots.map((category) => (
+            <li key={category.id}>
+              <Link
+                href={`/shop?category=${category.slug}`}
+                className="text-[11px] font-semibold tracking-[0.18em] text-charcoal uppercase"
+              >
+                {category.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </header>
   );
 }

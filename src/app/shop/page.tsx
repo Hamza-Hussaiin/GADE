@@ -8,7 +8,7 @@ import ProductCard from "@/components/storefront/ProductCard";
 
 export const metadata: Metadata = {
   title: "Shop",
-  description: "Shop GADE — minimalist clothing and accessories. MORE FOR LESS.",
+  description: "Shop GADE · Minimalist clothing and accessories. MORE FOR LESS.",
 };
 
 export const dynamic = "force-dynamic";
@@ -228,7 +228,7 @@ export default async function ShopPage({
   return (
     <div>
       <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">
-        GADE — Collection
+        GADE · Collection
       </p>
       <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">
         Shop
@@ -238,7 +238,7 @@ export default async function ShopPage({
         {hasFilters ? (
           <>
             {" · "}
-            <Link href="/shop" className="underline underline-offset-4">
+            <Link href="/shop" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
               Clear filters
             </Link>
           </>
@@ -275,7 +275,7 @@ export default async function ShopPage({
       {products.length === 0 ? (
         <p className="border border-charcoal/20 bg-white px-4 py-8 text-center text-sm text-charcoal">
           No products match those filters yet.{" "}
-          <Link href="/shop" className="underline underline-offset-4">
+          <Link href="/shop" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
             Browse everything
           </Link>
           .

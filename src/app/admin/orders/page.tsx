@@ -6,7 +6,7 @@ import * as orders from "@/server/services/orders";
 import { formatOrderNumber, ORDER_STATUSES, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/order-machine";
 import { formatPKR } from "@/lib/money";
 
-export const metadata: Metadata = { title: "Orders — GADE Admin" };
+export const metadata: Metadata = { title: "Orders · GADE Admin" };
 
 const inputClass =
   "border border-charcoal/40 bg-white px-3 py-2 text-sm text-charcoal focus:border-black focus:outline-none";
@@ -69,7 +69,7 @@ export default async function AdminOrdersPage({
               {list.map((order) => (
                 <tr key={order.id} className="hover:bg-light-grey">
                   <td className="px-4 py-3">
-                    <Link href={`/admin/orders/${order.id}`} className="font-medium text-black underline">
+                    <Link href={`/admin/orders/${order.id}`} className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
                       {formatOrderNumber(order.number)}
                     </Link>
                   </td>

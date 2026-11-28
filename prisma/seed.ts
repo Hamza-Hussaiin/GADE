@@ -91,6 +91,21 @@ async function seedCatalog(): Promise<void> {
       },
       update: {},
     });
+    for (const image of product.images) {
+      const existing = await prisma.productImage.findFirst({
+        where: { productId: row.id, url: image.url },
+      });
+      if (!existing) {
+        await prisma.productImage.create({
+          data: {
+            productId: row.id,
+            url: image.url,
+            alt: image.alt,
+            sortOrder: image.sortOrder,
+          },
+        });
+      }
+    }
     for (const variant of product.variants) {
       const created = await prisma.productVariant.upsert({
         where: { sku: variant.sku },

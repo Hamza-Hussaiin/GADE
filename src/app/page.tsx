@@ -31,11 +31,11 @@ import StoreHome from "@/components/storefront/StoreHome";
  */
 
 export const metadata: Metadata = {
-  title: "GADE — Coming Soon",
+  title: "GADE · Coming Soon",
   description:
     "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
   openGraph: {
-    title: "GADE — Coming Soon",
+    title: "GADE · Coming Soon",
     description:
       "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
     type: "website",
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "GADE — Coming Soon",
+    title: "GADE · Coming Soon",
     description:
       "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
     images: ["/brand/gade-logo.jpg"],

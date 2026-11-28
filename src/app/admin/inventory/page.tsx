@@ -76,7 +76,7 @@ export default async function AdminInventoryPage({
     <div>
       <h1 className={headingClass}>Inventory</h1>
       <p className="mt-2 text-sm text-medium-grey">
-        Stock changes only through adjustments here — each one writes a
+        Stock changes only through adjustments here. Each one writes a
         movement to the ledger and an entry to the audit log. Stock can
         never go below zero.
       </p>
@@ -105,7 +105,7 @@ export default async function AdminInventoryPage({
             {low.map((item) => (
               <li key={item.variantId} className="flex flex-wrap justify-between gap-2 py-2">
                 <span>
-                  {item.productName} — {item.sku}
+                  {item.productName} · {item.sku}
                   {item.size ? ` · ${item.size}` : ""}
                   {item.colour ? ` · ${item.colour}` : ""}
                 </span>
@@ -140,7 +140,7 @@ export default async function AdminInventoryPage({
                   <td className="px-4 py-3">
                     {[variant.size, variant.colour]
                       .filter(Boolean)
-                      .join(" / ") || "—"}
+                      .join(" / ") || "No stock"}
                   </td>
                   <td className="px-4 py-3 font-medium text-black">
                     {variant.stock}
@@ -193,7 +193,7 @@ export default async function AdminInventoryPage({
                   <td className="px-4 py-3">
                     <Link
                       href={`/admin/inventory?variant=${variant.variantId}`}
-                      className="underline underline-offset-4"
+                      className="font-semibold text-black transition-opacity duration-200 hover:opacity-70"
                     >
                       View
                     </Link>
@@ -208,7 +208,7 @@ export default async function AdminInventoryPage({
       {selected ? (
         <section className={`${cardClass} mt-8`} aria-label="Movement history">
           <h2 className="text-lg font-semibold text-black">
-            Movements — {selected.sku}
+            Movements · {selected.sku}
           </h2>
           <p className="mt-1 text-sm text-medium-grey">
             {selected.productName} · current stock {selected.stock}. The

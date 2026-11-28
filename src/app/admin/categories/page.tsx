@@ -100,7 +100,7 @@ export default async function AdminCategoriesPage({
               Parent category
             </label>
             <select id="cat-parent" name="parentId" className={inputClass}>
-              <option value="">— Root category —</option>
+              <option value="">Root category</option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
@@ -190,7 +190,7 @@ export default async function AdminCategoriesPage({
                       defaultValue={category.parentId ?? ""}
                       className={inputClass}
                     >
-                      <option value="">— Root category —</option>
+                      <option value="">Root category</option>
                       {categories
                         .filter((other) => other.id !== category.id)
                         .map((other) => (
@@ -234,7 +234,7 @@ export default async function AdminCategoriesPage({
                   <span className="text-medium-grey">
                     /{category.slug}
                     {category.parentId
-                      ? ` · under ${byId.get(category.parentId)?.name ?? "—"}`
+                      ? ` · under ${byId.get(category.parentId)?.name ?? "unknown"}`
                       : " · root"}
                     {category.isActive ? "" : " · inactive"}
                   </span>

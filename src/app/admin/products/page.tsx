@@ -58,7 +58,7 @@ export default async function AdminProductsPage({
         </Link>
       </div>
       <p className="mt-2 text-sm text-medium-grey">
-        Stock changes only happen on the Inventory page — never by
+        Stock changes only happen on the Inventory page, never by
         editing a product. Every change is audit-logged.
       </p>
 
@@ -75,7 +75,7 @@ export default async function AdminProductsPage({
 
       {products.length === 0 ? (
         <p className="mt-8 text-sm text-medium-grey">
-          No products yet. Create the first one — saving needs a
+          No products yet. Create the first one. Saving needs a
           connected database.
         </p>
       ) : (
@@ -97,7 +97,7 @@ export default async function AdminProductsPage({
                   <td className="px-4 py-3">
                     <Link
                       href={`/admin/products/${product.id}`}
-                      className="font-medium text-black underline-offset-4 hover:underline"
+                      className="font-semibold text-black transition-opacity duration-200 hover:opacity-70"
                     >
                       {product.name}
                     </Link>

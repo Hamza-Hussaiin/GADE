@@ -48,7 +48,7 @@ export default function CartPage() {
   return (
     <div>
       <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">
-        GADE — Your bag
+        GADE · Your bag
       </p>
       <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">
         Your cart
@@ -97,7 +97,7 @@ export default function CartPage() {
                         {line.productSlug ? (
                           <Link
                             href={`/shop/${line.productSlug}`}
-                            className="text-sm font-semibold text-black underline-offset-4 hover:underline"
+                            className="text-sm font-semibold text-black transition-opacity duration-200 hover:opacity-70"
                           >
                             {line.productName}
                           </Link>
@@ -126,7 +126,7 @@ export default function CartPage() {
                       </p>
                     ) : overStock ? (
                       <p className="mt-2 text-sm text-charcoal" role="alert">
-                        Only {line.stock} in stock — quantity adjusted in the
+                        Only {line.stock} in stock. Quantity adjusted in the
                         total.
                       </p>
                     ) : null}
@@ -202,7 +202,7 @@ export default function CartPage() {
             </Link>
             <Link
               href="/shop"
-              className="mt-3 block text-center text-sm text-charcoal underline underline-offset-4"
+              className="mt-3 block text-center text-xs font-semibold tracking-[0.15em] text-charcoal uppercase transition-colors duration-200 hover:text-black"
             >
               Continue shopping
             </Link>

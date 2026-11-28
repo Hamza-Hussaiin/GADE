@@ -74,7 +74,7 @@ export default async function AdminEditProductPage({
     <div>
       <h1 className={headingClass}>{product.name}</h1>
       <p className="mt-2 text-sm text-medium-grey">
-        <Link href="/admin/products" className="underline underline-offset-4">
+        <Link href="/admin/products" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
           Back to products
         </Link>{" "}
         · storefront: /shop/{product.slug}
@@ -112,7 +112,7 @@ export default async function AdminEditProductPage({
         <h2 className="text-lg font-semibold text-black">Variants</h2>
         <p className="mt-1 text-sm text-medium-grey">
           Stock is shown for reference and changes only on the{" "}
-          <Link href="/admin/inventory" className="underline underline-offset-4">
+          <Link href="/admin/inventory" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
             Inventory page
           </Link>
           .
@@ -315,7 +315,7 @@ export default async function AdminEditProductPage({
           </ul>
         ) : (
           <p className="mt-3 text-sm text-medium-grey">
-            No images yet — the storefront shows a monochrome placeholder
+            No images yet. The storefront shows a monochrome placeholder
             until the first image is uploaded.
           </p>
         )}

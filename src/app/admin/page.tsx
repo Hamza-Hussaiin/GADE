@@ -47,7 +47,7 @@ export default async function AdminDashboardPage() {
     },
     {
       title: "Audit log",
-      description: "Who changed what, when — brand, staff, permissions and settings.",
+      description: "Who changed what, when: brand, staff, permissions and settings.",
       href: "/admin/audit",
       show: user.role === "super_admin" && permissions["audit.view"],
     },
@@ -89,7 +89,7 @@ export default async function AdminDashboardPage() {
     <div>
       <h1 className={headingClass}>Dashboard</h1>
       <p className="mt-2 text-sm text-medium-grey">
-        Signed in as {user.name} ({user.email}) —{" "}
+        Signed in as {user.name} ({user.email}) ·{" "}
         {user.role === "super_admin" ? "Super Admin" : "Staff"}.
       </p>
 
@@ -111,7 +111,7 @@ export default async function AdminDashboardPage() {
               {section.href ? (
                 <Link
                   href={section.href}
-                  className="mt-4 inline-block text-sm font-medium text-black underline"
+                  className="mt-4 inline-block text-sm font-semibold text-black transition-opacity duration-200 hover:opacity-70"
                 >
                   Open {section.title.toLowerCase()}
                 </Link>

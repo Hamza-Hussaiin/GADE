@@ -43,7 +43,7 @@ export default async function LoginPage({
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12">
+      <main className="rise mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12">
         <div className={cardClass}>
           <h1 className={headingClass}>Sign in</h1>
           <p className="mt-2 mb-6 text-sm text-medium-grey">

@@ -13,7 +13,7 @@ export default async function ConfirmationPage({
 }) {
   const { number } = await params;
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-16 sm:px-10">
+    <div className="rise mx-auto w-full max-w-3xl py-8">
       <h1 className="text-2xl font-semibold text-black">Thank you — order placed</h1>
       <p className="mt-4 text-sm leading-6 text-charcoal">
         Your order <span className="font-semibold text-black">{number}</span> is
@@ -33,6 +33,6 @@ export default async function ConfirmationPage({
           View my orders
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

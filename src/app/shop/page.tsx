@@ -23,6 +23,164 @@ function first(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 }
 
+interface FilterFieldsProps {
+  p: string;
+  filters: ProductFilters;
+  categories: Awaited<ReturnType<typeof catalog.listCategories>>;
+  facets: ReturnType<typeof catalog.productFacets>;
+  minRaw: string;
+  maxRaw: string;
+}
+
+function FilterFields({ p, filters, categories, facets, minRaw, maxRaw }: FilterFieldsProps) {
+  return (
+    <>
+              <div>
+                <label htmlFor={`${p}-q`} className={labelClass}>
+                  Search
+                </label>
+                <input
+                  id={`${p}-q`}
+                  name="q"
+                  defaultValue={filters.search ?? ""}
+                  placeholder="Product or category"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor={`${p}-category`} className={labelClass}>
+                  Category
+                </label>
+                <select
+                  id={`${p}-category`}
+                  name="category"
+                  defaultValue={filters.category ?? ""}
+                  className={inputClass}
+                >
+                  <option value="">All categories</option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.slug}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor={`${p}-size`} className={labelClass}>
+                  Size
+                </label>
+                <select
+                  id={`${p}-size`}
+                  name="size"
+                  defaultValue={filters.size ?? ""}
+                  className={inputClass}
+                >
+                  <option value="">All sizes</option>
+                  {facets.sizes.map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor={`${p}-colour`} className={labelClass}>
+                  Colour
+                </label>
+                <select
+                  id={`${p}-colour`}
+                  name="colour"
+                  defaultValue={filters.colour ?? ""}
+                  className={inputClass}
+                >
+                  <option value="">All colours</option>
+                  {facets.colours.map((colour) => (
+                    <option key={colour} value={colour}>
+                      {colour}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor={`${p}-fabric`} className={labelClass}>
+                  Fabric
+                </label>
+                <select
+                  id={`${p}-fabric`}
+                  name="fabric"
+                  defaultValue={filters.fabric ?? ""}
+                  className={inputClass}
+                >
+                  <option value="">All fabrics</option>
+                  {facets.fabrics.map((fabric) => (
+                    <option key={fabric} value={fabric}>
+                      {fabric}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor={`${p}-min`} className={labelClass}>
+                  Min price (PKR)
+                </label>
+                <input
+                  id={`${p}-min`}
+                  name="min"
+                  inputMode="decimal"
+                  defaultValue={minRaw}
+                  placeholder="0"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor={`${p}-max`} className={labelClass}>
+                  Max price (PKR)
+                </label>
+                <input
+                  id={`${p}-max`}
+                  name="max"
+                  inputMode="decimal"
+                  defaultValue={maxRaw}
+                  placeholder="10,000"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor={`${p}-sort`} className={labelClass}>
+                  Sort
+                </label>
+                <select
+                  id={`${p}-sort`}
+                  name="sort"
+                  defaultValue={filters.sort}
+                  className={inputClass}
+                >
+                  {SORTS.map((sort) => (
+                    <option key={sort.value} value={sort.value}>
+                      {sort.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-wrap items-end gap-4">
+                <label className="flex items-center gap-2 text-sm text-charcoal">
+                  <input
+                    type="checkbox"
+                    name="availability"
+                    value="in-stock"
+                    defaultChecked={filters.inStockOnly}
+                  />
+                  In stock only
+                </label>
+                <button type="submit" className={secondaryButtonClass}>
+                  Apply filters
+                </button>
+              </div>
+    
+    </>
+  );
+}
+
 /**
  * Storefront browse (M3, TRACK.md visitor flow step 3): server-rendered
  * grid with filters carried in URL searchParams and applied by a plain
@@ -84,154 +242,27 @@ export default async function ShopPage({
         ) : null}
       </p>
 
+      {/* Desktop: full filter bar. Mobile: collapsed behind a toggle so
+          the products start near the top instead of after a long form. */}
       <form
         method="get"
         action="/shop"
-        className="mt-6 grid gap-3 border border-charcoal/20 bg-white p-4 sm:grid-cols-3 lg:grid-cols-4"
+        className="mt-6 hidden gap-3 border border-charcoal/20 bg-white p-4 sm:grid sm:grid-cols-3 lg:grid-cols-4"
         aria-label="Filter products"
       >
-        <div>
-          <label htmlFor="filter-q" className={labelClass}>
-            Search
-          </label>
-          <input
-            id="filter-q"
-            name="q"
-            defaultValue={filters.search ?? ""}
-            placeholder="Product or category"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="filter-category" className={labelClass}>
-            Category
-          </label>
-          <select
-            id="filter-category"
-            name="category"
-            defaultValue={filters.category ?? ""}
-            className={inputClass}
-          >
-            <option value="">All categories</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.slug}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="filter-size" className={labelClass}>
-            Size
-          </label>
-          <select
-            id="filter-size"
-            name="size"
-            defaultValue={filters.size ?? ""}
-            className={inputClass}
-          >
-            <option value="">All sizes</option>
-            {facets.sizes.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="filter-colour" className={labelClass}>
-            Colour
-          </label>
-          <select
-            id="filter-colour"
-            name="colour"
-            defaultValue={filters.colour ?? ""}
-            className={inputClass}
-          >
-            <option value="">All colours</option>
-            {facets.colours.map((colour) => (
-              <option key={colour} value={colour}>
-                {colour}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="filter-fabric" className={labelClass}>
-            Fabric
-          </label>
-          <select
-            id="filter-fabric"
-            name="fabric"
-            defaultValue={filters.fabric ?? ""}
-            className={inputClass}
-          >
-            <option value="">All fabrics</option>
-            {facets.fabrics.map((fabric) => (
-              <option key={fabric} value={fabric}>
-                {fabric}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="filter-min" className={labelClass}>
-            Min price (PKR)
-          </label>
-          <input
-            id="filter-min"
-            name="min"
-            inputMode="decimal"
-            defaultValue={first(params.min)}
-            placeholder="0"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="filter-max" className={labelClass}>
-            Max price (PKR)
-          </label>
-          <input
-            id="filter-max"
-            name="max"
-            inputMode="decimal"
-            defaultValue={first(params.max)}
-            placeholder="10,000"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="filter-sort" className={labelClass}>
-            Sort
-          </label>
-          <select
-            id="filter-sort"
-            name="sort"
-            defaultValue={filters.sort}
-            className={inputClass}
-          >
-            {SORTS.map((sort) => (
-              <option key={sort.value} value={sort.value}>
-                {sort.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-wrap items-end gap-4">
-          <label className="flex items-center gap-2 text-sm text-charcoal">
-            <input
-              type="checkbox"
-              name="availability"
-              value="in-stock"
-              defaultChecked={filters.inStockOnly}
-            />
-            In stock only
-          </label>
-          <button type="submit" className={secondaryButtonClass}>
-            Apply filters
-          </button>
-        </div>
+        <FilterFields p="filter" filters={filters} categories={categories} facets={facets} minRaw={first(params.min)} maxRaw={first(params.max)} />
       </form>
+      <details className="group mt-6 border border-charcoal/20 bg-white sm:hidden">
+        <summary className="flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-medium text-black">
+          Filters &amp; sort
+          <span aria-hidden="true" className="text-medium-grey transition-transform duration-200 group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <form method="get" action="/shop" className="grid gap-3 border-t border-charcoal/20 p-4" aria-label="Filter products">
+          <FilterFields p="mfilter" filters={filters} categories={categories} facets={facets} minRaw={first(params.min)} maxRaw={first(params.max)} />
+        </form>
+      </details>
 
       {products.length === 0 ? (
         <p className="mt-10 border border-charcoal/20 bg-white px-4 py-8 text-center text-sm text-charcoal">

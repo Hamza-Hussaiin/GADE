@@ -82,7 +82,7 @@ export default async function ProductPage({
       <div className="mt-6 grid gap-10 lg:grid-cols-2">
         <ProductGallery images={product.images} productName={product.name} />
 
-        <div>
+        <div className="lg:sticky lg:top-6 lg:self-start">
           <h1 className="text-3xl font-bold tracking-tight text-black">
             {product.name}
           </h1>

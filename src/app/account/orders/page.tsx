@@ -15,7 +15,7 @@ export default async function MyOrdersPage() {
   const list = await orders.listOrdersForUser(user.id);
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-5 py-10 sm:px-10">
+    <div className="rise mx-auto w-full max-w-4xl py-2">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-black">My orders</h1>
         <Link href="/account" className="text-sm text-grey underline">Back to account</Link>
@@ -44,6 +44,6 @@ export default async function MyOrdersPage() {
           ))}
         </ul>
       )}
-    </main>
+    </div>
   );
 }

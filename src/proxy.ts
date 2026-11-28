@@ -41,6 +41,30 @@ const ALLOWED_PREFIXES = [
 ] as const;
 
 export function proxy(request: NextRequest) {
+  // Owner testing shortcut (polish pass, 2026-11-29): the small eye icon
+  // on the Coming Soon page links to `/?preview=live`, which pins the
+  // existing `gade_phase` preview cookie for a day and redirects to the
+  // clean URL — the storefront then renders exactly as visitors will
+  // see it at launch. `?preview=off` clears the cookie again. This does
+  // NOT change the real phase setting in Brand Settings; it only
+  // affects the browser that clicked it.
+  const preview = request.nextUrl.searchParams.get("preview");
+  if (preview === "live" || preview === "off") {
+    const url = request.nextUrl.clone();
+    url.searchParams.delete("preview");
+    const response = NextResponse.redirect(url);
+    if (preview === "live") {
+      response.cookies.set("gade_phase", "live", {
+        path: "/",
+        maxAge: 60 * 60 * 24,
+        sameSite: "lax",
+      });
+    } else {
+      response.cookies.delete("gade_phase");
+    }
+    return response;
+  }
+
   const phase = resolvePhase({
     cookiePhase: request.cookies.get("gade_phase")?.value,
     envPhase: process.env.SITE_PHASE,

@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getBrand } from "@/server/services/brand";
 import { getCurrentUser } from "@/server/auth/session";
-import BrandLogo from "@/components/brand/BrandLogo";
 import LogoutButton from "@/components/auth/LogoutButton";
 import { cardClass, headingClass } from "@/components/forms";
 
@@ -30,8 +28,6 @@ export default async function AccountPage() {
   if (user.role !== "customer") {
     redirect("/admin");
   }
-  const brand = await getBrand();
-
   const rows: Array<[string, string]> = [
     ["Name", user.name],
     ["Email", user.email],
@@ -45,17 +41,8 @@ export default async function AccountPage() {
   ];
 
   return (
-    <div className="fade-in flex min-h-screen flex-col bg-light-grey text-charcoal">
-      <header className="border-b border-charcoal/40">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:h-20 sm:px-10">
-          <Link href="/" aria-label="GADE home">
-            <BrandLogo logoSrc={brand.logoSrc} priority className="h-8 sm:h-10" />
-          </Link>
-          <LogoutButton />
-        </div>
-      </header>
+    <div className="rise mx-auto w-full max-w-2xl py-2">
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-12 sm:px-10">
         <div className={cardClass}>
           <h1 className={headingClass}>My account</h1>
           <dl className="mt-6 flex flex-col divide-y divide-charcoal/10">
@@ -84,8 +71,10 @@ export default async function AccountPage() {
               Change password
             </Link>
           </p>
+          <div className="mt-6 border-t border-charcoal/10 pt-4">
+            <LogoutButton />
+          </div>
         </div>
-      </main>
     </div>
   );
 }

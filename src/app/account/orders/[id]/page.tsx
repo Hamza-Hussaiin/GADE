@@ -28,7 +28,7 @@ export default async function MyOrderPage({
   const status = order.status as OrderStatusValue;
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-5 py-10 sm:px-10">
+    <div className="rise mx-auto w-full max-w-4xl py-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-black">{formatOrderNumber(order.number)}</h1>
         <span className="border border-charcoal/40 px-3 py-1 text-sm text-charcoal">
@@ -98,6 +98,6 @@ export default async function MyOrderPage({
           <Link href="/account/orders" className="text-sm text-grey underline">All orders</Link>
         </aside>
       </div>
-    </main>
+    </div>
   );
 }

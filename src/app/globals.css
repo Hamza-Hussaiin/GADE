@@ -34,8 +34,9 @@ svg {
   outline-offset: 2px;
 }
 
-/* The only animation used on the site: a quick fade, at most 250 ms
-   (AGENTS.md section 2.1). */
+/* Animations stay quick and subtle: at most 250 ms (AGENTS.md 2.1).
+   A plain fade for page shells, and a fade-and-rise for content blocks
+   and cards as they mount. */
 @keyframes gade-fade-in {
   from {
     opacity: 0;
@@ -45,12 +46,49 @@ svg {
   }
 }
 
+@keyframes gade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .fade-in {
   animation: gade-fade-in 200ms ease-out;
 }
 
+.rise {
+  animation: gade-rise 220ms ease-out;
+}
+
+/* Gentle hover lift for cards (transform only — no heavy shadows). */
+.lift {
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease;
+}
+.lift:hover {
+  transform: translateY(-2px);
+}
+
+::selection {
+  background-color: var(--gade-black);
+  color: var(--gade-white);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .fade-in {
+  .fade-in,
+  .rise {
     animation: none;
+  }
+  .lift {
+    transition: none;
+  }
+  .lift:hover {
+    transform: none;
   }
 }

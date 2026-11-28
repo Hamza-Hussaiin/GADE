@@ -1,0 +1,36 @@
+/* GADE design tokens — slice S0.2.
+ *
+ * This is the ONLY file in the codebase where colour values may be defined
+ * (enforced by `pnpm check:palette`). The palette is locked by the client:
+ *   Black #000000, Charcoal #252525, White #FFFFFF,
+ *   Light Grey #F2F2F2, Medium Grey #777777.
+ * Product photographs are the only coloured content.
+ */
+
+:root {
+  --gade-black: #000000;
+  --gade-charcoal: #252525;
+  --gade-white: #FFFFFF;
+  --gade-light-grey: #F2F2F2;
+  --gade-medium-grey: #777777;
+}
+
+/* Tailwind v4 theme: the default palette is cleared and replaced with the
+   five locked tokens only, so utilities such as `bg-black`, `text-charcoal`,
+   `bg-light-grey` and `border-medium-grey` are the only colour utilities
+   that exist. Opacity modifiers (for example `bg-charcoal/10`) derive from
+   these tokens. */
+@theme {
+  --color-*: initial;
+  --color-black: #000000;
+  --color-charcoal: #252525;
+  --color-white: #FFFFFF;
+  --color-light-grey: #F2F2F2;
+  --color-medium-grey: #777777;
+
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-none: 0px;
+  --radius-sm: 2px;
+}

@@ -73,7 +73,7 @@ export default async function AccountPage() {
 
   return (
     <div className="rise mx-auto w-full max-w-3xl py-2">
-      <div className="flex items-center gap-4 bg-black px-6 py-6 sm:gap-5 sm:px-8 sm:py-7">
+      <div className="flex items-center gap-4 bg-charcoal px-6 py-6 sm:gap-5 sm:px-8 sm:py-7">
         <span
           aria-hidden="true"
           className="flex h-13 w-13 shrink-0 items-center justify-center bg-white text-lg font-extrabold text-black sm:h-14 sm:w-14"

@@ -5,10 +5,10 @@ import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: {
-    default: "GADE — Coming Soon",
-    template: "%s — GADE",
+    default: "GADE · Coming Soon",
+    template: "%s · GADE",
   },
-  description: "GADE — minimalist clothing and lifestyle store for Pakistan.",
+  description: "GADE · Minimalist clothing and lifestyle store for Pakistan.",
 };
 
 export default function RootLayout({

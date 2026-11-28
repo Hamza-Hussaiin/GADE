@@ -13,6 +13,7 @@ import { SESSION_COOKIE_NAME } from "./lib/session-cookie";
  * except the pages that must stay reachable: the Coming Soon page
  * itself, brand assets, API routes, and the account/admin entry points
  * (`/login`, `/signup`, `/change-password`, `/verify-email/…`,
+ * `/forgot-password`, `/reset-password/…`,
  * `/account`, `/admin/…`) — staff and Super Admin can sign in and work
  * during Phase 1, and customers can create accounts.
  *
@@ -37,6 +38,8 @@ const ALLOWED_PREFIXES = [
   "/signup",
   "/change-password",
   "/verify-email",
+  "/forgot-password",
+  "/reset-password",
   "/account",
   "/checkout",
 ] as const;

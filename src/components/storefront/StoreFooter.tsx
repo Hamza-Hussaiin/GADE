@@ -1,40 +1,85 @@
+import Link from "next/link";
 import type { BrandData } from "@/server/services/brand";
 import BrandLogo from "@/components/brand/BrandLogo";
 import SocialIcons from "@/components/brand/SocialIcons";
+import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 /**
- * Storefront footer (M3): the same brand footer as Phase 1 — logo,
- * social/contact icons, contact email, copyright (FR-P1-6 pattern).
+ * Storefront footer (M3, redesigned 2026-11-29): three quiet columns —
+ * brand + socials, shop links, and help/contact — over a hairline, with
+ * the copyright row last. Policy pages arrive with M6; until then help
+ * links go to the real contact channels instead of dead pages.
  */
 export default function StoreFooter({ brand }: { brand: BrandData }) {
+  const whatsapp = buildWhatsAppUrl(brand.whatsappNumber, brand.whatsappPrefill);
+  const linkClass =
+    "text-sm text-charcoal underline-offset-4 transition-colors duration-200 hover:text-black hover:underline";
   return (
-    <footer className="border-t border-charcoal/20 bg-light-grey">
-      <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-1 px-5 py-8 sm:px-10">
-        <div className="flex items-center gap-2">
-          <BrandLogo logoSrc={brand.logoSrc} className="h-8 sm:h-9" />
-          <span aria-hidden="true" className="h-6 w-px bg-charcoal" />
-          <SocialIcons brand={brand} />
-        </div>
-        {brand.email ? (
-          <a
-            href={`mailto:${brand.email}`}
-            className="text-sm text-charcoal underline-offset-4 transition-opacity duration-200 hover:opacity-70 hover:underline"
-          >
-            {brand.email}
-          </a>
-        ) : null}
-        <p className="text-xs text-charcoal">
-          © 2026 GADE. All rights reserved.
-        </p>
-        {brand.phase === "coming_soon" ? (
-          <p className="mt-2 text-xs text-medium-grey">
-            You are previewing the store before launch.{" "}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full reload required: the proxy clears the preview cookie on the document request */}
-            <a href="/?preview=off" className="underline underline-offset-4 hover:text-black">
-              Exit preview
-            </a>
+    <footer className="border-t border-charcoal/15 bg-white">
+      <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:grid-cols-3 sm:px-10">
+        <div>
+          <BrandLogo logoSrc={brand.logoSrc} className="h-9 sm:h-10" />
+          <p className="mt-4 max-w-xs text-sm leading-6 text-medium-grey">
+            Minimalist clothing and accessories. Quality you&apos;d expect.
+            Prices you&apos;ll appreciate.
           </p>
-        ) : null}
+          <div className="mt-4">
+            <SocialIcons brand={brand} />
+          </div>
+        </div>
+        <nav aria-label="Shop">
+          <h3 className="text-[11px] font-semibold tracking-[0.25em] text-black uppercase">
+            Shop
+          </h3>
+          <ul className="mt-4 space-y-2.5">
+            <li><Link href="/shop" className={linkClass}>All products</Link></li>
+            <li><Link href="/shop?category=clothing" className={linkClass}>Clothing</Link></li>
+            <li><Link href="/shop?category=accessories" className={linkClass}>Accessories</Link></li>
+            <li><Link href="/cart" className={linkClass}>Cart</Link></li>
+            <li><Link href="/account/orders" className={linkClass}>Track your order</Link></li>
+          </ul>
+        </nav>
+        <div>
+          <h3 className="text-[11px] font-semibold tracking-[0.25em] text-black uppercase">
+            Help
+          </h3>
+          <ul className="mt-4 space-y-2.5">
+            {whatsapp ? (
+              <li>
+                <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                  WhatsApp us
+                </a>
+              </li>
+            ) : null}
+            {brand.email ? (
+              <li>
+                <a href={`mailto:${brand.email}`} className={linkClass}>
+                  {brand.email}
+                </a>
+              </li>
+            ) : null}
+            <li><Link href="/account" className={linkClass}>Your account</Link></li>
+            <li>
+              <span className="text-sm text-medium-grey">
+                Cash on Delivery · Nationwide shipping · 7-day returns
+              </span>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-charcoal/15">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-1 px-5 py-5 sm:px-10">
+          <p className="text-xs text-medium-grey">© 2026 GADE. All rights reserved.</p>
+          {brand.phase === "coming_soon" ? (
+            <p className="text-xs text-medium-grey">
+              You are previewing the store before launch.{" "}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full reload required: the proxy clears the preview cookie on the document request */}
+              <a href="/?preview=off" className="underline underline-offset-4 hover:text-black">
+                Exit preview
+              </a>
+            </p>
+          ) : null}
+        </div>
       </div>
     </footer>
   );

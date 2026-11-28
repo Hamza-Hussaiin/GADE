@@ -75,6 +75,28 @@ svg {
   transform: translateY(-2px);
 }
 
+/* Animated underline for header navigation: a 1px bar that grows from
+   the left on hover/focus (solid colour, 200 ms). */
+.nav-link {
+  position: relative;
+}
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -5px;
+  height: 1px;
+  width: 100%;
+  background-color: var(--gade-black);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 200ms ease;
+}
+.nav-link:hover::after,
+.nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
 ::selection {
   background-color: var(--gade-black);
   color: var(--gade-white);
@@ -90,5 +112,8 @@ svg {
   }
   .lift:hover {
     transform: none;
+  }
+  .nav-link::after {
+    transition: none;
   }
 }

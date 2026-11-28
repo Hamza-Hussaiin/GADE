@@ -66,7 +66,7 @@ export default async function HomePage() {
     envPhase: process.env.SITE_PHASE,
   });
   if (brand.phase === "live" || transportPhase === "live") {
-    return <StoreHome brand={brand} />;
+    return <StoreHome />;
   }
 
   return (

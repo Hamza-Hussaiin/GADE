@@ -20,7 +20,7 @@ export default function ProductGallery({
 
   if (!main) {
     return (
-      <div className="flex aspect-square items-center justify-center bg-light-grey">
+      <div className="flex aspect-[4/5] items-center justify-center bg-light-grey">
         <span
           aria-hidden="true"
           className="text-8xl font-extrabold tracking-tight text-charcoal/30 uppercase"
@@ -34,7 +34,7 @@ export default function ProductGallery({
 
   return (
     <div>
-      <div className="relative aspect-square bg-light-grey">
+      <div className="relative aspect-[4/5] overflow-hidden bg-light-grey">
         <Image
           src={main.url}
           alt={main.alt}

@@ -1,29 +1,37 @@
 /**
- * Shared form styling for the auth and admin pages (M1).
+ * Shared form + UI styling (M1, refined in the 2026-11-29 design pass).
  *
  * Monochrome only — every class resolves to the five locked tokens in
  * src/styles/tokens.css (black, charcoal, white, light grey, medium
- * grey). Kept as constants so every form looks identical.
+ * grey). The design language is editorial minimal: uppercase
+ * letter-spaced micro-labels, hairline borders, sharp corners, generous
+ * padding, and quick 200 ms transitions. Kept as constants so every
+ * page looks identical.
  */
 
 export const inputClass =
-  "w-full border border-charcoal/30 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-medium-grey";
+  "w-full border border-charcoal/25 bg-white px-3.5 py-2.5 text-sm text-charcoal placeholder:text-medium-grey transition-colors duration-200 focus:border-black focus:outline-none";
 
-export const labelClass = "block text-sm font-medium text-charcoal";
+export const labelClass =
+  "block text-[11px] font-semibold tracking-[0.14em] text-charcoal uppercase";
 
 export const buttonClass =
-  "inline-block bg-black px-5 py-2.5 text-sm font-medium text-white transition-opacity duration-200 hover:opacity-80 disabled:opacity-50";
+  "inline-block bg-black px-7 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-opacity duration-200 hover:opacity-80 disabled:opacity-50";
 
 export const secondaryButtonClass =
-  "inline-block border border-charcoal/40 bg-white px-4 py-2 text-sm text-charcoal transition-opacity duration-200 hover:opacity-70 disabled:opacity-50";
+  "inline-block border border-black bg-white px-6 py-3 text-xs font-semibold tracking-[0.18em] text-black uppercase transition-colors duration-200 hover:bg-black hover:text-white disabled:opacity-50";
 
 export const formErrorClass =
-  "border border-charcoal bg-white px-4 py-3 text-sm text-charcoal";
+  "border border-black bg-white px-4 py-3 text-sm text-charcoal";
 
 export const noticeClass =
-  "border border-charcoal/30 bg-white px-4 py-3 text-sm text-charcoal";
+  "border border-charcoal/25 bg-white px-4 py-3 text-sm text-charcoal";
 
-export const cardClass = "border border-charcoal/20 bg-white p-6 sm:p-8";
+export const cardClass = "border border-charcoal/15 bg-white p-6 sm:p-10";
 
 export const headingClass =
-  "text-2xl font-bold tracking-tight text-black sm:text-3xl";
+  "text-3xl font-extrabold tracking-tight text-black sm:text-4xl";
+
+/** Small uppercase label that sits above page/section titles. */
+export const eyebrowClass =
+  "text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase";

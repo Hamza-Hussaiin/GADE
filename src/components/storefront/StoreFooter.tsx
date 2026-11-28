@@ -13,7 +13,7 @@ import { buildWhatsAppUrl } from "@/lib/whatsapp";
 export default function StoreFooter({ brand }: { brand: BrandData }) {
   const whatsapp = buildWhatsAppUrl(brand.whatsappNumber, brand.whatsappPrefill);
   const linkClass =
-    "text-sm text-charcoal underline-offset-4 transition-colors duration-200 hover:text-black hover:underline";
+    "text-sm text-charcoal transition-colors duration-200 hover:text-black";
   return (
     <footer className="border-t border-charcoal/15 bg-white">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:grid-cols-3 sm:px-10">
@@ -74,7 +74,7 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
             <p className="text-xs text-medium-grey">
               You are previewing the store before launch.{" "}
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full reload required: the proxy clears the preview cookie on the document request */}
-              <a href="/?preview=off" className="underline underline-offset-4 hover:text-black">
+              <a href="/?preview=off" className="font-medium text-charcoal transition-colors duration-200 hover:text-black">
                 Exit preview
               </a>
             </p>

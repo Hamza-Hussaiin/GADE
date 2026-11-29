@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeAnalytics,
+  ordersToCsv,
   pktDayStartMs,
   pktMonthStartMs,
   pktWeekStartMs,
@@ -115,5 +116,41 @@ describe("computeAnalytics (PRD section 7)", () => {
     expect(result.weekGrowth.currentPaisa).toBe(100_000);
     expect(result.weekGrowth.previousPaisa).toBe(100_000);
     expect(result.weekGrowth.percent).toBe(0);
+  });
+});
+
+describe("ordersToCsv (audit MAJ-08)", () => {
+  const base = {
+    number: 7,
+    createdAt: new Date("2026-11-29T10:00:00.000Z"),
+    city: "Lahore",
+    status: "pending",
+    paymentStatus: "unpaid",
+    paymentMethod: "cod",
+    totalPaisa: 10000,
+  };
+
+  it("neutralises spreadsheet formula injection in customer fields", () => {
+    const csv = ordersToCsv([
+      { ...base, customerName: "=HYPERLINK(\"https://evil.example\",\"x\")" },
+      { ...base, number: 8, customerName: "+2+2" },
+    ]);
+    const rows = csv.split("\n");
+    expect(rows[1]).toContain("'=HYPERLINK");
+    expect(rows[2]).toContain("'+2+2");
+    // No data field may begin a cell with a formula trigger.
+    for (const row of rows.slice(1)) {
+      for (const cell of row.split(",")) {
+        expect(cell.startsWith("=")).toBe(false);
+      }
+    }
+  });
+
+  it("quotes the date column so its comma cannot shift the columns", () => {
+    const csv = ordersToCsv([{ ...base, customerName: "Ayesha" }]);
+    const row = csv.split("\n")[1];
+    expect(row).toContain('"');
+    expect(row.endsWith("100.00")).toBe(true);
+    expect(row.split('",').length).toBeGreaterThan(1);
   });
 });

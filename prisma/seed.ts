@@ -93,6 +93,17 @@ async function seedCatalog(): Promise<void> {
       update: {},
     });
     for (const image of product.images) {
+      // Audit MAJ-16: sample photos moved from PNG to WebP — remove
+      // the exact legacy PNG row a WebP replaces so re-seeding does
+      // not leave both in the gallery.
+      if (image.url.endsWith(".webp")) {
+        await prisma.productImage.deleteMany({
+          where: {
+            productId: row.id,
+            url: image.url.replace(/\.webp$/, ".png"),
+          },
+        });
+      }
       const existing = await prisma.productImage.findFirst({
         where: { productId: row.id, url: image.url },
       });

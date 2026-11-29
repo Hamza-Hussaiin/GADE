@@ -1,0 +1,60 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/server/auth/session";
+import { AuthError } from "@/server/auth/permissions";
+import * as authService from "@/server/services/auth";
+
+export interface TotpActionResult {
+  ok: boolean;
+  error?: string;
+  secret?: string;
+  otpauthUrl?: string;
+  codes?: string[];
+}
+
+function fail(error: unknown, fallback: string): TotpActionResult {
+  return {
+    ok: false,
+    error: error instanceof AuthError ? error.message : fallback,
+  };
+}
+
+/** Start (or restart) TOTP enrolment; returns the secret to enroll. */
+export async function startTotpAction(): Promise<TotpActionResult> {
+  try {
+    const user = await requireUser();
+    const { secret, otpauthUrl } = await authService.startTotpEnrolment(user.id);
+    revalidatePath("/account/security");
+    return { ok: true, secret, otpauthUrl };
+  } catch (error) {
+    return fail(error, "Could not start two-factor setup.");
+  }
+}
+
+/** Confirm enrolment with an app code; returns recovery codes once. */
+export async function confirmTotpAction(code: string): Promise<TotpActionResult> {
+  try {
+    const user = await requireUser();
+    const codes = await authService.confirmTotpEnrolment(user.id, code);
+    revalidatePath("/account/security");
+    return { ok: true, codes };
+  } catch (error) {
+    return fail(error, "Could not confirm the code.");
+  }
+}
+
+/** Disable TOTP with password + a current second factor. */
+export async function disableTotpAction(
+  password: string,
+  code: string,
+): Promise<TotpActionResult> {
+  try {
+    const user = await requireUser();
+    await authService.disableTotp(user.id, password, code);
+    revalidatePath("/account/security");
+    return { ok: true };
+  } catch (error) {
+    return fail(error, "Could not turn off two-factor authentication.");
+  }
+}

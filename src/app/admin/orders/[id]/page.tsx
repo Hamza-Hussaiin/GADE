@@ -14,6 +14,7 @@ import {
 import { formatPKR } from "@/lib/money";
 import { toWaMe } from "@/lib/pk";
 import TransitionPanel from "./TransitionPanel";
+import ReturnPanel from "./ReturnPanel";
 
 export const metadata: Metadata = { title: "Order · GADE Admin" };
 
@@ -28,6 +29,7 @@ export default async function AdminOrderPage({
   const { id } = await params;
   const order = await orders.getOrderAdmin(id);
   if (!order) notFound();
+  const returnRequest = await orders.getLatestReturnRequest(order.id);
   const brand = await getBrand();
   const status = order.status as OrderStatusValue;
   const wa = toWaMe(order.mobile);
@@ -66,7 +68,7 @@ export default async function AdminOrderPage({
           </Link>
         </div>
       </div>
-      <p className="mt-2 text-sm text-grey">
+      <p className="mt-2 text-sm text-medium-grey">
         {ORDER_STATUS_LABELS[status]} · Payment: {order.paymentMethod === "cod" ? "Cash on Delivery" : order.paymentMethod} ({order.paymentStatus})
         {brand.email ? ` · Store: ${brand.email}` : ""}
       </p>
@@ -81,7 +83,7 @@ export default async function AdminOrderPage({
               <tbody className="divide-y divide-charcoal/20">
                 {order.items.map((item) => (
                   <tr key={item.id}>
-                    <td className="px-4 py-3">{item.productName}<span className="block text-xs text-grey">{item.variantLabel}</span></td>
+                    <td className="px-4 py-3">{item.productName}<span className="block text-xs text-medium-grey">{item.variantLabel}</span></td>
                     <td className="px-4 py-3">{item.sku}</td>
                     <td className="px-4 py-3">{item.qty}</td>
                     <td className="px-4 py-3">{formatPKR(item.pricePaisa * item.qty)}</td>
@@ -98,7 +100,7 @@ export default async function AdminOrderPage({
           </dl>
 
           <h2 className="mt-8 text-sm font-semibold tracking-wide text-black uppercase">History</h2>
-          <ul className="mt-3 space-y-2 text-sm text-grey">
+          <ul className="mt-3 space-y-2 text-sm text-medium-grey">
             {order.events.map((event) => (
               <li key={event.id}>
                 {event.createdAt.toLocaleString("en-PK", { timeZone: "Asia/Karachi" })} ·{" "}
@@ -124,6 +126,24 @@ export default async function AdminOrderPage({
               <p className="mt-2 text-sm text-charcoal">Courier: {order.courier} · Tracking: {order.tracking}</p>
             )}
           </section>
+          {returnRequest ? (
+            <ReturnPanel
+              orderId={order.id}
+              request={{
+                id: returnRequest.id,
+                reason: returnRequest.reason,
+                photoUrl: returnRequest.photoUrl,
+                status: returnRequest.status,
+                createdAt: returnRequest.createdAt.toLocaleString("en-PK", {
+                  timeZone: "Asia/Karachi",
+                }),
+              }}
+              itemLabels={order.items
+                .filter((item) => returnRequest.itemIds.includes(item.id))
+                .map((item) => `${item.productName} (${item.variantLabel}) × ${item.qty}`)}
+              canResolve={user ? hasPermission(user, "orders.refund") : false}
+            />
+          ) : null}
           <TransitionPanel
             orderId={order.id}
             options={nextStatuses(status, "staff").filter(canAct).map((to) => ({

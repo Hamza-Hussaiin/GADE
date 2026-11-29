@@ -3,7 +3,12 @@
  * This is the ONLY file in the codebase where colour values may be defined
  * (enforced by `pnpm check:palette`). The palette is locked by the client:
  *   Black #000000, Charcoal #252525, White #FFFFFF,
- *   Light Grey #F2F2F2, Medium Grey #777777.
+ *   Light Grey #F2F2F2, Medium Grey #6B6B6B.
+ * Medium Grey was darkened on 2026-11-30 (audit MAJ-09, owner
+ * approved): the previous value measured 4.48:1 on white and 4.00:1
+ * on light grey at small text sizes, below the WCAG AA 4.5:1
+ * minimum; the current value measures 5.4:1 / 4.9:1 and stays in
+ * the same grey family.
  * Product photographs are the only coloured content.
  */
 
@@ -12,7 +17,7 @@
   --gade-charcoal: #252525;
   --gade-white: #FFFFFF;
   --gade-light-grey: #F2F2F2;
-  --gade-medium-grey: #777777;
+  --gade-medium-grey: #6B6B6B;
 }
 
 /* Tailwind v4 theme: the default palette is cleared and replaced with the
@@ -26,10 +31,11 @@
   --color-charcoal: #252525;
   --color-white: #FFFFFF;
   --color-light-grey: #F2F2F2;
-  --color-medium-grey: #777777;
+  --color-medium-grey: #6B6B6B;
 
   --font-sans:
-    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
 
   --radius-none: 0px;
   --radius-sm: 2px;

@@ -15,6 +15,7 @@ import * as authService from "@/server/services/auth";
 import { postLoginPath } from "@/lib/post-login";
 import { createSession } from "@/server/auth/session";
 import {
+  getClientIp,
   lockoutRemainingMs,
   recordFailure,
   recordSuccess,
@@ -54,9 +55,15 @@ export async function loginAction(
     return { error: firstIssue(parsed.error) };
   }
 
-  // Rate limit (FR-AUTH-7): repeated failures lock the email briefly.
+  // Rate limit (FR-AUTH-7, audit MAJ-07): failures count against the
+  // email AND the client IP, so an attacker locks out their own
+  // network, not the victim's account.
   const rateKey = `login:${parsed.data.email.toLowerCase()}`;
-  const lockedMs = lockoutRemainingMs(rateKey);
+  const ipKey = `login-ip:${await getClientIp()}`;
+  const lockedMs = Math.max(
+    await lockoutRemainingMs(rateKey),
+    await lockoutRemainingMs(ipKey),
+  );
   if (lockedMs > 0) {
     const minutes = Math.max(1, Math.ceil(lockedMs / 60000));
     return {
@@ -70,7 +77,7 @@ export async function loginAction(
       parsed.data.email,
       parsed.data.password,
     );
-    recordSuccess(rateKey);
+    await recordSuccess(rateKey);
     if (user.totpEnabled && user.totpSecret) {
       // Second factor first; no session exists until it checks out.
       await setTwoFactorChallenge(user.id);
@@ -81,7 +88,8 @@ export async function loginAction(
   } catch (error) {
     if (error instanceof AuthError) {
       if (error.code === "INVALID_CREDENTIALS") {
-        recordFailure(rateKey);
+        await recordFailure(rateKey);
+        await recordFailure(ipKey, 25);
       }
       return { error: error.message };
     }
@@ -105,15 +113,20 @@ export async function verifyTwoFactorAction(
   }
   const code = formValue(formData, "code").trim();
   const rateKey = `login2fa:${userId}`;
-  if (lockoutRemainingMs(rateKey) > 0) {
+  const ipKey = `login2fa-ip:${await getClientIp()}`;
+  if (
+    (await lockoutRemainingMs(rateKey)) > 0 ||
+    (await lockoutRemainingMs(ipKey)) > 0
+  ) {
     return { error: "Too many incorrect codes. Try again in a few minutes." };
   }
   const ok = await authService.verifySecondFactor(userId, code);
   if (!ok) {
-    recordFailure(rateKey);
+    await recordFailure(rateKey);
+    await recordFailure(ipKey, 25);
     return { error: "That code did not match. Try again, or use a recovery code." };
   }
-  recordSuccess(rateKey);
+  await recordSuccess(rateKey);
   await clearTwoFactorChallenge();
   await createSession(userId);
   const fresh = await authService.getUserById(userId);
@@ -133,6 +146,22 @@ export async function signupAction(
   if (!parsed.success) {
     return { error: firstIssue(parsed.error) };
   }
+
+  // Signup limiting (audit MAJ-07): attempts (not just failures) count
+  // against the email and the client IP — account spam and verification
+  // email abuse both ride on this endpoint.
+  const signupEmailKey = `signup:${parsed.data.email.toLowerCase()}`;
+  const signupIpKey = `signup-ip:${await getClientIp()}`;
+  if (
+    (await lockoutRemainingMs(signupEmailKey)) > 0 ||
+    (await lockoutRemainingMs(signupIpKey)) > 0
+  ) {
+    return {
+      error: "Too many signup attempts. Please try again in a few minutes.",
+    };
+  }
+  await recordFailure(signupEmailKey, 5);
+  await recordFailure(signupIpKey, 10);
 
   try {
     await authService.signupCustomer(parsed.data);
@@ -190,8 +219,8 @@ export async function resendVerificationAction(): Promise<void> {
     redirect("/login");
   }
   const resendKey = `verify-resend:${user.id}`;
-  if (lockoutRemainingMs(resendKey) === 0) {
-    recordFailure(resendKey);
+  if ((await lockoutRemainingMs(resendKey)) === 0) {
+    await recordFailure(resendKey);
     await authService.resendVerification(user.email);
   }
   redirect("/account?notice=verification-resent");
@@ -217,8 +246,8 @@ export async function forgotPasswordAction(
     return { error: firstIssue(parsed.error) };
   }
   const resetKey = `reset:${parsed.data.email.toLowerCase()}`;
-  if (lockoutRemainingMs(resetKey) === 0) {
-    recordFailure(resetKey);
+  if ((await lockoutRemainingMs(resetKey)) === 0) {
+    await recordFailure(resetKey);
     try {
       await authService.requestPasswordReset(parsed.data.email);
     } catch {

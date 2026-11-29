@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/session";
@@ -10,7 +11,17 @@ import {
   type OrderStatusValue,
 } from "@/lib/order-machine";
 import { formatPKR } from "@/lib/money";
+import * as reviewsService from "@/server/services/reviews";
 import OrderActions from "./OrderActions";
+import ReturnRequestForm from "./ReturnRequestForm";
+
+const TRACKING_STEPS: Array<{ status: OrderStatusValue; label: string }> = [
+  { status: "pending", label: "Pending" },
+  { status: "confirmed", label: "Confirmed" },
+  { status: "packed", label: "Packed" },
+  { status: "shipped", label: "Shipped" },
+  { status: "delivered", label: "Delivered" },
+];
 
 export const metadata: Metadata = { title: "Order · GADE" };
 
@@ -26,6 +37,13 @@ export default async function MyOrderPage({
   const order = await orders.getOrderForUser(user.id, id);
   if (!order) notFound();
   const status = order.status as OrderStatusValue;
+  const [returnRequest, reviewProducts] = await Promise.all([
+    orders.getLatestReturnRequest(order.id),
+    status === "delivered"
+      ? reviewsService.deliveredProductsForOrder(user.id, order.id)
+      : Promise.resolve([]),
+  ]);
+  const stepIndex = TRACKING_STEPS.findIndex((step) => step.status === status);
 
   return (
     <div className="rise mx-auto w-full max-w-4xl py-2">
@@ -39,6 +57,40 @@ export default async function MyOrderPage({
         Placed {order.createdAt.toLocaleString("en-PK", { timeZone: "Asia/Karachi" })} · Cash on Delivery
         {order.paymentStatus === "cod_collected" ? " · Paid to courier" : " · Pay on delivery"}
       </p>
+
+      {stepIndex >= 0 ? (
+        <ol aria-label="Order progress" className="mt-8 flex flex-wrap items-center gap-y-3">
+          {TRACKING_STEPS.map((step, index) => (
+            <li key={step.status} className="flex items-center">
+              <span className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={
+                    index <= stepIndex
+                      ? "flex h-6 w-6 items-center justify-center bg-black text-[11px] font-bold text-white"
+                      : "flex h-6 w-6 items-center justify-center border border-charcoal/30 text-[11px] font-bold text-medium-grey"
+                  }
+                >
+                  {index + 1}
+                </span>
+                <span
+                  className={
+                    index <= stepIndex
+                      ? "text-xs font-semibold tracking-[0.1em] text-black uppercase"
+                      : "text-xs font-medium tracking-[0.1em] text-medium-grey uppercase"
+                  }
+                  aria-current={index === stepIndex ? "step" : undefined}
+                >
+                  {step.label}
+                </span>
+              </span>
+              {index < TRACKING_STEPS.length - 1 ? (
+                <span aria-hidden="true" className={`mx-3 h-px w-6 sm:w-10 ${index < stepIndex ? "bg-black" : "bg-charcoal/25"}`} />
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      ) : null}
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_320px]">
         <section>
@@ -93,8 +145,63 @@ export default async function MyOrderPage({
           <OrderActions
             orderId={order.id}
             canCancel={customerCanCancel(status)}
-            canReturn={status === "delivered"}
           />
+          {status === "delivered" && !returnRequest ? (
+            <ReturnRequestForm
+              orderId={order.id}
+              items={order.items.map((item) => ({
+                id: item.id,
+                label: `${item.productName} (${item.variantLabel}) × ${item.qty}`,
+              }))}
+            />
+          ) : null}
+          {returnRequest ? (
+            <section className="border border-charcoal/15 p-4">
+              <h2 className="text-sm font-semibold tracking-wide text-black uppercase">
+                Return request
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-charcoal">
+                Status:{" "}
+                <span className="font-semibold text-black">
+                  {returnRequest.status === "pending"
+                    ? "Awaiting review"
+                    : returnRequest.status === "refunded"
+                      ? "Refunded"
+                      : "Declined"}
+                </span>
+                <br />
+                Reason: {returnRequest.reason}
+              </p>
+              {returnRequest.photoUrl ? (
+                <Image
+                  src={returnRequest.photoUrl}
+                  alt="Photo attached to the return request"
+                  width={96}
+                  height={96}
+                  className="mt-3 h-24 w-24 bg-light-grey object-cover"
+                />
+              ) : null}
+            </section>
+          ) : null}
+          {reviewProducts.length > 0 ? (
+            <section className="border border-charcoal/15 p-4">
+              <h2 className="text-sm font-semibold tracking-wide text-black uppercase">
+                Review your products
+              </h2>
+              <ul className="mt-2 space-y-2">
+                {reviewProducts.map((product) => (
+                  <li key={product.productId}>
+                    <Link
+                      href={`/shop/${product.slug}#reviews`}
+                      className="text-sm font-medium text-black transition-opacity duration-200 hover:opacity-70"
+                    >
+                      {product.name} · Write a review
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <Link href="/account/orders" className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.15em] text-charcoal uppercase transition-colors duration-200 hover:text-black">← All orders</Link>
         </aside>
       </div>

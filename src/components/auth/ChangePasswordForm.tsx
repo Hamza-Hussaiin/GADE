@@ -49,9 +49,10 @@ export default function ChangePasswordForm() {
           autoComplete="new-password"
           required
           minLength={10}
+          aria-describedby="cp-new-hint"
           className={inputClass}
         />
-        <p className="mt-1 text-xs text-medium-grey">
+        <p id="cp-new-hint" className="mt-1 text-xs text-medium-grey">
           At least 10 characters, and different from your current password.
         </p>
       </div>

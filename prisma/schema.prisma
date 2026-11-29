@@ -50,9 +50,11 @@ model User {
   emailVerifiedAt    DateTime?  @map("email_verified_at")
   mustChangePassword Boolean    @default(false) @map("must_change_password")
   lastLoginAt        DateTime?  @map("last_login_at")
-  /// TOTP two-factor (schema only in M1; enrolment UI is a later slice).
+  /// TOTP two-factor (schema in M1; enrolment UI + login challenge in
+  /// the final slice, FR-AUTH-9). Recovery codes are stored hashed.
   totpSecret         String?    @map("totp_secret")
   totpEnabled        Boolean    @default(false) @map("totp_enabled")
+  totpRecoveryCodes  String[]   @default([]) @map("totp_recovery_codes")
   /// Staff permission flags (Json object). Null = role defaults apply.
   permissions        Json?
   createdAt          DateTime   @default(now()) @map("created_at")
@@ -68,6 +70,8 @@ model User {
 
   addresses Address[]
   orders    Order[]
+
+  returnRequests ReturnRequest[]
 
   @@map("users")
 }
@@ -242,6 +246,10 @@ model ProductImage {
   url       String
   alt       String
   sortOrder Int    @default(0) @map("sort_order")
+  /// Optional colour tag (quick add slice): the shop card shows the
+  /// pictures tagged with the colour the shopper picks. Null means
+  /// the picture is generic to every colour.
+  colour    String?
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
@@ -277,6 +285,9 @@ model Review {
   rating    Int
   body      String
   photoUrl  String?      @map("photo_url")
+  /// Up to 3 photos (FR-REV-3, final slice). photoUrl is the legacy
+  /// single-photo column from M3; new writes use photoUrls.
+  photoUrls String[]     @default([]) @map("photo_urls")
   status    ReviewStatus @default(pending)
   createdAt DateTime     @default(now()) @map("created_at")
 
@@ -444,6 +455,8 @@ model Order {
   items  OrderItem[]
   events OrderEvent[]
 
+  returnRequests ReturnRequest[]
+
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@map("orders")
@@ -482,4 +495,60 @@ model OrderEvent {
 
   @@index([orderId, createdAt])
   @@map("order_events")
+}
+
+enum ReturnRequestStatus {
+  pending
+  refunded
+  declined
+}
+
+/// A customer's return request against a delivered order (FR-ORD-8,
+/// final slice): items, reason and an optional photo. Staff resolve it
+/// from the admin order page; resolving to refunded/declined moves the
+/// order itself through transitionOrder (refunded restocks, declined
+/// returns the order to delivered).
+model ReturnRequest {
+  id         String              @id @default(cuid())
+  orderId    String              @map("order_id")
+  userId     String?             @map("user_id")
+  itemIds    String[]            @default([]) @map("item_ids")
+  reason     String
+  photoUrl   String?             @map("photo_url")
+  status     ReturnRequestStatus @default(pending)
+  createdAt  DateTime            @default(now()) @map("created_at")
+  resolvedAt DateTime?           @map("resolved_at")
+  resolvedBy String?             @map("resolved_by")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@index([status, createdAt])
+  @@map("return_requests")
+}
+
+/// Editable store page content (FR-ADM-2, final slice): shipping,
+/// returns, privacy, terms, FAQ and contact bodies, edited by the
+/// Super Admin with a version history kept in PageContentVersion.
+model PageContent {
+  slug      String   @id
+  title     String
+  body      String
+  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedBy String?  @map("updated_by")
+
+  @@map("page_contents")
+}
+
+model PageContentVersion {
+  id        String   @id @default(cuid())
+  slug      String
+  title     String
+  body      String
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([slug, createdAt])
+  @@map("page_content_versions")
 }

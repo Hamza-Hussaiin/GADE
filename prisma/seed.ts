@@ -18,6 +18,7 @@ import {
   SAMPLE_CATEGORIES,
   SAMPLE_PRODUCTS,
 } from "../src/server/services/sample-catalog";
+import { PAGE_DEFINITIONS } from "../src/lib/page-defaults";
 
 const prisma = new PrismaClient();
 
@@ -102,7 +103,14 @@ async function seedCatalog(): Promise<void> {
             url: image.url,
             alt: image.alt,
             sortOrder: image.sortOrder,
+            colour: image.colour,
           },
+        });
+      } else if (existing.colour !== image.colour) {
+        // Backfill the colour tag for sample pictures (quick add slice).
+        await prisma.productImage.update({
+          where: { id: existing.id },
+          data: { colour: image.colour },
         });
       }
     }
@@ -149,7 +157,25 @@ async function seedCatalog(): Promise<void> {
   );
 }
 
+
+/** Store pages (FR-ADM-2): create the drafted defaults once; admin
+ * edits are never overwritten by re-running the seed. */
+async function seedPages(): Promise<void> {
+  for (const page of PAGE_DEFINITIONS) {
+    const existing = await prisma.pageContent.findUnique({
+      where: { slug: page.slug },
+    });
+    if (!existing) {
+      await prisma.pageContent.create({
+        data: { slug: page.slug, title: page.title, body: page.defaultBody },
+      });
+      console.log(`Seeded page: ${page.slug}`);
+    }
+  }
+}
+
 async function main(): Promise<void> {
+  await seedPages();
   for (const setting of DEFAULT_SETTINGS) {
     await prisma.siteSetting.upsert({
       where: { key: setting.key },

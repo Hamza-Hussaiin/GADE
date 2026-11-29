@@ -353,3 +353,26 @@ export async function moveProductImageAction(
   revalidatePath("/shop");
   backTo(path, { notice: "Image order updated." });
 }
+
+/**
+ * Tag a product picture with a colour (quick add slice). The shop
+ * card shows the pictures of the colour the shopper picks.
+ */
+export async function setProductImageColourAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireCatalogManager();
+  const productId = formValue(formData, "productId");
+  const path = `/admin/products/${productId}`;
+  try {
+    await catalog.setProductImageColour(
+      actor.id,
+      formValue(formData, "imageId"),
+      formValue(formData, "colour") || null,
+    );
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/shop");
+  backTo(path, { notice: "Picture colour saved." });
+}

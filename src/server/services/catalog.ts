@@ -189,6 +189,7 @@ function mapProduct(row: ProductRow): CatalogProduct {
         url: image.url,
         alt: image.alt,
         sortOrder: image.sortOrder,
+        colour: image.colour,
       })),
   };
 }
@@ -289,6 +290,12 @@ export async function getApprovedReviews(
       rating: row.rating,
       body: row.body,
       photoUrl: row.photoUrl,
+      photoUrls:
+        row.photoUrls.length > 0
+          ? row.photoUrls
+          : row.photoUrl
+            ? [row.photoUrl]
+            : [],
       authorName: row.user?.name ?? null,
       createdAt: row.createdAt.toISOString(),
     }));
@@ -736,7 +743,50 @@ export async function saveProductImage(
     entityId: image.id,
     newValue: { productId, url: storageKey },
   });
-  return { id: image.id, url: image.url, alt: image.alt, sortOrder: image.sortOrder };
+  return { id: image.id, url: image.url, alt: image.alt, sortOrder: image.sortOrder, colour: image.colour };
+}
+
+/**
+ * Tag a picture with a colour (quick add slice): the shop card swaps
+ * to the pictures of the colour the shopper selects. An empty value
+ * clears the tag (picture becomes generic to every colour). The
+ * colour must be one of the product's variant colours.
+ */
+export async function setProductImageColour(
+  actorId: string,
+  imageId: string,
+  colour: string | null,
+): Promise<void> {
+  const db = requireDb();
+  const image = await db.productImage.findUnique({
+    where: { id: imageId },
+    include: { product: { include: { variants: true } } },
+  });
+  if (!image) throw new AuthError("VALIDATION", "Image not found.");
+  const trimmed = colour?.trim() || null;
+  if (trimmed) {
+    const known = new Set(
+      image.product.variants.map((variant) => variant.colour).filter(Boolean),
+    );
+    if (!known.has(trimmed)) {
+      throw new AuthError(
+        "VALIDATION",
+        `"${trimmed}" is not one of this product's colours. Add a variant in that colour first.`,
+      );
+    }
+  }
+  await db.productImage.update({
+    where: { id: imageId },
+    data: { colour: trimmed },
+  });
+  await logAudit({
+    actorId,
+    action: "product.image.colour",
+    entity: "product_image",
+    entityId: imageId,
+    oldValue: { colour: image.colour },
+    newValue: { colour: trimmed },
+  });
 }
 
 export async function deleteProductImage(

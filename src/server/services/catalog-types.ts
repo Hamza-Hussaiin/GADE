@@ -31,6 +31,8 @@ export interface CatalogImage {
   url: string;
   alt: string;
   sortOrder: number;
+  /** Colour this picture belongs to, or null when it suits every colour. */
+  colour: string | null;
 }
 
 export interface CatalogProduct {
@@ -54,6 +56,8 @@ export interface CatalogReview {
   rating: number;
   body: string;
   photoUrl: string | null;
+  /** All review photos (photoUrl is the legacy single photo). */
+  photoUrls: string[];
   authorName: string | null;
   /** ISO 8601. */
   createdAt: string;

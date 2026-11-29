@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_BRAND, resolveBrand } from "@/server/services/brand";
+import {
+  DEFAULT_BRAND,
+  DEFAULT_LOGO_SRC_LIGHT,
+  resolveBrand,
+} from "@/server/services/brand";
+import {
+  isBuiltInLogo,
+  LEGACY_LOGO_SRC,
+  LOGO_SRC_DARK,
+  LOGO_SRC_LIGHT,
+  resolveLogoSrc,
+} from "@/lib/logo";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 describe("brand defaults (no database connected)", () => {
@@ -9,7 +20,7 @@ describe("brand defaults (no database connected)", () => {
   });
 
   it("serves the uploaded logo asset and the client's real social URLs", () => {
-    expect(DEFAULT_BRAND.logoSrc).toBe("/brand/gade-logo.jpg");
+    expect(DEFAULT_BRAND.logoSrc).toBe("/brand/gade-logo-wordmark-black.png");
     expect(DEFAULT_BRAND.instagramUrl).toContain("instagram.com/gade.pk");
     expect(DEFAULT_BRAND.facebookUrl).toContain("facebook.com/share/1DqVC3JTDL");
     expect(DEFAULT_BRAND.email).toBe("gade.official01@gmail.com");
@@ -48,6 +59,34 @@ describe("resolveBrand", () => {
   it("hides a social icon when its stored URL is empty (FR-P1-5)", () => {
     const brand = resolveBrand({ instagram_url: "" });
     expect(brand.instagramUrl).toBe("");
+  });
+});
+
+describe("resolveLogoSrc (transparent logo tones)", () => {
+  it("maps the built-in default to the tone's transparent wordmark", () => {
+    expect(resolveLogoSrc(DEFAULT_BRAND.logoSrc)).toBe(LOGO_SRC_DARK);
+    expect(resolveLogoSrc(DEFAULT_BRAND.logoSrc, "dark")).toBe(LOGO_SRC_DARK);
+    expect(resolveLogoSrc(DEFAULT_BRAND.logoSrc, "light")).toBe(LOGO_SRC_LIGHT);
+    expect(DEFAULT_LOGO_SRC_LIGHT).toBe(LOGO_SRC_LIGHT);
+  });
+
+  it("maps the light cutting back to the dark cutting on light surfaces", () => {
+    expect(resolveLogoSrc(LOGO_SRC_LIGHT, "dark")).toBe(LOGO_SRC_DARK);
+    expect(resolveLogoSrc(LOGO_SRC_DARK, "light")).toBe(LOGO_SRC_LIGHT);
+  });
+
+  it("upgrades the legacy black-box JPEG a stored setting may still hold", () => {
+    expect(resolveLogoSrc(LEGACY_LOGO_SRC)).toBe(LOGO_SRC_DARK);
+    expect(resolveLogoSrc(LEGACY_LOGO_SRC, "light")).toBe(LOGO_SRC_LIGHT);
+  });
+
+  it("renders an admin-uploaded custom logo as-is for every tone", () => {
+    expect(resolveLogoSrc("/brand/logo-v3.png")).toBe("/brand/logo-v3.png");
+    expect(resolveLogoSrc("/brand/logo-v3.png", "light")).toBe(
+      "/brand/logo-v3.png",
+    );
+    expect(isBuiltInLogo("/brand/logo-v3.png")).toBe(false);
+    expect(isBuiltInLogo(LEGACY_LOGO_SRC)).toBe(true);
   });
 });
 

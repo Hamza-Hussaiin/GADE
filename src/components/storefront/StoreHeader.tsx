@@ -51,7 +51,7 @@ export default function StoreHeader({
           aria-label="GADE home"
           className="shrink-0 md:absolute md:left-1/2 md:-translate-x-1/2"
         >
-          <BrandLogo logoSrc={brand.logoSrc} priority className="h-7 sm:h-8" />
+          <BrandLogo logoSrc={brand.logoSrc} tone="dark" priority className="h-7 sm:h-8" />
         </Link>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">

@@ -30,7 +30,7 @@ export default async function PrintOrderPage({
   return (
     <div className="bg-white text-black">
       <section className="border-b-2 border-black pb-6">
-        <BrandLogo logoSrc={brand.logoSrc} className="h-10" />
+        <BrandLogo logoSrc={brand.logoSrc} tone="dark" className="h-10" />
         <h1 className="mt-6 text-lg font-semibold">Packing slip · {formatOrderNumber(order.number)}</h1>
         <table className="mt-4 w-full text-left text-sm">
           <thead>

@@ -68,7 +68,7 @@ export default async function StoreHome() {
         </div>
         <div className="relative min-h-72 sm:min-h-96 lg:min-h-full">
           <Image
-            src="/brand/home-hero.png"
+            src="/brand/home-hero.webp"
             alt="Black, white and grey clothing on a rail"
             fill
             priority

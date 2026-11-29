@@ -68,7 +68,7 @@ export default async function PrintOrderPage({
           {order.courier ? ` · ${order.courier} ${order.tracking ?? ""}` : ""}
         </p>
       </section>
-      <p className="mt-6 text-xs text-grey">Print this page from your browser (Ctrl+P). The admin chrome is hidden on paper.</p>
+      <p className="mt-6 text-xs text-medium-grey">Print this page from your browser (Ctrl+P). The admin chrome is hidden on paper.</p>
     </div>
   );
 }

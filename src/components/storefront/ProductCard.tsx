@@ -97,7 +97,7 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
                 <Image
                   key={back.url}
                   src={back.url}
-                  alt={back.alt}
+                  alt=""
                   fill
                   aria-hidden="true"
                   className="object-cover opacity-0 transition-opacity duration-200 group-hover/image:opacity-100"

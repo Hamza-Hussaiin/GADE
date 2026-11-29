@@ -101,6 +101,22 @@ export async function setStaffStatus(
   if (!before) {
     throw new AuthError("VALIDATION", "Account not found.");
   }
+  // Target protection (QA pass 2026-11-29): a staff manager must not
+  // be able to suspend or deactivate the Super Admin (that would lock
+  // the owner out of their own store), and nobody changes their own
+  // status. Only a Super Admin may change a Super Admin's status.
+  if (userId === actorId) {
+    throw new AuthError("VALIDATION", "You cannot change your own account status.");
+  }
+  if (before.role === "super_admin") {
+    const actor = await db.user.findUnique({ where: { id: actorId } });
+    if (actor?.role !== "super_admin") {
+      throw new AuthError(
+        "FORBIDDEN",
+        "Only a Super Admin can change a Super Admin account.",
+      );
+    }
+  }
   const user = await db.user.update({
     where: { id: userId },
     data: { status },
@@ -126,6 +142,16 @@ export async function setStaffPermissions(
   const before = await db.user.findUnique({ where: { id: userId } });
   if (!before) {
     throw new AuthError("VALIDATION", "Account not found.");
+  }
+  // Permission flags only mean anything on staff accounts (QA pass
+  // 2026-11-29): a Super Admin holds every permission implicitly and
+  // a customer holds none, so writing flags onto either is confusing
+  // at best. Refuse both.
+  if (before.role !== "staff") {
+    throw new AuthError(
+      "VALIDATION",
+      "Permissions can only be set on staff accounts.",
+    );
   }
   const permissions = sanitizePermissions(flags);
   const user = await db.user.update({

@@ -34,7 +34,7 @@ export default async function AdminShippingPage() {
               <li key={zone.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-charcoal">
                 <span>
                   <span className="font-medium text-black">{zone.name}</span>{" "}
-                  <span className="text-grey">
+                  <span className="text-medium-grey">
                     ({zone.matchType}{zone.matchValue ? `: ${zone.matchValue}` : ""})
                   </span>
                 </span>

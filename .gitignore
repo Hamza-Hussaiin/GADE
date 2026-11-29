@@ -32,6 +32,11 @@ yarn-error.log*
 # vercel
 .vercel
 
+# customer uploads (audit MIN-27): review and return photos are
+# personal data — they live on the server's disk, never in git.
+/public/reviews/
+/public/returns/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

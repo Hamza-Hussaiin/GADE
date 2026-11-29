@@ -134,7 +134,7 @@ export function proxy(request: NextRequest) {
   // which quietly punched through the Coming Soon gate; only known
   // asset extensions pass now.
   if (/\.(png|jpe?g|webp|svg|ico|css|js|mjs|txt|xml|json|woff2?|map)$/i.test(pathname)) {
-    return next();
+    return NextResponse.next();
   }
   // Signed-in staff / Super Admin preview (presence check only — see
   // the module comment; server-side validation is authoritative).

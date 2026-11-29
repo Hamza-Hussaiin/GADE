@@ -1,5 +1,6 @@
-import { unlink, writeFile } from "node:fs/promises";
+import { unlink } from "node:fs/promises";
 import path from "node:path";
+import { savePublicFile } from "@/server/storage";
 import type { BrandAsset } from "@prisma/client";
 import { getDb } from "@/server/db";
 import { isSitePhase, type SitePhase } from "@/lib/site";
@@ -235,7 +236,11 @@ export async function saveLogoUpload(
   });
   const version = (latest?.version ?? 0) + 1;
   const storageKey = `/brand/logo-v${version}.${upload.extension}`;
-  await writeFile(publicFilePath(storageKey), upload.data);
+  // Shared storage driver (audit MAJ-18): the stored value is the
+  // local path in development or the Cloudinary URL in production.
+  // (Version pruning below only unlinks local /brand/logo-vN files;
+  // remote versions stay in the media library.)
+  const storedUrl = await savePublicFile(storageKey, upload.data);
 
   await db.brandAsset.updateMany({
     where: { kind: "logo" },
@@ -245,7 +250,7 @@ export async function saveLogoUpload(
     data: {
       kind: "logo",
       version,
-      storageKey,
+      storageKey: storedUrl,
       mime: upload.mime,
       width: upload.width,
       height: upload.height,
@@ -253,7 +258,7 @@ export async function saveLogoUpload(
       createdBy: actorId,
     },
   });
-  await upsertSetting(db, "logo_src", storageKey);
+  await upsertSetting(db, "logo_src", storedUrl);
 
   // Prune old versions (rows + their files), keeping the newest 10.
   const stale = await db.brandAsset.findMany({

@@ -116,4 +116,15 @@ svg {
   .nav-link::after {
     transition: none;
   }
+  /* Audit MIN-13: Tailwind transition utilities (quick-add bar,
+     image crossfades and zooms) must honour reduced motion too, not
+     just the custom classes above. */
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

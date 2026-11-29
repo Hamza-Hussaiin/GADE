@@ -3,6 +3,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import * as catalog from "@/server/services/catalog";
+import * as reviewsService from "@/server/services/reviews";
+import { getCurrentUser } from "@/server/auth/session";
+import { submitReviewAction } from "@/app/actions/reviews";
+import { inputClass, labelClass } from "@/components/forms";
 import { PRODUCT_DELIVERY_RETURNS } from "@/lib/storefront";
 import ProductCard from "@/components/storefront/ProductCard";
 import ProductGallery from "@/components/storefront/ProductGallery";
@@ -20,9 +24,27 @@ export async function generateMetadata({
   if (!product) {
     return { title: "Product not found" };
   }
+  const description = product.description.slice(0, 160);
+  const image = product.images[0]?.url;
+  // Audit MAJ-12: product links are the most-shared pages in this
+  // market — give them a real social card (image + title + summary).
   return {
     title: product.name,
-    description: product.description.slice(0, 160),
+    description,
+    alternates: { canonical: `/shop/${product.slug}` },
+    openGraph: {
+      type: "website",
+      title: `${product.name} · GADE`,
+      description,
+      url: `/shop/${product.slug}`,
+      images: image ? [{ url: image, alt: product.name }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} · GADE`,
+      description,
+      images: image ? [image] : undefined,
+    },
   };
 }
 
@@ -50,10 +72,13 @@ function formatDate(iso: string): string {
  */
 export default async function ProductPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ review?: string; reviewError?: string }>;
 }) {
   const { slug } = await params;
+  const { review: reviewNotice, reviewError } = await searchParams;
   const product = await catalog.getProductBySlug(slug);
   if (!product) {
     notFound();
@@ -62,9 +87,53 @@ export default async function ProductPage({
     catalog.getApprovedReviews(product.id),
     catalog.relatedProducts(product),
   ]);
+  const summary = reviewsService.summarizeRatings(reviews.map((r) => r.rating));
+  const currentUser = await getCurrentUser();
+  const [canReview, ownReview] = currentUser
+    ? await Promise.all([
+        reviewsService.canReviewProduct(currentUser.id, product.id),
+        reviewsService.getOwnReview(currentUser.id, product.id),
+      ])
+    : [false, null];
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.description,
+    image: product.images.map((image) => image.url),
+    brand: { "@type": "Brand", name: "GADE" },
+    ...(summary.count > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: summary.average.toFixed(1),
+            reviewCount: summary.count,
+          },
+        }
+      : {}),
+    offers: {
+      "@type": "AggregateOffer",
+      priceCurrency: "PKR",
+      lowPrice: Math.min(...product.variants.map((v) => v.pricePaisa / 100)),
+      highPrice: Math.max(...product.variants.map((v) => v.pricePaisa / 100)),
+      offerCount: product.variants.length,
+      availability: product.variants.some((v) => v.stock > 0)
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+    },
+  };
 
   return (
     <div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          // Escape "<" so a product name/description containing
+          // "</script>" cannot break out of the JSON-LD block (MIN-01).
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <p className="text-sm text-medium-grey">
         <Link href="/shop" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
           Shop
@@ -135,10 +204,47 @@ export default async function ProductPage({
         </div>
       </div>
 
-      <section aria-label="Reviews" className="mt-14">
+      <section id="reviews" aria-label="Reviews" className="mt-14">
         <h2 className="text-xl font-bold tracking-tight text-black">
           Reviews
         </h2>
+        {reviewNotice === "thanks" ? (
+          <p className="mt-4 border border-charcoal/25 bg-light-grey px-4 py-3 text-sm text-charcoal" role="status">
+            Thank you. Your review was received and is awaiting moderation.
+          </p>
+        ) : null}
+        {reviewError ? (
+          <p className="mt-4 border border-black bg-white px-4 py-3 text-sm font-medium text-black" role="alert">
+            {reviewError}
+          </p>
+        ) : null}
+        {reviews.length > 0 ? (
+          <div className="mt-5 flex flex-col gap-6 border border-charcoal/20 bg-white p-5 sm:flex-row sm:items-center">
+            <div className="text-center sm:w-40">
+              <p className="text-4xl font-extrabold text-black">
+                {summary.average.toFixed(1)}
+              </p>
+              <Stars rating={Math.round(summary.average)} />
+              <p className="mt-1 text-xs text-medium-grey">
+                {summary.count} review{summary.count === 1 ? "" : "s"}
+              </p>
+            </div>
+            <ul className="flex-1 space-y-1.5">
+              {summary.distribution.map((count, index) => (
+                <li key={index} className="flex items-center gap-3 text-xs text-charcoal">
+                  <span className="w-6 shrink-0">{5 - index} ★</span>
+                  <span className="h-2 flex-1 bg-light-grey">
+                    <span
+                      className="block h-full bg-black"
+                      style={{ width: `${summary.count ? (count / summary.count) * 100 : 0}%` }}
+                    />
+                  </span>
+                  <span className="w-6 shrink-0 text-right">{count}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {reviews.length === 0 ? (
           <p className="mt-3 text-sm text-medium-grey">
             No reviews yet. Be the first to review this product after
@@ -156,26 +262,106 @@ export default async function ProductPage({
                   <span className="text-sm font-medium text-black">
                     {review.authorName ?? "GADE customer"}
                   </span>
+                  {!review.id.startsWith("sample-") ? (
+                    <span className="bg-light-grey px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase">
+                      Verified purchase
+                    </span>
+                  ) : null}
                   <span className="text-xs text-medium-grey">
                     {formatDate(review.createdAt)}
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-charcoal">{review.body}</p>
-                {review.photoUrl ? (
-                  <div className="relative mt-3 h-32 w-32 bg-light-grey">
-                    <Image
-                      src={review.photoUrl}
-                      alt={`Photo from ${review.authorName ?? "a customer"}'s review`}
-                      fill
-                      className="object-cover"
-                      sizes="128px"
-                    />
+                {review.photoUrls.length > 0 ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {review.photoUrls.map((url) => (
+                      <div key={url} className="relative h-32 w-32 bg-light-grey">
+                        <Image
+                          src={url}
+                          alt={`Photo from ${review.authorName ?? "a customer"}'s review`}
+                          fill
+                          className="object-cover"
+                          sizes="128px"
+                        />
+                      </div>
+                    ))}
                   </div>
                 ) : null}
               </li>
             ))}
           </ul>
         )}
+
+        {ownReview && ownReview.status !== "approved" ? (
+          <p className="mt-4 text-sm text-medium-grey" role="status">
+            Your review is {ownReview.status === "pending" ? "awaiting moderation" : "not published"}.{" "}
+            {ownReview.status === "pending" ? "You can still edit it below for 7 days." : ""}
+          </p>
+        ) : null}
+
+        {canReview ? (
+          <form
+            action={submitReviewAction}
+            encType="multipart/form-data"
+            className="mt-6 border border-charcoal/20 bg-white p-5"
+          >
+            <h3 className="text-base font-bold text-black">
+              {ownReview ? "Edit your review" : "Write a review"}
+            </h3>
+            <input type="hidden" name="productId" value={product.id} />
+            <input type="hidden" name="slug" value={product.slug} />
+            <fieldset className="mt-4">
+              <legend className={labelClass}>Your rating</legend>
+              <div className="mt-1 flex flex-wrap gap-4">
+                {[5, 4, 3, 2, 1].map((value) => (
+                  <label key={value} className="flex items-center gap-1.5 text-sm text-charcoal">
+                    <input
+                      type="radio"
+                      name="rating"
+                      value={value}
+                      required
+                      defaultChecked={ownReview?.rating === value}
+                      className="h-4 w-4 accent-black"
+                    />
+                    {value} ★
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="mt-4">
+              <label htmlFor="review-body" className={labelClass}>
+                Your review (optional)
+              </label>
+              <textarea
+                id="review-body"
+                name="body"
+                rows={4}
+                defaultValue={ownReview?.body ?? ""}
+                className={inputClass}
+                placeholder="How is the fit, the fabric, the quality?"
+              />
+            </div>
+            <div className="mt-4">
+              <label htmlFor="review-photos" className={labelClass}>
+                Photos (up to 3, optional)
+              </label>
+              <input
+                id="review-photos"
+                name="photos"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                multiple
+                className={inputClass}
+              />
+            </div>
+            <button
+              type="submit"
+              className="mt-5 bg-black px-6 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-opacity duration-200 hover:opacity-85"
+            >
+              {ownReview ? "Update review" : "Submit review"}
+            </button>
+          </form>
+        ) : null}
       </section>
 
       {related.length > 0 ? (

@@ -74,9 +74,10 @@ export default function SignupForm() {
           autoComplete="new-password"
           required
           minLength={10}
+          aria-describedby="signup-password-hint"
           className={inputClass}
         />
-        <p className="mt-1 text-xs text-medium-grey">
+        <p id="signup-password-hint" className="mt-1 text-xs text-medium-grey">
           At least 10 characters.
         </p>
       </div>

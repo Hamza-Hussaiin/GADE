@@ -7,6 +7,7 @@ import {
   normalizeRecoveryCode,
   totp,
   verifyTotp,
+  matchTotpCounter,
 } from "@/server/auth/totp";
 
 // RFC 6238 Appendix B test secret: ASCII "12345678901234567890".
@@ -55,6 +56,15 @@ describe("verifyTotp", () => {
     expect(verifyTotp(RFC_SECRET_BASE32, "999999", at)).toBe(false);
     expect(verifyTotp(RFC_SECRET_BASE32, "abcdef", at)).toBe(false);
     expect(verifyTotp(RFC_SECRET_BASE32, "12345", at)).toBe(false);
+  });
+});
+
+describe("matchTotpCounter (audit MIN-04 replay guard)", () => {
+  it("returns the matched counter so callers can reject replays", () => {
+    const at = 59_000; // RFC vector time: counter 1, code 94287082 -> 287082
+    expect(matchTotpCounter(RFC_SECRET_BASE32, "287082", at)).toBe(1);
+    expect(matchTotpCounter(RFC_SECRET_BASE32, "999999", at)).toBeNull();
+    expect(matchTotpCounter(RFC_SECRET_BASE32, "abcdef", at)).toBeNull();
   });
 });
 

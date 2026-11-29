@@ -55,6 +55,7 @@ model User {
   totpSecret         String?    @map("totp_secret")
   totpEnabled        Boolean    @default(false) @map("totp_enabled")
   totpRecoveryCodes  String[]   @default([]) @map("totp_recovery_codes")
+  totpLastCounter    Int?       @map("totp_last_counter")
   /// Staff permission flags (Json object). Null = role defaults apply.
   permissions        Json?
   createdAt          DateTime   @default(now()) @map("created_at")
@@ -87,6 +88,7 @@ model Session {
   tokenHash String   @unique @map("token_hash")
   expiresAt DateTime @map("expires_at")
   createdAt DateTime @default(now()) @map("created_at")
+  lastUsedAt DateTime @default(now()) @map("last_used_at")
   userAgent String?  @map("user_agent")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -423,6 +425,7 @@ model StockReservation {
 
 model Order {
   id            String        @id @default(cuid())
+  checkoutId    String?       @unique @map("checkout_id")
   /// Human-readable number, formatted GADE-000123 (FR-ORD-1).
   number        Int           @unique @default(autoincrement())
   userId        String?       @map("user_id")
@@ -551,4 +554,19 @@ model PageContentVersion {
 
   @@index([slug, createdAt])
   @@map("page_content_versions")
+}
+
+/**
+ * Shared rate-limit counters (audit MAJ-07): one row per limiter key
+ * (email, IP, user id). DB-backed so limits hold across serverless
+ * instances; the in-memory Map remains only as a no-database fallback.
+ */
+model RateLimitCounter {
+  key         String    @id
+  failures    Int       @default(0)
+  windowStart DateTime  @map("window_start")
+  lockedUntil DateTime? @map("locked_until")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@map("rate_limit_counters")
 }

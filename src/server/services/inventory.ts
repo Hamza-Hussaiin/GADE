@@ -1,4 +1,4 @@
-import type { StockMovement, StockMovementReason } from "@prisma/client";
+import type { Prisma, StockMovement, StockMovementReason } from "@prisma/client";
 import { getDb } from "@/server/db";
 import { AuthError } from "@/server/auth/permissions";
 import { logAudit } from "@/server/auth/audit";
@@ -57,6 +57,62 @@ function requireDb() {
  * the acting user or null and are covered by the order's own audit
  * trail in M4.
  */
+/**
+ * The transactional core of adjustStock, for callers that must change
+ * stock atomically with other writes (order placement, transitions).
+ *
+ * Audit MAJ-01: the decrement is a single conditional UPDATE
+ * (`stock >= -delta` in the WHERE, `stock + delta` in the SET), so two
+ * concurrent decrements cannot both pass against the last unit — the
+ * old read-compute-write sequence let both read the same stock and
+ * oversell, desynchronising the ledger from the variant row.
+ */
+export async function adjustStockTx(
+  tx: Prisma.TransactionClient,
+  variantId: string,
+  delta: number,
+  reason: StockMovementReason,
+  actorId: string | null,
+  note?: string,
+): Promise<number> {
+  if (!Number.isInteger(delta) || delta === 0) {
+    throw new AuthError("VALIDATION", "Stock change must be a non-zero whole number.");
+  }
+  const updated = await tx.productVariant.updateMany({
+    where:
+      delta < 0
+        ? { id: variantId, stock: { gte: -delta } }
+        : { id: variantId },
+    data: { stock: { increment: delta } },
+  });
+  if (updated.count !== 1) {
+    const variant = await tx.productVariant.findUnique({
+      where: { id: variantId },
+      select: { stock: true },
+    });
+    if (!variant) {
+      throw new AuthError("VALIDATION", "Variant not found.");
+    }
+    // Reuse the pure rule for the canonical error message.
+    applyStockDelta(variant.stock, delta);
+    throw new AuthError("VALIDATION", "Insufficient stock.");
+  }
+  await tx.stockMovement.create({
+    data: {
+      variantId,
+      delta,
+      reason,
+      note: note ?? null,
+      actorId,
+    },
+  });
+  const variant = await tx.productVariant.findUnique({
+    where: { id: variantId },
+    select: { stock: true },
+  });
+  return variant?.stock ?? 0;
+}
+
 export async function adjustStock(
   variantId: string,
   delta: number,
@@ -69,30 +125,9 @@ export async function adjustStock(
   }
   const db = requireDb();
 
-  const newStock = await db.$transaction(async (tx) => {
-    const variant = await tx.productVariant.findUnique({
-      where: { id: variantId },
-      select: { stock: true, sku: true },
-    });
-    if (!variant) {
-      throw new AuthError("VALIDATION", "Variant not found.");
-    }
-    const next = applyStockDelta(variant.stock, delta);
-    await tx.stockMovement.create({
-      data: {
-        variantId,
-        delta,
-        reason,
-        note: note ?? null,
-        actorId,
-      },
-    });
-    await tx.productVariant.update({
-      where: { id: variantId },
-      data: { stock: next },
-    });
-    return next;
-  });
+  const newStock = await db.$transaction(async (tx) =>
+    adjustStockTx(tx, variantId, delta, reason, actorId, note),
+  );
 
   if (actorId) {
     await logAudit({

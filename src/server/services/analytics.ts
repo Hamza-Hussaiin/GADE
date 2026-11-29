@@ -265,14 +265,21 @@ export function ordersToCsv(
     totalPaisa: number;
   }>,
 ): string {
-  const escape = (value: string) =>
-    /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  const escape = (value: string) => {
+    // Spreadsheet formula injection (audit MAJ-08): a field a customer
+    // controls (name, city) must never reach Excel/Sheets starting with
+    // a formula trigger character.
+    const guarded = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+    return /[",\n]/.test(guarded)
+      ? `"${guarded.replace(/"/g, '""')}"`
+      : guarded;
+  };
   const header =
     "Order,Date (Asia/Karachi),Customer,City,Status,Payment status,Method,Total (PKR)";
   const lines = orders.map((order) =>
     [
       `GADE-${String(order.number).padStart(6, "0")}`,
-      order.createdAt.toLocaleString("en-PK", { timeZone: "Asia/Karachi" }),
+      escape(order.createdAt.toLocaleString("en-PK", { timeZone: "Asia/Karachi" })),
       escape(order.customerName),
       escape(order.city),
       order.status,

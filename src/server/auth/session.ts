@@ -133,6 +133,22 @@ export async function validateSessionToken(
     if (session.user.status !== "active") {
       return null;
     }
+    // Idle timeout for privileged roles (audit MIN-09): staff and
+    // super admin sessions die after 24h without use; customer
+    // sessions keep the plain 30-day absolute expiry. lastUsedAt is
+    // touched at most every 15 minutes to bound the write rate.
+    const now = Date.now();
+    const isPrivileged =
+      session.user.role === "staff" || session.user.role === "super_admin";
+    if (isPrivileged && now - session.lastUsedAt.getTime() > 24 * 60 * 60 * 1000) {
+      await db.session.delete({ where: { id: session.id } });
+      return null;
+    }
+    if (now - session.lastUsedAt.getTime() > 15 * 60 * 1000) {
+      await db.session
+        .update({ where: { id: session.id }, data: { lastUsedAt: new Date(now) } })
+        .catch(() => undefined);
+    }
     return { sessionId: session.id, user: session.user };
   } catch {
     return null;

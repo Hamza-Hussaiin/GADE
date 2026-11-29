@@ -1,5 +1,5 @@
-import { writeFile } from "node:fs/promises";
-import path from "node:path";
+import { randomBytes } from "node:crypto";
+import { savePublicFile } from "@/server/storage";
 import type {
   Category,
   Product,
@@ -313,39 +313,76 @@ export async function getApprovedReviews(
 export async function getVariantDetails(
   variantIds: readonly string[],
 ): Promise<VariantDetail[]> {
-  const products = await allProducts();
-  const byId = new Map<string, VariantDetail>();
-  for (const product of products) {
-    for (const variant of product.variants) {
-      byId.set(variant.id, {
+  const missing = (variantId: string): VariantDetail => ({
+    variantId,
+    sku: "",
+    productName: "No longer available",
+    productSlug: "",
+    size: null,
+    colour: null,
+    pricePaisa: 0,
+    stock: 0,
+    imageUrl: null,
+    available: false,
+  });
+  const db = getDb();
+  if (!db) {
+    // No-database preview mode: resolve from the sample catalog.
+    const byId = new Map<string, VariantDetail>();
+    for (const product of SAMPLE_PRODUCTS) {
+      for (const variant of product.variants) {
+        byId.set(variant.id, {
+          variantId: variant.id,
+          sku: variant.sku,
+          productName: product.name,
+          productSlug: product.slug,
+          size: variant.size,
+          colour: variant.colour,
+          pricePaisa: variant.pricePaisa,
+          stock: variant.stock,
+          imageUrl: product.images[0]?.url ?? null,
+          available: product.isActive && variant.isActive,
+        });
+      }
+    }
+    return variantIds.map((variantId) => byId.get(variantId) ?? missing(variantId));
+  }
+  // Audit MIN-06: with a database, fetch ONLY the requested variants
+  // (the old code loaded the entire catalogue into memory on every
+  // cart/checkout call) and never substitute sample products for real
+  // ones — a database failure now surfaces instead of silently
+  // pricing a checkout from demo data.
+  const rows = await db.productVariant.findMany({
+    where: { id: { in: [...variantIds] } },
+    include: {
+      product: {
+        select: {
+          name: true,
+          slug: true,
+          isActive: true,
+          images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } },
+        },
+      },
+    },
+  });
+  const byId = new Map(
+    rows.map((variant) => [
+      variant.id,
+      {
         variantId: variant.id,
         sku: variant.sku,
-        productName: product.name,
-        productSlug: product.slug,
+        productName: variant.product.name,
+        productSlug: variant.product.slug,
         size: variant.size,
         colour: variant.colour,
         pricePaisa: variant.pricePaisa,
         stock: variant.stock,
-        imageUrl: product.images[0]?.url ?? null,
-        available: product.isActive && variant.isActive,
-      });
-    }
-  }
-  return variantIds.map(
-    (variantId) =>
-      byId.get(variantId) ?? {
-        variantId,
-        sku: "",
-        productName: "No longer available",
-        productSlug: "",
-        size: null,
-        colour: null,
-        pricePaisa: 0,
-        stock: 0,
-        imageUrl: null,
-        available: false,
-      },
+        imageUrl: variant.product.images[0]?.url ?? null,
+        available: variant.product.isActive && variant.isActive,
+      } satisfies VariantDetail,
+    ]),
   );
+  return variantIds.map((variantId) => byId.get(variantId) ?? missing(variantId));
 }
 
 /* ------------------------------------------------------------------ */
@@ -722,16 +759,15 @@ export async function saveProductImage(
       "A product can have at most 5 pictures. Delete one before adding another.",
     );
   }
-  const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const unique = `${Date.now()}-${randomBytes(8).toString("hex")}`;
   const storageKey = `/products/${product.slug}-${unique}.${upload.extension}`;
-  await writeFile(
-    path.join(process.cwd(), "public", storageKey.replace(/^\//, "")),
-    upload.data,
-  );
+  // Shared storage driver (audit MAJ-18): local disk in development,
+  // Cloudinary when configured; the returned URL is what we store.
+  const url = await savePublicFile(storageKey, upload.data);
   const image = await db.productImage.create({
     data: {
       productId,
-      url: storageKey,
+      url,
       alt: alt || product.name,
       sortOrder: existing,
     },
@@ -741,7 +777,7 @@ export async function saveProductImage(
     action: "product.image.upload",
     entity: "product_image",
     entityId: image.id,
-    newValue: { productId, url: storageKey },
+    newValue: { productId, url },
   });
   return { id: image.id, url: image.url, alt: image.alt, sortOrder: image.sortOrder, colour: image.colour };
 }

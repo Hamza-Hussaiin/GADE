@@ -19,13 +19,16 @@ import { buttonClass, inputClass, labelClass, secondaryButtonClass } from "@/com
 export default function TotpPanel({
   enabled,
   pendingSecret,
+  initialQrSvg,
 }: {
   enabled: boolean;
   pendingSecret: string | null;
+  initialQrSvg?: string | null;
 }) {
   const router = useRouter();
   const [secret, setSecret] = useState<string | null>(pendingSecret);
   const [otpauthUrl, setOtpauthUrl] = useState<string | null>(null);
+  const [qrSvg, setQrSvg] = useState<string | null>(initialQrSvg ?? null);
   const [code, setCode] = useState("");
   const [codes, setCodes] = useState<string[] | null>(null);
   const [password, setPassword] = useState("");
@@ -154,6 +157,7 @@ export default function TotpPanel({
                 if (result.ok && result.secret) {
                   setSecret(result.secret);
                   setOtpauthUrl(result.otpauthUrl ?? null);
+                  setQrSvg(result.qrSvg ?? null);
                 }
               })
             }
@@ -164,7 +168,18 @@ export default function TotpPanel({
       ) : (
         <>
           <div>
-            <p className={labelClass}>1. Add this key to your authenticator app</p>
+            <p className={labelClass}>1. Scan this code with your authenticator app</p>
+            {qrSvg ? (
+              <div
+                className="mt-2 inline-block bg-white p-2 ring-1 ring-light-grey [&>svg]:block"
+                role="img"
+                aria-label="QR code for two factor setup"
+                dangerouslySetInnerHTML={{ __html: qrSvg }}
+              />
+            ) : null}
+            <p className="mt-3 text-xs text-medium-grey">
+              Cannot scan? Enter this key manually:
+            </p>
             <p className="mt-1 bg-light-grey px-3 py-2.5 font-mono text-sm font-semibold break-all text-black">
               {secret}
             </p>

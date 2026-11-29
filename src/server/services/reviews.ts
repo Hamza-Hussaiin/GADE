@@ -75,6 +75,9 @@ export async function submitReview(
   if (photoFiles.length > MAX_REVIEW_PHOTOS) {
     throw new AuthError("VALIDATION", "A review can have at most 3 photos.");
   }
+  if (input.body.trim().length > 1000) {
+    throw new AuthError("VALIDATION", "A review can be at most 1000 characters.");
+  }
   if (!(await canReviewProduct(userId, productId))) {
     throw new AuthError(
       "FORBIDDEN",
@@ -82,11 +85,9 @@ export async function submitReview(
     );
   }
 
-  const photoUrls: string[] = [];
-  for (const file of photoFiles) {
-    photoUrls.push(await saveCustomerPhoto(file, "reviews"));
-  }
-
+  // Audit MIN-08: check the edit window BEFORE saving any photos —
+  // the old order wrote the files first, so a rejected edit orphaned
+  // them on disk.
   const existing = await getOwnReview(userId, productId);
   if (existing) {
     if (Date.now() - existing.createdAt.getTime() > EDIT_WINDOW_MS) {
@@ -95,6 +96,14 @@ export async function submitReview(
         "This review can no longer be edited (7 day window).",
       );
     }
+  }
+
+  const photoUrls: string[] = [];
+  for (const file of photoFiles) {
+    photoUrls.push(await saveCustomerPhoto(file, "reviews"));
+  }
+
+  if (existing) {
     const updated = await db.review.update({
       where: { id: existing.id },
       data: {
@@ -169,6 +178,7 @@ export async function listPendingReviews(): Promise<PendingReview[]> {
   const rows = await db.review.findMany({
     where: { status: "pending" },
     orderBy: { createdAt: "asc" },
+    take: 200,
     include: {
       product: { select: { name: true } },
       user: { select: { name: true } },

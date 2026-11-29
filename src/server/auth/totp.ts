@@ -80,8 +80,21 @@ export function verifyTotp(
   code: string,
   atMs: number = Date.now(),
 ): boolean {
+  return matchTotpCounter(secretBase32, code, atMs) !== null;
+}
+
+/**
+ * The counter a code matches (±1 step window), or null. Login uses this
+ * together with the user's stored last-accepted counter so a captured
+ * code cannot be replayed inside its validity window (audit MIN-04).
+ */
+export function matchTotpCounter(
+  secretBase32: string,
+  code: string,
+  atMs: number = Date.now(),
+): number | null {
   const clean = code.replace(/\s/g, "");
-  if (!/^\d{6}$/.test(clean)) return false;
+  if (!/^\d{6}$/.test(clean)) return null;
   const secret = base32Decode(secretBase32);
   const counter = Math.floor(atMs / 1000 / 30);
   for (const candidate of [counter - 1, counter, counter + 1]) {
@@ -90,10 +103,10 @@ export function verifyTotp(
       expected.length === clean.length &&
       timingSafeEqual(Buffer.from(expected), Buffer.from(clean))
     ) {
-      return true;
+      return candidate;
     }
   }
-  return false;
+  return null;
 }
 
 /** otpauth:// URL for manual entry / QR encoding by the app. */

@@ -10,7 +10,7 @@
  */
 
 export const inputClass =
-  "w-full border border-charcoal/25 bg-white px-3.5 py-2.5 text-sm text-charcoal placeholder:text-medium-grey transition-colors duration-200 focus:border-black focus:outline-none";
+  "w-full border border-charcoal/25 bg-white px-3.5 py-2.5 text-sm text-charcoal placeholder:text-medium-grey transition-colors duration-200 focus:border-black";
 
 export const labelClass =
   "block text-[11px] font-semibold tracking-[0.14em] text-charcoal uppercase";

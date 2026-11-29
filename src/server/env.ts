@@ -32,6 +32,19 @@ let cached: Env | undefined;
 export function getEnv(): Env {
   if (!cached) {
     cached = envSchema.parse(process.env);
+    // Fail fast in production (audit MIN-29 / CRIT-01): a deploy missing
+    // its database URL or a strong session secret must refuse to serve
+    // rather than degrade per-request or sign tokens with a weak key.
+    if (process.env.NODE_ENV === "production") {
+      if (!cached.DATABASE_URL) {
+        throw new Error("DATABASE_URL is required in production.");
+      }
+      if (!cached.SESSION_SECRET || cached.SESSION_SECRET.length < 32) {
+        throw new Error(
+          "SESSION_SECRET is required in production and must be at least 32 characters.",
+        );
+      }
+    }
   }
   return cached;
 }

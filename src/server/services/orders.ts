@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import type {
   Address,
   Order,
@@ -10,7 +11,7 @@ import type {
 import { getDb } from "@/server/db";
 import { AuthError } from "@/server/auth/permissions";
 import { logAudit } from "@/server/auth/audit";
-import { adjustStock } from "@/server/services/inventory";
+import { adjustStockTx } from "@/server/services/inventory";
 import { getVariantDetails, type VariantDetail } from "@/server/services/catalog";
 import { enabledMethods } from "@/server/services/payments";
 import {
@@ -22,6 +23,8 @@ import {
 } from "@/lib/order-machine";
 import { computeTotals } from "@/lib/shipping";
 import { normalizePkMobile } from "@/lib/pk";
+import { formatPKR } from "@/lib/money";
+import { mailer, type OrderEmailData } from "@/server/mailer";
 
 /**
  * Orders + checkout (M4). Rules enforced here, nowhere else:
@@ -209,22 +212,45 @@ export async function reserveStock(
   lines: ReadonlyArray<{ variantId: string; qty: number }>,
 ): Promise<void> {
   const db = requireDb();
-  const details = await getVariantDetails(lines.map((l) => l.variantId));
-  for (let i = 0; i < lines.length; i++) {
-    const detail = details[i];
-    if (!detail.available) {
-      throw new AuthError("VALIDATION", "An item in your cart is no longer available.");
-    }
-    const free = await availableFor(detail, checkoutId);
-    if (lines[i].qty > free) {
-      throw new AuthError(
-        "VALIDATION",
-        `Only ${free} left in stock for ${detail.productName}.`,
-      );
-    }
-  }
   const expiresAt = new Date(Date.now() + RESERVATION_MINUTES * 60_000);
+  // Audit MAJ-01: the availability check and the reservation write now
+  // happen in ONE transaction that first takes a row lock on every
+  // variant (sorted, to avoid deadlocks). Concurrent checkouts for the
+  // same variant serialise here instead of both passing against the
+  // same last units — the old code checked outside the transaction.
   await db.$transaction(async (tx) => {
+    const ids = [...new Set(lines.map((l) => l.variantId))].sort();
+    for (const id of ids) {
+      await tx.$queryRaw`SELECT id FROM "product_variants" WHERE id = ${id} FOR UPDATE`;
+    }
+    const variants = await tx.productVariant.findMany({
+      where: { id: { in: ids } },
+      include: { product: { select: { name: true, isActive: true } } },
+    });
+    const byId = new Map(variants.map((v) => [v.id, v]));
+    for (const line of lines) {
+      const variant = byId.get(line.variantId);
+      if (!variant || !variant.isActive || !variant.product.isActive) {
+        throw new AuthError("VALIDATION", "An item in your cart is no longer available.");
+      }
+      const heldRows = await tx.stockReservation.findMany({
+        where: {
+          variantId: line.variantId,
+          state: "active",
+          expiresAt: { gt: new Date() },
+          checkoutId: { not: checkoutId },
+        },
+        select: { qty: true },
+      });
+      const held = heldRows.reduce((sum, r) => sum + r.qty, 0);
+      const free = Math.max(0, variant.stock - held);
+      if (line.qty > free) {
+        throw new AuthError(
+          "VALIDATION",
+          `Only ${free} left in stock for ${variant.product.name}.`,
+        );
+      }
+    }
     await tx.stockReservation.updateMany({
       where: { checkoutId, state: "active" },
       data: { state: "released" },
@@ -234,14 +260,6 @@ export async function reserveStock(
         data: { variantId: line.variantId, checkoutId, qty: line.qty, expiresAt },
       });
     }
-  });
-}
-
-async function consumeReservations(checkoutId: string): Promise<void> {
-  const db = requireDb();
-  await db.stockReservation.updateMany({
-    where: { checkoutId, state: "active" },
-    data: { state: "consumed" },
   });
 }
 
@@ -354,6 +372,14 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
     throw new AuthError("VALIDATION", "Your cart is empty.");
   }
 
+  // Idempotent replay (audit MAJ-02): a retry, double-click or
+  // replayed submit of the same checkout returns the order it already
+  // created instead of placing (and decrementing) a twin.
+  const existing = await db.order.findUnique({
+    where: { checkoutId: input.checkoutId },
+  });
+  if (existing) return existing;
+
   // Fresh hold, then server-side prices (never the browser's).
   await reserveStock(input.checkoutId, input.lines);
   const details = await getVariantDetails(input.lines.map((l) => l.variantId));
@@ -372,61 +398,77 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
     freeDeliveryThresholdPaisa: settings.freeDeliveryThresholdPaisa,
   });
 
-  // Decrement stock through the inventory service only (FR-CHK-6). The
-  // reservation above guarantees availability; if a decrement still
-  // fails, compensate the earlier ones and surface the error.
-  const decremented: Array<{ variantId: string; qty: number }> = [];
+  // One transaction (audit MAJ-03): the order row, every stock
+  // decrement (through the inventory service's transactional core,
+  // FR-CHK-6) and the reservation consumption commit together or roll
+  // back together — a failure can no longer strand decremented stock
+  // with no order behind it.
+  let order: Order;
   try {
-    for (const { line } of lines) {
-      await adjustStock(line.variantId, -line.qty, "order", input.userId, "Order placement");
-      decremented.push(line);
-    }
+    order = await db.$transaction(async (tx) => {
+      const created = await tx.order.create({
+        data: {
+          userId: input.userId,
+          checkoutId: input.checkoutId,
+          paymentMethod: input.paymentMethod,
+          paymentStatus: "unpaid",
+          customerName: address.name,
+          customerEmail: input.address.email ?? null,
+          mobile: address.mobile,
+          addressLine: address.line,
+          city: address.city,
+          province: address.province,
+          note: address.note ?? null,
+          subtotalPaisa: totals.subtotalPaisa,
+          shippingPaisa: totals.shippingPaisa,
+          codFeePaisa: totals.codFeePaisa,
+          totalPaisa: totals.totalPaisa,
+          items: {
+            create: lines.map(({ line, detail }) => ({
+              variantId: detail.variantId,
+              productName: detail.productName,
+              variantLabel: [detail.colour, detail.size].filter(Boolean).join(" / ") || "Standard",
+              sku: detail.sku,
+              imageUrl: detail.imageUrl,
+              pricePaisa: detail.pricePaisa,
+              qty: line.qty,
+            })),
+          },
+          events: {
+            create: {
+              actorId: input.userId,
+              fromStatus: null,
+              toStatus: "pending",
+              note: "Order placed (Cash on Delivery)",
+            },
+          },
+        },
+      });
+      for (const { line } of lines) {
+        await adjustStockTx(tx, line.variantId, -line.qty, "order", input.userId, "Order placement");
+      }
+      await tx.stockReservation.updateMany({
+        where: { checkoutId: input.checkoutId, state: "active" },
+        data: { state: "consumed" },
+      });
+      return created;
+    });
   } catch (error) {
-    for (const line of decremented) {
-      await adjustStock(line.variantId, line.qty, "release", input.userId, "Order placement rollback");
+    await releaseReservations(input.checkoutId).catch(() => undefined);
+    // Two identical submits raced past the replay check: the loser's
+    // create hit the checkoutId unique constraint and rolled back
+    // cleanly — return the winner's order.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      const winner = await db.order.findUnique({
+        where: { checkoutId: input.checkoutId },
+      });
+      if (winner) return winner;
     }
-    await releaseReservations(input.checkoutId);
     throw error;
   }
-
-  const order = await db.order.create({
-    data: {
-      userId: input.userId,
-      paymentMethod: input.paymentMethod,
-      paymentStatus: "unpaid",
-      customerName: address.name,
-      customerEmail: input.address.email ?? null,
-      mobile: address.mobile,
-      addressLine: address.line,
-      city: address.city,
-      province: address.province,
-      note: address.note ?? null,
-      subtotalPaisa: totals.subtotalPaisa,
-      shippingPaisa: totals.shippingPaisa,
-      codFeePaisa: totals.codFeePaisa,
-      totalPaisa: totals.totalPaisa,
-      items: {
-        create: lines.map(({ line, detail }) => ({
-          variantId: detail.variantId,
-          productName: detail.productName,
-          variantLabel: [detail.colour, detail.size].filter(Boolean).join(" / ") || "Standard",
-          sku: detail.sku,
-          imageUrl: detail.imageUrl,
-          pricePaisa: detail.pricePaisa,
-          qty: line.qty,
-        })),
-      },
-      events: {
-        create: {
-          actorId: input.userId,
-          fromStatus: null,
-          toStatus: "pending",
-          note: "Order placed (Cash on Delivery)",
-        },
-      },
-    },
-  });
-  await consumeReservations(input.checkoutId);
 
   if (input.userId && input.saveAddress) {
     await saveAddress(input.userId, address).catch(() => undefined);
@@ -492,36 +534,95 @@ export async function transitionOrder(
     }
   }
 
-  const data: Record<string, unknown> = { status: to };
-  if (to === "shipped") {
-    data.courier = opts.courier?.trim();
-    data.tracking = opts.tracking?.trim();
-  }
-  if (to === "delivered" && order.paymentMethod === "cod" && order.paymentStatus === "unpaid") {
-    data.paymentStatus = "cod_collected";
-  }
-  if (to === "refunded") {
-    data.paymentStatus = "refunded";
-  }
+  // Audit MAJ-04/05: the status write, the event and every restock now
+  // commit in ONE transaction, and the write is guarded on the status
+  // it validated — two simultaneous transitions can no longer both
+  // pass and double-restock. For a refund out of a return request,
+  // only the items on that request go back on the shelf (previously
+  // every line was restocked and the payment marked fully refunded,
+  // whatever the customer actually sent back); a partial return marks
+  // the payment partially_refunded instead.
+  const updated = await db.$transaction(async (tx) => {
+    const fresh = await tx.order.findUnique({
+      where: { id: orderId },
+      include: { items: true },
+    });
+    if (!fresh) throw new AuthError("VALIDATION", "Order not found.");
+    const freshFrom = fresh.status as OrderStatusValue;
+    if (!findTransition(freshFrom, to as OrderStatusValue, opts.actorKind)) {
+      throw new AuthError(
+        "VALIDATION",
+        `An order cannot move from ${freshFrom} to ${to}.`,
+      );
+    }
 
-  const updated = await db.order.update({ where: { id: orderId }, data });
-  await db.orderEvent.create({
-    data: {
-      orderId,
-      actorId: opts.actorId,
-      fromStatus: order.status,
-      toStatus: to,
-      note: opts.note?.trim() || null,
-    },
-  });
-
-  if (to === "canceled") {
-    for (const item of order.items) {
-      if (item.variantId) {
-        await adjustStock(item.variantId, item.qty, "release", opts.actorId, `Order ${formatOrderNumber(order.number)} canceled`);
+    let refundItems = fresh.items;
+    let refundPaymentStatus = "refunded";
+    if (to === "refunded" && freshFrom === "return_requested") {
+      const request = await tx.returnRequest.findFirst({
+        where: { orderId, status: "pending" },
+        orderBy: { createdAt: "desc" },
+      });
+      if (request && request.itemIds.length > 0) {
+        refundItems = fresh.items.filter((item) =>
+          request.itemIds.includes(item.id),
+        );
+        refundPaymentStatus =
+          refundItems.length === fresh.items.length
+            ? "refunded"
+            : "partially_refunded";
       }
     }
-  }
+
+    const data: Record<string, unknown> = { status: to };
+    if (to === "shipped") {
+      data.courier = opts.courier?.trim();
+      data.tracking = opts.tracking?.trim();
+    }
+    if (to === "delivered" && fresh.paymentMethod === "cod" && fresh.paymentStatus === "unpaid") {
+      data.paymentStatus = "cod_collected";
+    }
+    if (to === "refunded") {
+      data.paymentStatus = refundPaymentStatus;
+    }
+
+    const guard = await tx.order.updateMany({
+      where: { id: orderId, status: freshFrom },
+      data,
+    });
+    if (guard.count !== 1) {
+      throw new AuthError(
+        "VALIDATION",
+        "This order was just changed by someone else. Reload and try again.",
+      );
+    }
+    await tx.orderEvent.create({
+      data: {
+        orderId,
+        actorId: opts.actorId,
+        fromStatus: freshFrom,
+        toStatus: to,
+        note: opts.note?.trim() || null,
+      },
+    });
+
+    if (to === "canceled") {
+      for (const item of fresh.items) {
+        if (item.variantId) {
+          await adjustStockTx(tx, item.variantId, item.qty, "release", opts.actorId, `Order ${formatOrderNumber(fresh.number)} canceled`);
+        }
+      }
+    }
+    if (to === "refunded" && freshFrom === "return_requested") {
+      // Returned goods go back on the shelf (FR-ORD-8/9, final slice).
+      for (const item of refundItems) {
+        if (item.variantId) {
+          await adjustStockTx(tx, item.variantId, item.qty, "return", opts.actorId, `Order ${formatOrderNumber(fresh.number)} returned and refunded`);
+        }
+      }
+    }
+    return tx.order.findUniqueOrThrow({ where: { id: orderId } });
+  });
   await logAudit({
     actorId: opts.actorId,
     action: "order.transition",
@@ -530,6 +631,30 @@ export async function transitionOrder(
     oldValue: { status: from },
     newValue: { status: to },
   });
+  // Lifecycle emails (FR-NTF-1, audit MAJ-19): shipped and delivered
+  // notify the customer. Sent after the transition commits; a mail
+  // failure is logged and never rolls the transition back.
+  if ((to === "shipped" || to === "delivered") && updated.customerEmail) {
+    const data: OrderEmailData = {
+      number: formatOrderNumber(updated.number),
+      totalFormatted: formatPKR(updated.totalPaisa),
+      itemSummary,
+      courier: updated.courier,
+      tracking: updated.tracking,
+    };
+    try {
+      if (to === "shipped") {
+        await mailer.sendOrderShipped(updated.customerEmail, data);
+      } else {
+        await mailer.sendOrderDelivered(updated.customerEmail, data);
+      }
+    } catch (error) {
+      console.error(
+        `[orders] ${to} email for order ${updated.id} failed`,
+        error,
+      );
+    }
+  }
   return updated;
 }
 
@@ -552,6 +677,141 @@ export async function requestReturn(userId: string, orderId: string, note?: stri
   return transitionOrder(orderId, "return_requested", { actorId: userId, actorKind: "customer", note });
 }
 
+/* --------------------------- return requests --------------------------- */
+
+import type { ReturnRequest } from "@prisma/client";
+import { saveCustomerPhoto } from "@/server/photos";
+
+export type { ReturnRequest };
+
+/** The newest return request for an order, if any. */
+export async function getLatestReturnRequest(
+  orderId: string,
+): Promise<ReturnRequest | null> {
+  const db = getDb();
+  if (!db) return null;
+  return db.returnRequest.findFirst({
+    where: { orderId },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
+ * Customer return request (FR-ORD-8): items, a reason and an optional
+ * photo, recorded on a ReturnRequest row; the order itself moves to
+ * return_requested through transitionOrder (which enforces the return
+ * window). One open request per order.
+ */
+export async function createReturnRequest(
+  userId: string,
+  orderId: string,
+  input: { reason: string; itemIds: string[]; photo: File | null },
+): Promise<ReturnRequest> {
+  const db = requireDb();
+  const reason = input.reason.trim();
+  if (reason.length < 3) {
+    throw new AuthError("VALIDATION", "Tell us why you are returning this order.");
+  }
+  const order = await db.order.findFirst({
+    where: { id: orderId, userId },
+    include: { items: true },
+  });
+  if (!order) throw new AuthError("VALIDATION", "Order not found.");
+  const open = await db.returnRequest.findFirst({
+    where: { orderId, status: "pending" },
+  });
+  if (open) {
+    throw new AuthError("VALIDATION", "A return request is already open for this order.");
+  }
+  const validItemIds = input.itemIds.filter((id) =>
+    order.items.some((item) => item.id === id),
+  );
+  // Audit MAJ-06: validate EVERYTHING before creating anything. The
+  // old order (photo + row first, eligibility inside the transition)
+  // meant a rejected transition left a pending row behind forever,
+  // and its "already open" guard then blocked every future return
+  // for the order. Zero-item requests are rejected too.
+  if (validItemIds.length === 0) {
+    throw new AuthError("VALIDATION", "Choose at least one item to return.");
+  }
+  if (order.status !== "delivered") {
+    throw new AuthError("VALIDATION", "Only delivered orders can be returned.");
+  }
+  const settings = await getCheckoutSettings();
+  const deliveredEvent = await db.orderEvent.findFirst({
+    where: { orderId, toStatus: "delivered" },
+    orderBy: { createdAt: "desc" },
+  });
+  if (deliveredEvent) {
+    const days = (Date.now() - deliveredEvent.createdAt.getTime()) / 86_400_000;
+    if (days > settings.returnWindowDays) {
+      throw new AuthError("VALIDATION", "The return window for this order has closed.");
+    }
+  }
+  const photoUrl = input.photo
+    ? await saveCustomerPhoto(input.photo, "returns")
+    : null;
+  const request = await db.returnRequest.create({
+    data: {
+      orderId,
+      userId,
+      reason,
+      itemIds: validItemIds,
+      photoUrl,
+    },
+  });
+  try {
+    await transitionOrder(orderId, "return_requested", {
+      actorId: userId,
+      actorKind: "customer",
+      note: reason,
+    });
+  } catch (error) {
+    // Belt and braces: never leave an orphaned pending request behind.
+    await db.returnRequest
+      .delete({ where: { id: request.id } })
+      .catch(() => undefined);
+    throw error;
+  }
+  return request;
+}
+
+/**
+ * Staff resolution (FR-ORD-8/9): refund moves the order to refunded
+ * (transitionOrder restocks the returned items and marks the payment
+ * refunded; COD refunds are recorded manually by staff with a
+ * reference in the note), decline returns it to delivered.
+ */
+export async function resolveReturnRequest(
+  actorId: string,
+  requestId: string,
+  decision: "refunded" | "declined",
+  note?: string,
+): Promise<ReturnRequest> {
+  const db = requireDb();
+  const request = await db.returnRequest.findUnique({ where: { id: requestId } });
+  if (!request || request.status !== "pending") {
+    throw new AuthError("VALIDATION", "This return request is not open.");
+  }
+  await transitionOrder(request.orderId, decision === "refunded" ? "refunded" : "delivered", {
+    actorId,
+    actorKind: "staff",
+    note: note?.trim() || (decision === "refunded" ? "Return approved and refunded." : "Return declined."),
+  });
+  const updated = await db.returnRequest.update({
+    where: { id: requestId },
+    data: { status: decision, resolvedAt: new Date(), resolvedBy: actorId },
+  });
+  await logAudit({
+    actorId,
+    action: `return.${decision}`,
+    entity: "return_request",
+    entityId: requestId,
+    newValue: { orderId: request.orderId },
+  });
+  return updated;
+}
+
 /* -------------------------------- queries ------------------------------ */
 
 export async function listOrdersForUser(userId: string): Promise<OrderWithItems[]> {
@@ -561,6 +821,7 @@ export async function listOrdersForUser(userId: string): Promise<OrderWithItems[
     where: { userId },
     include: { items: true, events: { orderBy: { createdAt: "asc" } } },
     orderBy: { createdAt: "desc" },
+    take: 100,
   });
 }
 

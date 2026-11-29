@@ -16,8 +16,14 @@ export default async function StorefrontShell({
   const categories = await catalog.listCategories();
   return (
     <div className="fade-in flex min-h-screen flex-col bg-light-grey text-charcoal">
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-black focus:px-4 focus:py-2 focus:text-white"
+      >
+        Skip to content
+      </a>
       <StoreHeader brand={brand} categories={categories} />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-10">
+      <main id="content" className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-10">
         {children}
       </main>
       <StoreFooter brand={brand} />

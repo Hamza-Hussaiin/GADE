@@ -14,9 +14,23 @@ import { cookies } from "next/headers";
 export const TWO_FACTOR_COOKIE = "gade_2fa_pending";
 const LIFETIME_MS = 10 * 60 * 1000;
 
+/**
+ * The challenge cookie is only as strong as its signing key (audit
+ * CRIT-01): never fall back to an empty or short secret — fail loudly
+ * instead of silently issuing forgeable cookies.
+ */
+function signingSecret(): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error(
+      "SESSION_SECRET must be set to at least 32 characters to sign two-factor challenges.",
+    );
+  }
+  return secret;
+}
+
 function sign(payload: string): string {
-  const secret = process.env.SESSION_SECRET ?? "";
-  return createHmac("sha256", secret).update(payload).digest("hex");
+  return createHmac("sha256", signingSecret()).update(payload).digest("hex");
 }
 
 export async function setTwoFactorChallenge(userId: string): Promise<void> {

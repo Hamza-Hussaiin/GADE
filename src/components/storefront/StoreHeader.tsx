@@ -30,6 +30,12 @@ export default function StoreHeader({
       <div className="relative mx-auto flex w-full max-w-6xl items-center gap-3 px-5 py-2.5 sm:px-10">
         <nav aria-label="Shop" className="hidden flex-1 items-center gap-6 md:flex">
           <Link
+            href="/"
+            className="nav-link text-[11px] font-semibold tracking-[0.18em] text-black uppercase"
+          >
+            Home
+          </Link>
+          <Link
             href="/shop"
             className="nav-link text-[11px] font-semibold tracking-[0.18em] text-black uppercase"
           >
@@ -68,6 +74,14 @@ export default function StoreHeader({
       </div>
       <nav aria-label="Shop (mobile)" className="border-b border-charcoal/15 bg-white md:hidden">
         <ul className="mx-auto flex w-full max-w-6xl items-center gap-6 overflow-x-auto px-5 py-2">
+          <li>
+            <Link
+              href="/"
+              className="text-[11px] font-semibold tracking-[0.18em] text-black uppercase"
+            >
+              Home
+            </Link>
+          </li>
           <li>
             <Link
               href="/shop"

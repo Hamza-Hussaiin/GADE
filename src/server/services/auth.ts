@@ -6,7 +6,6 @@ import { AuthError } from "@/server/auth/permissions";
 import {
   clearSessionCookie,
   createSession,
-  getCurrentSession,
   readSessionToken,
   revokeOtherSessions,
   revokeSessionToken,
@@ -29,6 +28,14 @@ import type { SignupInput } from "@/server/auth/validation";
  */
 
 const INVALID_CREDENTIALS = "Invalid email or password.";
+
+/**
+ * A real argon2id hash of a throwaway password (audit MIN-03). Login
+ * verifies against it when the account does not exist, so unknown-email
+ * and wrong-password attempts cost the same time.
+ */
+const DUMMY_PASSWORD_HASH =
+  "$argon2id$v=19$m=19456,t=2,p=1$ZNE+rDfN9yxhQ55iE+QcNA$v3MBAckrlQHf32gf/Gl71KgTVqNPIeJw1Ajmo5JZjTA";
 const UNAVAILABLE = "Accounts are unavailable until a database is connected.";
 
 function requireDb() {
@@ -119,6 +126,9 @@ export async function verifyCredentials(
   });
 
   if (!user || !user.passwordHash) {
+    // Timing parity (audit MIN-03): pay the same argon2id verify a real
+    // account would, so response timing does not reveal account existence.
+    await verifyPassword(DUMMY_PASSWORD_HASH, password);
     throw new AuthError("INVALID_CREDENTIALS", INVALID_CREDENTIALS);
   }
   const passwordOk = await verifyPassword(user.passwordHash, password);
@@ -161,6 +171,7 @@ import {
   normalizeRecoveryCode,
   otpauthUrl,
   verifyTotp,
+  matchTotpCounter,
 } from "@/server/auth/totp";
 import { hashToken } from "@/server/auth/session";
 
@@ -226,7 +237,17 @@ export async function verifySecondFactor(
   const db = requireDb();
   const user = await db.user.findUnique({ where: { id: userId } });
   if (!user?.totpEnabled || !user.totpSecret) return false;
-  if (verifyTotp(user.totpSecret, code)) return true;
+  const matchedCounter = matchTotpCounter(user.totpSecret, code);
+  if (matchedCounter !== null) {
+    // Replay guard (audit MIN-04): a counter at or below the last
+    // accepted one has already been used, even inside its window.
+    if (matchedCounter <= (user.totpLastCounter ?? -1)) return false;
+    await db.user.update({
+      where: { id: userId },
+      data: { totpLastCounter: matchedCounter },
+    });
+    return true;
+  }
   const hashed = hashToken(normalizeRecoveryCode(code));
   if (user.totpRecoveryCodes.includes(hashed)) {
     await db.user.update({
@@ -288,7 +309,7 @@ export async function logout(): Promise<void> {
 /**
  * Change the signed-in user's password: verifies the current password,
  * stores the new argon2id hash, clears `mustChangePassword`, and
- * revokes every OTHER session (the current one stays signed in).
+ * revokes every session and issues a fresh one (rotation).
  */
 export async function changePassword(
   userId: string,
@@ -316,11 +337,11 @@ export async function changePassword(
     },
   });
 
-  const current = await getCurrentSession();
-  await revokeOtherSessions(
-    user.id,
-    current?.user.id === user.id ? current.sessionId : undefined,
-  );
+  // Rotate the session on password change (audit MIN-09): every
+  // existing session is revoked and a fresh token is issued, so a
+  // token captured before the change dies with the old password.
+  await revokeOtherSessions(user.id);
+  await createSession(user.id);
   await logAudit({
     actorId: user.id,
     action: "user.change_password",

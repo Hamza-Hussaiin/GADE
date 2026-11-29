@@ -3,6 +3,7 @@ import { getBrand } from "@/server/services/brand";
 import * as catalog from "@/server/services/catalog";
 import StoreHeader from "./StoreHeader";
 import StoreFooter from "./StoreFooter";
+import WhatsAppFloat from "./WhatsAppFloat";
 
 /**
  * Storefront chrome (M3): header + footer around shop and cart pages.
@@ -27,6 +28,7 @@ export default async function StorefrontShell({
         {children}
       </main>
       <StoreFooter brand={brand} />
+      <WhatsAppFloat brand={brand} />
     </div>
   );
 }

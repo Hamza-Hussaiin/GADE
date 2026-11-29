@@ -425,6 +425,7 @@ model StockReservation {
 
 model Order {
   id            String        @id @default(cuid())
+  checkoutId    String?       @unique @map("checkout_id")
   /// Human-readable number, formatted GADE-000123 (FR-ORD-1).
   number        Int           @unique @default(autoincrement())
   userId        String?       @map("user_id")

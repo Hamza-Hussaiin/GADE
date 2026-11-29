@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { resolveReturnAction } from "../actions";
 
@@ -74,10 +75,11 @@ export default function ReturnPanel({
         </ul>
       ) : null}
       {request.photoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- small customer photo thumb
-        <img
+        <Image
           src={request.photoUrl}
           alt="Photo attached to the return request"
+          width={96}
+          height={96}
           className="mt-3 h-24 w-24 bg-light-grey object-cover"
         />
       ) : null}

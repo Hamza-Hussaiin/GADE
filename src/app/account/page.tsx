@@ -8,8 +8,10 @@ import {
   LockIcon,
   MailIcon,
   PackageIcon,
+  ShieldIcon,
 } from "@/components/icons";
-import { cardClass } from "@/components/forms";
+import { cardClass, noticeClass } from "@/components/forms";
+import { resendVerificationAction } from "@/app/actions/auth";
 
 export const metadata: Metadata = {
   title: "My account",
@@ -24,7 +26,12 @@ export const dynamic = "force-dynamic";
  * action cards for orders and security instead of bare text links.
  * Staff and Super Admin are sent to /admin instead.
  */
-export default async function AccountPage() {
+export default async function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ notice?: string }>;
+}) {
+  const { notice } = await searchParams;
   const user = await getCurrentUser();
   if (!user) {
     redirect("/login");
@@ -54,6 +61,12 @@ export default async function AccountPage() {
       Icon: PackageIcon,
       title: "My orders",
       text: "Track, cancel or return your orders",
+    },
+    {
+      href: "/account/security",
+      Icon: ShieldIcon,
+      title: "Security and two factor",
+      text: "Authenticator app codes for a safer sign in.",
     },
     {
       href: "/change-password",
@@ -119,6 +132,12 @@ export default async function AccountPage() {
           Profile details
         </h2>
         <dl className="mt-4 flex flex-col divide-y divide-charcoal/10">
+          {notice === "verification-resent" ? (
+            <p className={`${noticeClass} mb-2`} role="status">
+              Verification email sent again. Check your inbox for the
+              newest link; older links stop working.
+            </p>
+          ) : null}
           {rows.map(([label, value]) => (
             <div
               key={label}
@@ -131,6 +150,17 @@ export default async function AccountPage() {
             </div>
           ))}
         </dl>
+          {!user.emailVerifiedAt ? (
+            <form action={resendVerificationAction} className="mt-2">
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2 border border-black px-4 py-2 text-xs font-semibold tracking-[0.14em] text-black uppercase transition-colors duration-200 hover:bg-black hover:text-white"
+              >
+                <MailIcon className="h-4 w-4" />
+                Resend verification email
+              </button>
+            </form>
+          ) : null}
         <div className="mt-6 border-t border-charcoal/10 pt-4">
           <LogoutButton />
         </div>

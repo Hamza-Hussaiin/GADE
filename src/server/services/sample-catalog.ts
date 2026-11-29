@@ -89,28 +89,28 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     images: [
       {
         id: "sample-image-essential-crew-neck-tee",
-        url: "/products/essential-crew-neck-tee.png",
+        url: "/products/essential-crew-neck-tee.webp",
         alt: "Essential Crew Neck Tee in Black, front",
         sortOrder: 0,
         colour: "Black",
       },
       {
         id: "sample-image-essential-crew-neck-tee-back",
-        url: "/products/essential-crew-neck-tee-back.png",
+        url: "/products/essential-crew-neck-tee-back.webp",
         alt: "Essential Crew Neck Tee in Black, back",
         sortOrder: 1,
         colour: "Black",
       },
       {
         id: "sample-image-essential-crew-neck-tee-white",
-        url: "/products/essential-crew-neck-tee-white.png",
+        url: "/products/essential-crew-neck-tee-white.webp",
         alt: "Essential Crew Neck Tee in White, front",
         sortOrder: 2,
         colour: "White",
       },
       {
         id: "sample-image-essential-crew-neck-tee-charcoal",
-        url: "/products/essential-crew-neck-tee-charcoal.png",
+        url: "/products/essential-crew-neck-tee-charcoal.webp",
         alt: "Essential Crew Neck Tee in Charcoal, front",
         sortOrder: 3,
         colour: "Charcoal",
@@ -138,14 +138,14 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     images: [
       {
         id: "sample-image-slim-fit-oxford-shirt",
-        url: "/products/slim-fit-oxford-shirt.png",
+        url: "/products/slim-fit-oxford-shirt.webp",
         alt: "Slim Fit Oxford Shirt in White, front",
         sortOrder: 0,
         colour: "White",
       },
       {
         id: "sample-image-slim-fit-oxford-shirt-back",
-        url: "/products/slim-fit-oxford-shirt-back.png",
+        url: "/products/slim-fit-oxford-shirt-back.webp",
         alt: "Slim Fit Oxford Shirt in White, back",
         sortOrder: 1,
         colour: "White",
@@ -173,14 +173,14 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     images: [
       {
         id: "sample-image-ribbed-knit-sweater",
-        url: "/products/ribbed-knit-sweater.png",
+        url: "/products/ribbed-knit-sweater.webp",
         alt: "Ribbed Knit Sweater in Charcoal, front",
         sortOrder: 0,
         colour: "Charcoal",
       },
       {
         id: "sample-image-ribbed-knit-sweater-black",
-        url: "/products/ribbed-knit-sweater-black.png",
+        url: "/products/ribbed-knit-sweater-black.webp",
         alt: "Ribbed Knit Sweater in Black, front",
         sortOrder: 1,
         colour: "Black",
@@ -206,7 +206,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     images: [
       {
         id: "sample-image-canvas-tote-bag",
-        url: "/products/canvas-tote-bag.png",
+        url: "/products/canvas-tote-bag.webp",
         alt: "Canvas Tote Bag in Black, front",
         sortOrder: 0,
         colour: "Black",

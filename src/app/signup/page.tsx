@@ -32,7 +32,7 @@ export default async function SignupPage() {
       <header className="bg-black">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center px-5 sm:h-20 sm:px-10">
           <Link href="/" aria-label="GADE home">
-            <BrandLogo logoSrc={brand.logoSrc} priority className="h-8 sm:h-10" />
+            <BrandLogo logoSrc={brand.logoSrc} tone="light" priority className="h-8 sm:h-10" />
           </Link>
         </div>
       </header>

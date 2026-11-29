@@ -71,7 +71,7 @@ export default async function AdminLayout({
       <aside className="bg-black text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
         <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-1 lg:pb-3">
           <Link href="/admin" aria-label="GADE admin home" className="flex items-center gap-3">
-            <BrandLogo logoSrc={brand.logoSrc} priority className="h-8 sm:h-9" />
+            <BrandLogo logoSrc={brand.logoSrc} tone="light" priority className="h-8 sm:h-9" />
             <span className="border-l border-white/25 pl-3 text-[11px] font-semibold tracking-[0.25em] text-light-grey uppercase">
               Admin
             </span>

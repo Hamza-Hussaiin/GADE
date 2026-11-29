@@ -89,7 +89,7 @@ export default async function AdminBrandPage({
       <section className={`${cardClass} mt-8`} aria-label="Logo">
         <h2 className="text-lg font-semibold text-black">Logo</h2>
         <div className="mt-4 border border-charcoal/20 bg-light-grey p-4">
-          <BrandLogo logoSrc={brand.logoSrc} className="h-12" />
+          <BrandLogo logoSrc={brand.logoSrc} tone="dark" className="h-12" />
           <p className="mt-2 text-xs text-medium-grey">
             Current logo: {brand.logoSrc}
           </p>

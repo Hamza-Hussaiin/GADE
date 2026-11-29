@@ -3,6 +3,7 @@ import path from "node:path";
 import type { BrandAsset } from "@prisma/client";
 import { getDb } from "@/server/db";
 import { isSitePhase, type SitePhase } from "@/lib/site";
+import { LOGO_SRC_DARK, LOGO_SRC_LIGHT } from "@/lib/logo";
 import { logAudit } from "@/server/auth/audit";
 import { AuthError } from "@/server/auth/permissions";
 import type { BrandSettingsInput } from "@/server/auth/validation";
@@ -38,8 +39,20 @@ export interface BrandData {
   notifyForm: boolean;
 }
 
+/**
+ * Light cutting of the default logo: the cream transparent
+ * wordmark rendered by <BrandLogo tone="light" /> on dark/black
+ * surfaces. The mapping between the two built-in cuttings lives in
+ * `src/lib/logo.ts` (`resolveLogoSrc`); `logoSrc` itself always stores
+ * the dark (default) cutting or an admin-uploaded path.
+ */
+export const DEFAULT_LOGO_SRC_LIGHT = LOGO_SRC_LIGHT;
+
 export const DEFAULT_BRAND: BrandData = {
-  logoSrc: "/brand/gade-logo.jpg",
+  // Transparent wordmark (no background box) since 2026-11-29; the
+  // original black-background JPEG survives only as LEGACY_LOGO_SRC in
+  // src/lib/logo.ts so older stored `logo_src` values still resolve.
+  logoSrc: LOGO_SRC_DARK,
   // Client-supplied 2026-11-28: 03001896186 in international format,
   // as wa.me requires (FR-P1-2).
   whatsappNumber: "923001896186",

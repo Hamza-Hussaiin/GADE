@@ -18,7 +18,7 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
     <footer className="bg-black text-white">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:grid-cols-3 sm:px-10">
         <div>
-          <BrandLogo logoSrc={brand.logoSrc} className="h-9 sm:h-10" />
+          <BrandLogo logoSrc={brand.logoSrc} tone="light" className="h-9 sm:h-10" />
           <p className="mt-4 max-w-xs text-sm leading-6 text-light-grey">
             Minimalist clothing and accessories. Quality you&apos;d expect.
             Prices you&apos;ll appreciate.

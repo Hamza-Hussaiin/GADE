@@ -39,14 +39,14 @@ export const metadata: Metadata = {
     description:
       "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
     type: "website",
-    images: [{ url: "/brand/gade-logo.jpg", alt: "GADE" }],
+    images: [{ url: "/brand/gade-logo-wordmark-black.png", alt: "GADE" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "GADE · Coming Soon",
     description:
       "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
-    images: ["/brand/gade-logo.jpg"],
+    images: ["/brand/gade-logo-wordmark-black.png"],
   },
 };
 
@@ -79,7 +79,7 @@ export default async function HomePage() {
           className="object-cover"
         />
         <div className="relative mx-auto flex h-20 w-full max-w-6xl items-center justify-between px-5 sm:h-24 sm:px-10">
-          <BrandLogo logoSrc={brand.logoSrc} priority className="h-11 sm:h-14" />
+          <BrandLogo logoSrc={brand.logoSrc} tone="dark" priority className="h-11 sm:h-14" />
           <WhatsAppLink brand={brand} />
         </div>
       </header>
@@ -127,7 +127,7 @@ export default async function HomePage() {
           <footer className="relative mt-auto">
             <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-1 px-5 pb-8 sm:px-10">
               <div className="flex items-center gap-2">
-                <BrandLogo logoSrc={brand.logoSrc} className="h-8 sm:h-9" />
+                <BrandLogo logoSrc={brand.logoSrc} tone="dark" className="h-8 sm:h-9" />
                 <span aria-hidden="true" className="h-6 w-px bg-charcoal" />
                 <SocialIcons brand={brand} />
               </div>

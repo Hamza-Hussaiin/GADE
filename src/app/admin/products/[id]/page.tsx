@@ -21,6 +21,7 @@ import {
   addVariantAction,
   deleteProductImageAction,
   moveProductImageAction,
+  setProductImageColourAction,
   updateProductAction,
   updateVariantAction,
   uploadProductImageAction,
@@ -266,8 +267,18 @@ export default async function AdminEditProductPage({
           </h2>
           <p className="mt-1 text-sm text-medium-grey">
             Picture 1 is the front, picture 2 is the back. On the shop,
-            hovering a product with a back picture flips to it.
+            hovering a product with a back picture flips to it. Tag a
+            picture with a colour and the shop card swaps to it when a
+            shopper picks that colour. Untagged pictures show for every
+            colour.
           </p>
+        <datalist id={`colours-${product.id}`}>
+          {[...new Set(product.variants.map((variant) => variant.colour).filter(Boolean))].map(
+            (colourOption) => (
+              <option key={colourOption as string} value={colourOption as string} />
+            ),
+          )}
+        </datalist>
         {product.images.length > 0 ? (
           <ul className="mt-4 grid gap-4 sm:grid-cols-3">
             {product.images.map((image, index) => (
@@ -286,6 +297,21 @@ export default async function AdminEditProductPage({
                 <p className="mt-2 truncate text-xs text-medium-grey">
                   {image.url}
                 </p>
+                <form action={setProductImageColourAction} className="mt-2 flex gap-2">
+                  <input type="hidden" name="productId" value={product.id} />
+                  <input type="hidden" name="imageId" value={image.id} />
+                  <input
+                    name="colour"
+                    list={`colours-${product.id}`}
+                    defaultValue={image.colour ?? ""}
+                    placeholder="Colour (blank = all)"
+                    aria-label={`Colour for picture ${index + 1}`}
+                    className="min-w-0 flex-1 border border-charcoal/30 px-2 py-1.5 text-xs text-charcoal focus:border-black focus:outline-none"
+                  />
+                  <button type="submit" className={secondaryButtonClass}>
+                    Set colour
+                  </button>
+                </form>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <form action={moveProductImageAction}>
                     <input type="hidden" name="productId" value={product.id} />

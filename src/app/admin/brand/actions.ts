@@ -10,6 +10,7 @@ import {
   brandSettingsSchema,
   firstIssue,
 } from "@/server/auth/validation";
+import { prepareImage } from "@/server/image-data";
 import * as brandService from "@/server/services/brand";
 
 /**
@@ -91,7 +92,6 @@ const LOGO_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
-  "image/svg+xml": "svg",
 };
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
@@ -102,20 +102,24 @@ export async function uploadLogoAction(formData: FormData): Promise<void> {
   if (!(file instanceof File) || file.size === 0) {
     backTo({ error: "Choose a logo file to upload." });
   }
-  const extension = LOGO_TYPES[file.type];
-  if (!extension) {
-    backTo({ error: "Logo must be a PNG, JPEG, WebP or SVG file." });
+  if (!LOGO_TYPES[file.type]) {
+    backTo({ error: "Logo must be a PNG, JPEG or WebP file." });
   }
   if (file.size > MAX_LOGO_BYTES) {
     backTo({ error: "Logo file is too large (maximum 2 MB)." });
   }
 
   try {
-    const data = new Uint8Array(await file.arrayBuffer());
+    // Sniffed + metadata-stripped (audit MIN-02); SVG is no longer
+    // accepted — a scriptable logo format has no place on the origin.
+    const prepared = prepareImage(
+      new Uint8Array(await file.arrayBuffer()),
+      file.type,
+    );
     await brandService.saveLogoUpload(actor.id, {
-      data,
-      mime: file.type,
-      extension,
+      data: prepared.data,
+      mime: prepared.mime,
+      extension: prepared.extension,
     });
   } catch (error) {
     if (error instanceof AuthError) {

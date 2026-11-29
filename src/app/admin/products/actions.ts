@@ -13,6 +13,7 @@ import {
   type VariantFormInput,
 } from "@/server/catalog-schemas";
 import { parseRupeesToPaisa } from "@/lib/money";
+import { prepareImage } from "@/server/image-data";
 import * as catalog from "@/server/services/catalog";
 
 /**
@@ -134,12 +135,16 @@ export async function createProductAction(formData: FormData): Promise<void> {
   // Slot 1 is the front, slot 2 is the back, slots 3 to 5 are extras.
   // Validate everything before creating so a bad file never leaves a
   // half finished product behind.
-  const imageFiles: Array<{ file: File; extension: string; slot: number }> = [];
+  const imageFiles: Array<{
+    data: Uint8Array;
+    mime: string;
+    extension: string;
+    slot: number;
+  }> = [];
   for (let slot = 0; slot < 5; slot += 1) {
     const file = formData.get(`image${slot}`);
     if (file instanceof File && file.size > 0) {
-      const extension = IMAGE_TYPES[file.type];
-      if (!extension) {
+      if (!IMAGE_TYPES[file.type]) {
         backTo("/admin/products/new", {
           error: `Picture ${slot + 1} must be a PNG, JPEG or WebP file.`,
         });
@@ -149,7 +154,24 @@ export async function createProductAction(formData: FormData): Promise<void> {
           error: `Picture ${slot + 1} is too large (maximum 5 MB).`,
         });
       }
-      imageFiles.push({ file, extension: extension as string, slot });
+      try {
+        // Sniff + strip metadata now (audit MIN-02), still before any
+        // product row exists, so a bad file aborts the whole create.
+        const prepared = prepareImage(
+          new Uint8Array(await file.arrayBuffer()),
+          file.type,
+        );
+        imageFiles.push({
+          data: prepared.data,
+          mime: prepared.mime,
+          extension: prepared.extension,
+          slot,
+        });
+      } catch {
+        backTo("/admin/products/new", {
+          error: `Picture ${slot + 1} is not a valid PNG, JPEG or WebP image.`,
+        });
+      }
     }
   }
 
@@ -160,9 +182,8 @@ export async function createProductAction(formData: FormData): Promise<void> {
     handleError("/admin/products/new", error);
   }
   let savedPictures = 0;
-  for (const { file, extension, slot } of imageFiles) {
+  for (const { data, mime, extension, slot } of imageFiles) {
     try {
-      const data = new Uint8Array(await file.arrayBuffer());
       const alt =
         slot === 0
           ? `${parsed.data.name} front`
@@ -172,7 +193,7 @@ export async function createProductAction(formData: FormData): Promise<void> {
       await catalog.saveProductImage(
         actor.id,
         created.id,
-        { data, mime: file.type, extension },
+        { data, mime, extension },
         alt,
       );
       savedPictures += 1;
@@ -294,19 +315,21 @@ export async function uploadProductImageAction(
   if (!(file instanceof File) || file.size === 0) {
     backTo(path, { error: "Choose an image file to upload." });
   }
-  const extension = IMAGE_TYPES[file.type];
-  if (!extension) {
+  if (!IMAGE_TYPES[file.type]) {
     backTo(path, { error: "Image must be a PNG, JPEG or WebP file." });
   }
   if (file.size > MAX_IMAGE_BYTES) {
     backTo(path, { error: "Image file is too large (maximum 5 MB)." });
   }
   try {
-    const data = new Uint8Array(await file.arrayBuffer());
+    const prepared = prepareImage(
+      new Uint8Array(await file.arrayBuffer()),
+      file.type,
+    );
     await catalog.saveProductImage(
       actor.id,
       productId,
-      { data, mime: file.type, extension },
+      { data: prepared.data, mime: prepared.mime, extension: prepared.extension },
       formValue(formData, "alt"),
     );
   } catch (error) {

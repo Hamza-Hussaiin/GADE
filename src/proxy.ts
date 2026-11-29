@@ -83,8 +83,11 @@ export function proxy(request: NextRequest) {
   if (ALLOWED_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
     return NextResponse.next();
   }
-  // Static files and metadata routes carry a file extension.
-  if (pathname.includes(".")) {
+  // Static files and metadata routes carry a file extension. Audit
+  // MIN-05: the bypass used to accept ANY dotted path (e.g. /a.b),
+  // which quietly punched through the Coming Soon gate; only known
+  // asset extensions pass now.
+  if (/\.(png|jpe?g|webp|svg|ico|css|js|mjs|txt|xml|json|woff2?|map)$/i.test(pathname)) {
     return NextResponse.next();
   }
   // Signed-in staff / Super Admin preview (presence check only — see

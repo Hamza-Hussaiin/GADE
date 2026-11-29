@@ -12,8 +12,14 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Audit MAJ-14: migrations must not run through Neon's pooled
+  // endpoint (Prisma's advisory lock stalls there — the P1002
+  // failures). DIRECT_URL is the same database on the direct host
+  // (the DATABASE_URL host without "-pooler"); migrate commands use
+  // it automatically when set.
+  directUrl = env("DIRECT_URL")
 }
 
 enum Role {

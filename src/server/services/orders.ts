@@ -23,6 +23,8 @@ import {
 } from "@/lib/order-machine";
 import { computeTotals } from "@/lib/shipping";
 import { normalizePkMobile } from "@/lib/pk";
+import { formatPKR } from "@/lib/money";
+import { mailer, type OrderEmailData } from "@/server/mailer";
 
 /**
  * Orders + checkout (M4). Rules enforced here, nowhere else:
@@ -629,6 +631,30 @@ export async function transitionOrder(
     oldValue: { status: from },
     newValue: { status: to },
   });
+  // Lifecycle emails (FR-NTF-1, audit MAJ-19): shipped and delivered
+  // notify the customer. Sent after the transition commits; a mail
+  // failure is logged and never rolls the transition back.
+  if ((to === "shipped" || to === "delivered") && updated.customerEmail) {
+    const data: OrderEmailData = {
+      number: formatOrderNumber(updated.number),
+      totalFormatted: formatPKR(updated.totalPaisa),
+      itemSummary,
+      courier: updated.courier,
+      tracking: updated.tracking,
+    };
+    try {
+      if (to === "shipped") {
+        await mailer.sendOrderShipped(updated.customerEmail, data);
+      } else {
+        await mailer.sendOrderDelivered(updated.customerEmail, data);
+      }
+    } catch (error) {
+      console.error(
+        `[orders] ${to} email for order ${updated.id} failed`,
+        error,
+      );
+    }
+  }
   return updated;
 }
 
@@ -795,6 +821,7 @@ export async function listOrdersForUser(userId: string): Promise<OrderWithItems[
     where: { userId },
     include: { items: true, events: { orderBy: { createdAt: "asc" } } },
     orderBy: { createdAt: "desc" },
+    take: 100,
   });
 }
 

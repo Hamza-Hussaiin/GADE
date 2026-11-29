@@ -17,11 +17,27 @@
  * itself, never in logs.
  */
 
+/** The order facts a lifecycle email needs (audit MAJ-19, FR-NTF-1). */
+export interface OrderEmailData {
+  /** Formatted order number, e.g. GADE-000123. */
+  number: string;
+  /** Formatted total, e.g. "Rs 4,750". */
+  totalFormatted: string;
+  /** One line per item: "2 × Essential Crew Neck Tee (Black / M)". */
+  itemSummary: string;
+  courier?: string | null;
+  tracking?: string | null;
+}
+
 export interface Mailer {
   /** Send the email verification link containing the raw token. */
   sendEmailVerification(to: string, rawToken: string): Promise<void>;
   /** Send the password reset link containing the raw token. */
   sendPasswordReset(to: string, rawToken: string): Promise<void>;
+  /** Order lifecycle emails (FR-NTF-1, audit MAJ-19). */
+  sendOrderConfirmation(to: string, order: OrderEmailData): Promise<void>;
+  sendOrderShipped(to: string, order: OrderEmailData): Promise<void>;
+  sendOrderDelivered(to: string, order: OrderEmailData): Promise<void>;
 }
 
 function appUrl(): string {
@@ -82,6 +98,48 @@ class ResendMailer implements Mailer {
       "GADE · MORE FOR LESS.",
     ].join("\n"));
   }
+
+  async sendOrderConfirmation(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Your GADE order ${order.number} is confirmed`, [
+      `Thank you for shopping with GADE. Your order ${order.number} is confirmed.`,
+      "",
+      order.itemSummary,
+      "",
+      `Total: ${order.totalFormatted} (Cash on Delivery)`,
+      "",
+      "We will email you again when your order ships.",
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
+  async sendOrderShipped(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Your GADE order ${order.number} has shipped`, [
+      `Good news: your order ${order.number} is on its way.`,
+      "",
+      order.itemSummary,
+      "",
+      `Courier: ${order.courier ?? "Our courier partner"}`,
+      `Tracking: ${order.tracking ?? "To follow"}`,
+      "",
+      `Please keep ${order.totalFormatted} ready for Cash on Delivery.`,
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
+  async sendOrderDelivered(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Your GADE order ${order.number} was delivered`, [
+      `Your order ${order.number} has been delivered. We hope you love it.`,
+      "",
+      order.itemSummary,
+      "",
+      "Not quite right? You can request a return from your account",
+      "within the return window shown on the order page.",
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
 }
 
 class LogMailer implements Mailer {
@@ -100,6 +158,18 @@ class LogMailer implements Mailer {
 
   async sendPasswordReset(to: string): Promise<void> {
     this.log("password-reset", to);
+  }
+
+  async sendOrderConfirmation(to: string): Promise<void> {
+    this.log("order-confirmation", to);
+  }
+
+  async sendOrderShipped(to: string): Promise<void> {
+    this.log("order-shipped", to);
+  }
+
+  async sendOrderDelivered(to: string): Promise<void> {
+    this.log("order-delivered", to);
   }
 }
 

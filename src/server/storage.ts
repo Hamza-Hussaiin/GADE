@@ -1,0 +1,102 @@
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+/**
+ * Upload storage (audit MAJ-18).
+ *
+ * Uploads used to be written straight to `public/` on local disk.
+ * That works in development and on a single long-lived server, but
+ * serverless/ephemeral hosts (Vercel above all) throw the files away
+ * and cannot serve them back reliably. This module is the single
+ * choke point:
+ *
+ * - With CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and
+ *   CLOUDINARY_API_SECRET set, files go to Cloudinary (signed
+ *   upload, no SDK) under the `gade/` folder and the returned
+ *   secure URL is what gets stored.
+ * - Without them, files are written under `public/` exactly as
+ *   before and the storage key itself is the URL.
+ *
+ * Callers pass a storage key like "/products/tee-abc123.webp" and
+ * store whatever URL comes back.
+ */
+
+function cloudinaryConfig(): {
+  cloudName: string;
+  apiKey: string;
+  apiSecret: string;
+} | null {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloudName || !apiKey || !apiSecret) return null;
+  return { cloudName, apiKey, apiSecret };
+}
+
+/** True when uploads go to Cloudinary instead of local disk. */
+export function isRemoteStorage(): boolean {
+  return cloudinaryConfig() !== null;
+}
+
+async function saveToCloudinary(
+  storageKey: string,
+  data: Uint8Array,
+): Promise<string> {
+  const config = cloudinaryConfig();
+  if (!config) throw new Error("Cloudinary is not configured.");
+  const folder = `gade${path.posix.dirname(storageKey)}`;
+  const publicId = path.posix.basename(storageKey).replace(/\.[^.]+$/, "");
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  // Cloudinary signature: SHA-1 of the sorted signed parameters
+  // (folder, public_id, timestamp) with the API secret appended.
+  const toSign = `folder=${folder}&public_id=${publicId}&timestamp=${timestamp}`;
+  const signature = createHash("sha1")
+    .update(toSign + config.apiSecret)
+    .digest("hex");
+  const form = new FormData();
+  form.set(
+    "file",
+    `data:application/octet-stream;base64,${Buffer.from(data).toString("base64")}`,
+  );
+  form.set("folder", folder);
+  form.set("public_id", publicId);
+  form.set("timestamp", timestamp);
+  form.set("api_key", config.apiKey);
+  form.set("signature", signature);
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${config.cloudName}/image/upload`,
+    { method: "POST", body: form },
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Cloudinary upload failed (${response.status}): ${detail}`);
+  }
+  const result = (await response.json()) as { secure_url?: string };
+  if (!result.secure_url) {
+    throw new Error("Cloudinary upload returned no URL.");
+  }
+  return result.secure_url;
+}
+
+/**
+ * Save an uploaded file and return the URL to store: the storage key
+ * itself for local disk, or the Cloudinary secure URL when remote
+ * storage is configured.
+ */
+export async function savePublicFile(
+  storageKey: string,
+  data: Uint8Array,
+): Promise<string> {
+  if (isRemoteStorage()) {
+    return saveToCloudinary(storageKey, data);
+  }
+  const filePath = path.join(
+    process.cwd(),
+    "public",
+    storageKey.replace(/^\//, ""),
+  );
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, Buffer.from(data));
+  return storageKey;
+}

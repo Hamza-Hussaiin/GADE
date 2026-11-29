@@ -73,7 +73,7 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
 
   return (
     <div className="group flex h-full flex-col">
-      <div className="relative aspect-[4/5] overflow-hidden bg-light-grey">
+      <div className="group/image relative aspect-[4/5] overflow-hidden bg-light-grey">
         <Link
           href={`/shop/${product.slug}`}
           className="absolute inset-0"
@@ -89,7 +89,7 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
                 className={
                   back
                     ? "fade-in object-cover"
-                    : "fade-in object-cover transition-transform duration-200 group-hover:scale-[1.04]"
+                    : "fade-in object-cover transition-transform duration-200 group-hover/image:scale-[1.04]"
                 }
                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               />
@@ -100,7 +100,7 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
                   alt={back.alt}
                   fill
                   aria-hidden="true"
-                  className="object-cover opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+                  className="object-cover opacity-0 transition-opacity duration-200 group-hover/image:opacity-100"
                   sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                 />
               ) : null}
@@ -248,7 +248,7 @@ function QuickAddBar({
   if (mode === "added") {
     return (
       <p
-        className="flex items-center justify-center gap-2 px-3 py-3 text-xs font-semibold tracking-[0.16em] text-black uppercase"
+        className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold tracking-[0.16em] text-black uppercase"
         role="status"
       >
         <CheckIcon className="h-4 w-4" />
@@ -258,7 +258,7 @@ function QuickAddBar({
   }
   if (mode === "sizes") {
     return (
-      <div className="px-3 py-2.5">
+      <div className="px-3 py-2">
         <div className="flex items-center justify-between">
           <p className="text-[11px] font-semibold tracking-[0.16em] text-black uppercase">
             Select size
@@ -283,8 +283,8 @@ function QuickAddBar({
                 aria-label={`Add size ${variant.size ?? "One size"} to basket`}
                 className={
                   out
-                    ? "min-w-10 px-2 py-2 text-center text-sm text-medium-grey line-through"
-                    : "min-w-10 px-2 py-2 text-center text-sm font-semibold text-black transition-colors duration-200 hover:bg-black hover:text-white"
+                    ? "min-w-10 px-2 py-1.5 text-center text-sm text-medium-grey line-through"
+                    : "min-w-10 px-2 py-1.5 text-center text-sm font-semibold text-black transition-colors duration-200 hover:bg-black hover:text-white"
                 }
               >
                 {variant.size ?? "One size"}
@@ -299,7 +299,7 @@ function QuickAddBar({
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full items-center justify-center gap-2 px-3 py-3 text-xs font-semibold tracking-[0.16em] text-black uppercase transition-colors duration-200 hover:bg-black hover:text-white"
+      className="flex w-full items-center justify-center gap-2 px-3 py-2 text-xs font-semibold tracking-[0.16em] text-black uppercase transition-colors duration-200 hover:bg-black hover:text-white"
     >
       <BagIcon className="h-4 w-4" />
       Add to Basket

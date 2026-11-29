@@ -21,11 +21,9 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=(), payment=()",
   },
-  {
-    key: "Content-Security-Policy-Report-Only",
-    value:
-      "default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-  },
+  // The Content-Security-Policy itself is set per request by
+  // src/proxy.ts (it carries the script nonce); it intentionally does
+  // not live here, where only static headers belong.
 ];
 
 const nextConfig: NextConfig = {

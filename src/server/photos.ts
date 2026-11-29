@@ -1,8 +1,7 @@
-import { writeFile, mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
-import path from "node:path";
 import { AuthError } from "@/server/auth/permissions";
 import { prepareImage } from "@/server/image-data";
+import { savePublicFile } from "@/server/storage";
 
 /**
  * Customer photo uploads (FR-REV-3, final slice): reviews and return
@@ -37,12 +36,10 @@ export async function saveCustomerPhoto(
   const raw = new Uint8Array(await file.arrayBuffer());
   const prepared = prepareImage(raw, file.type);
   const unique = `${Date.now()}-${randomBytes(12).toString("hex")}`;
-  const url = `/${folder}/${unique}.${prepared.extension}`;
-  const dir = path.join(process.cwd(), "public", folder);
-  await mkdir(dir, { recursive: true });
-  await writeFile(
-    path.join(dir, `${unique}.${prepared.extension}`),
-    Buffer.from(prepared.data),
+  // Storage goes through the shared driver (audit MAJ-18): local
+  // disk in development, Cloudinary when configured for production.
+  return savePublicFile(
+    `/${folder}/${unique}.${prepared.extension}`,
+    prepared.data,
   );
-  return url;
 }

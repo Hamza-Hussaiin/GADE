@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import QRCode from "qrcode";
 import { requireUser } from "@/server/auth/session";
 import { AuthError } from "@/server/auth/permissions";
 import * as authService from "@/server/services/auth";
@@ -10,6 +11,7 @@ export interface TotpActionResult {
   error?: string;
   secret?: string;
   otpauthUrl?: string;
+  qrSvg?: string;
   codes?: string[];
 }
 
@@ -25,8 +27,16 @@ export async function startTotpAction(): Promise<TotpActionResult> {
   try {
     const user = await requireUser();
     const { secret, otpauthUrl } = await authService.startTotpEnrolment(user.id);
+    // QR for the authenticator app, rendered server-side as an SVG
+    // string (audit action plan: enrolment QR). The manual key below it
+    // stays as the fallback for apps that cannot scan.
+    const qrSvg = await QRCode.toString(otpauthUrl, {
+      type: "svg",
+      margin: 1,
+      width: 208,
+    });
     revalidatePath("/account/security");
-    return { ok: true, secret, otpauthUrl };
+    return { ok: true, secret, otpauthUrl, qrSvg };
   } catch (error) {
     return fail(error, "Could not start two-factor setup.");
   }

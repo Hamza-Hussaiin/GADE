@@ -40,9 +40,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
+  // Reading the request headers opts every page into dynamic
+  // rendering. That is deliberate (audit MIN-28): the CSP nonce is
+  // per-request, and Next can only stamp it onto a page's scripts when
+  // the page renders per request — statically prerendered pages (cart,
+  // checkout, the 404 shell) shipped nonceless scripts that the
+  // enforced policy rightly blocked. The pages that lose static
+  // rendering are per-user pages anyway.
+  await headers();
   return (
     <html lang="en" data-phase={SITE.phase} className={inter.variable}>
       <body>{children}</body>

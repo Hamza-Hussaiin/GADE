@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import QRCode from "qrcode";
 import { getCurrentUser } from "@/server/auth/session";
+import { otpauthUrl } from "@/server/auth/totp";
 import { cardClass, headingClass } from "@/components/forms";
 import TotpPanel from "./TotpPanel";
 
@@ -23,6 +25,17 @@ export default async function AccountSecurityPage() {
     redirect("/login?next=/account/security");
   }
 
+  // If enrolment was started earlier, re-render its QR so the setup can
+  // be finished after a reload.
+  const pendingSecret = user.totpEnabled ? null : user.totpSecret;
+  const initialQrSvg = pendingSecret
+    ? await QRCode.toString(otpauthUrl(pendingSecret, user.email), {
+        type: "svg",
+        margin: 1,
+        width: 208,
+      })
+    : null;
+
   return (
     <div className="rise mx-auto w-full max-w-3xl py-2">
       <p className="text-xs font-semibold tracking-[0.2em] text-medium-grey uppercase">
@@ -40,7 +53,8 @@ export default async function AccountSecurityPage() {
         <div className="mt-3">
           <TotpPanel
             enabled={user.totpEnabled}
-            pendingSecret={user.totpEnabled ? null : user.totpSecret}
+            pendingSecret={pendingSecret}
+            initialQrSvg={initialQrSvg}
           />
         </div>
       </section>

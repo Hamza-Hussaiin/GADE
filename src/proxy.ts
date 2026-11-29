@@ -53,9 +53,15 @@ const ALLOWED_PREFIXES = [
 ] as const;
 
 function contentSecurityPolicy(nonce: string): string {
+  // React's development build uses eval() to reconstruct component
+  // stacks, and Turbopack's dev runtime needs it too — so 'unsafe-eval'
+  // is added ONLY under `next dev`. Production never sees it: React
+  // does not use eval in production builds.
+  const devEval =
+    process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${devEval}`,
     // Tailwind and Next emit inline <style> and style attributes;
     // styles cannot smuggle script, so 'unsafe-inline' stays for them.
     "style-src 'self' 'unsafe-inline'",
@@ -134,7 +140,7 @@ export function proxy(request: NextRequest) {
   // which quietly punched through the Coming Soon gate; only known
   // asset extensions pass now.
   if (/\.(png|jpe?g|webp|svg|ico|css|js|mjs|txt|xml|json|woff2?|map)$/i.test(pathname)) {
-    return NextResponse.next();
+    return next();
   }
   // Signed-in staff / Super Admin preview (presence check only — see
   // the module comment; server-side validation is authoritative).

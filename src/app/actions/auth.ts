@@ -13,6 +13,17 @@ import {
 } from "@/server/auth/validation";
 import * as authService from "@/server/services/auth";
 import { postLoginPath } from "@/lib/post-login";
+import { createSession } from "@/server/auth/session";
+import {
+  lockoutRemainingMs,
+  recordFailure,
+  recordSuccess,
+} from "@/server/auth/rate-limit";
+import {
+  clearTwoFactorChallenge,
+  readTwoFactorChallenge,
+  setTwoFactorChallenge,
+} from "@/server/auth/two-factor-challenge";
 
 /**
  * Auth Server Actions (M1). Forms post here; validation failures and
@@ -43,20 +54,70 @@ export async function loginAction(
     return { error: firstIssue(parsed.error) };
   }
 
+  // Rate limit (FR-AUTH-7): repeated failures lock the email briefly.
+  const rateKey = `login:${parsed.data.email.toLowerCase()}`;
+  const lockedMs = lockoutRemainingMs(rateKey);
+  if (lockedMs > 0) {
+    const minutes = Math.max(1, Math.ceil(lockedMs / 60000));
+    return {
+      error: `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+    };
+  }
+
   let destination: string;
   try {
-    const result = await authService.login(
+    const user = await authService.verifyCredentials(
       parsed.data.email,
       parsed.data.password,
     );
-    destination = postLoginPath(result.user);
+    recordSuccess(rateKey);
+    if (user.totpEnabled && user.totpSecret) {
+      // Second factor first; no session exists until it checks out.
+      await setTwoFactorChallenge(user.id);
+      redirect("/login/verify");
+    }
+    await createSession(user.id);
+    destination = postLoginPath(user);
   } catch (error) {
     if (error instanceof AuthError) {
+      if (error.code === "INVALID_CREDENTIALS") {
+        recordFailure(rateKey);
+      }
       return { error: error.message };
     }
     throw error;
   }
   redirect(destination);
+}
+
+/**
+ * Second factor step (FR-AUTH-9): exchanges the signed pending
+ * challenge cookie for a real session when the TOTP or recovery
+ * code verifies.
+ */
+export async function verifyTwoFactorAction(
+  _prevState: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const userId = await readTwoFactorChallenge();
+  if (!userId) {
+    return { error: "This sign in attempt expired. Start again from the login page." };
+  }
+  const code = formValue(formData, "code").trim();
+  const rateKey = `login2fa:${userId}`;
+  if (lockoutRemainingMs(rateKey) > 0) {
+    return { error: "Too many incorrect codes. Try again in a few minutes." };
+  }
+  const ok = await authService.verifySecondFactor(userId, code);
+  if (!ok) {
+    recordFailure(rateKey);
+    return { error: "That code did not match. Try again, or use a recovery code." };
+  }
+  recordSuccess(rateKey);
+  await clearTwoFactorChallenge();
+  await createSession(userId);
+  const fresh = await authService.getUserById(userId);
+  redirect(fresh ? postLoginPath(fresh) : "/account");
 }
 
 export async function signupAction(
@@ -117,6 +178,25 @@ export async function changePasswordAction(
   redirect(user.role === "customer" ? "/account" : "/admin");
 }
 
+/**
+ * Resend the verification email for the signed-in account (QA pass
+ * 2026-11-29). Rate limited per account through the same limiter as
+ * password resets; always lands back on the account page with the
+ * same notice, whatever the account's state.
+ */
+export async function resendVerificationAction(): Promise<void> {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  const resendKey = `verify-resend:${user.id}`;
+  if (lockoutRemainingMs(resendKey) === 0) {
+    recordFailure(resendKey);
+    await authService.resendVerification(user.email);
+  }
+  redirect("/account?notice=verification-resent");
+}
+
 export async function logoutAction(): Promise<void> {
   await authService.logout();
   redirect("/login");
@@ -136,10 +216,14 @@ export async function forgotPasswordAction(
   if (!parsed.success) {
     return { error: firstIssue(parsed.error) };
   }
-  try {
-    await authService.requestPasswordReset(parsed.data.email);
-  } catch {
-    // A mail failure must look identical to success from the outside.
+  const resetKey = `reset:${parsed.data.email.toLowerCase()}`;
+  if (lockoutRemainingMs(resetKey) === 0) {
+    recordFailure(resetKey);
+    try {
+      await authService.requestPasswordReset(parsed.data.email);
+    } catch {
+      // A mail failure must look identical to success from the outside.
+    }
   }
   redirect("/forgot-password?sent=1");
 }

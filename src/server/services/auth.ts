@@ -70,14 +70,30 @@ export async function signupCustomer(
     },
   });
 
+  // The verification email must never decide whether the account
+  // exists (QA pass 2026-11-29): when Resend rejects the send (for
+  // example test mode refusing a non-owner address), the old code
+  // threw AFTER the user row was created, so signup showed an error
+  // while the account silently existed, and retrying only said the
+  // email was taken. The account is created regardless; the user can
+  // resend the link from their account page.
   const rawToken = await createAuthToken(user.id, "email_verify");
-  await mailer.sendEmailVerification(user.email, rawToken);
+  let verificationSent = true;
+  try {
+    await mailer.sendEmailVerification(user.email, rawToken);
+  } catch (error) {
+    verificationSent = false;
+    console.error(
+      `[auth] verification email failed for ${user.email}:`,
+      error instanceof Error ? error.message : error,
+    );
+  }
   await logAudit({
     actorId: user.id,
     action: "customer.signup",
     entity: "user",
     entityId: user.id,
-    newValue: { email: user.email, role: user.role },
+    newValue: { email: user.email, role: user.role, verificationSent },
   });
   return { user };
 }
@@ -89,13 +105,14 @@ export interface LoginResult {
 }
 
 /**
- * Verify credentials and open a session. On success the session cookie
- * is set (see session.ts) and `lastLoginAt` is stamped.
+ * Verify email + password only (no session). Shared by login() and
+ * the two-factor login flow, which must not open a session until the
+ * second factor checks out. Stamps `lastLoginAt` on success.
  */
-export async function login(
+export async function verifyCredentials(
   email: string,
   password: string,
-): Promise<LoginResult> {
+): Promise<User> {
   const db = requireDb();
   const user = await db.user.findUnique({
     where: { email: email.toLowerCase() },
@@ -113,8 +130,150 @@ export async function login(
     where: { id: user.id },
     data: { lastLoginAt: new Date() },
   });
+  return user;
+}
+
+/**
+ * Verify credentials and open a session. On success the session cookie
+ * is set (see session.ts) and `lastLoginAt` is stamped.
+ */
+export async function login(
+  email: string,
+  password: string,
+): Promise<LoginResult> {
+  const user = await verifyCredentials(email, password);
   await createSession(user.id);
   return { user, mustChangePassword: user.mustChangePassword };
+}
+
+/** Fetch a user by id (null when missing or no database). */
+export async function getUserById(userId: string) {
+  const db = getDb();
+  if (!db) return null;
+  return db.user.findUnique({ where: { id: userId } });
+}
+
+/* ------------------------- TOTP two-factor (FR-AUTH-9) ------------------------ */
+
+import {
+  generateRecoveryCode,
+  generateTotpSecret,
+  normalizeRecoveryCode,
+  otpauthUrl,
+  verifyTotp,
+} from "@/server/auth/totp";
+import { hashToken } from "@/server/auth/session";
+
+/** Begin enrolment: store a fresh secret (not yet enabled). */
+export async function startTotpEnrolment(
+  userId: string,
+): Promise<{ secret: string; otpauthUrl: string }> {
+  const db = requireDb();
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user) throw new AuthError("UNAUTHENTICATED", "Sign in first.");
+  const secret = generateTotpSecret();
+  await db.user.update({
+    where: { id: userId },
+    data: { totpSecret: secret, totpEnabled: false, totpRecoveryCodes: [] },
+  });
+  return { secret, otpauthUrl: otpauthUrl(secret, user.email) };
+}
+
+/**
+ * Confirm enrolment with a code from the authenticator app. On
+ * success two-factor turns on and 8 recovery codes are generated;
+ * the plain codes are returned ONCE (only their hashes are stored).
+ */
+export async function confirmTotpEnrolment(
+  userId: string,
+  code: string,
+): Promise<string[]> {
+  const db = requireDb();
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user?.totpSecret) {
+    throw new AuthError("VALIDATION", "Start two-factor setup first.");
+  }
+  if (!verifyTotp(user.totpSecret, code)) {
+    throw new AuthError(
+      "VALIDATION",
+      "That code did not match. Check the app and try again.",
+    );
+  }
+  const codes = Array.from({ length: 8 }, () => generateRecoveryCode());
+  await db.user.update({
+    where: { id: userId },
+    data: {
+      totpEnabled: true,
+      totpRecoveryCodes: codes.map((code) =>
+        hashToken(normalizeRecoveryCode(code)),
+      ),
+    },
+  });
+  await logAudit({
+    actorId: userId,
+    action: "auth.totp_enabled",
+    entity: "user",
+    entityId: userId,
+  });
+  return codes;
+}
+
+/** Verify a login second factor: TOTP code, or a one-use recovery code. */
+export async function verifySecondFactor(
+  userId: string,
+  code: string,
+): Promise<boolean> {
+  const db = requireDb();
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user?.totpEnabled || !user.totpSecret) return false;
+  if (verifyTotp(user.totpSecret, code)) return true;
+  const hashed = hashToken(normalizeRecoveryCode(code));
+  if (user.totpRecoveryCodes.includes(hashed)) {
+    await db.user.update({
+      where: { id: userId },
+      data: {
+        totpRecoveryCodes: user.totpRecoveryCodes.filter((c) => c !== hashed),
+      },
+    });
+    await logAudit({
+      actorId: userId,
+      action: "auth.totp_recovery_used",
+      entity: "user",
+      entityId: userId,
+    });
+    return true;
+  }
+  return false;
+}
+
+/** Turn two-factor off: current password + a valid second factor. */
+export async function disableTotp(
+  userId: string,
+  password: string,
+  code: string,
+): Promise<void> {
+  const db = requireDb();
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user?.passwordHash) {
+    throw new AuthError("INVALID_CREDENTIALS", INVALID_CREDENTIALS);
+  }
+  const passwordOk = await verifyPassword(user.passwordHash, password);
+  if (!passwordOk) {
+    throw new AuthError("INVALID_CREDENTIALS", "Your password is incorrect.");
+  }
+  if (!(await verifySecondFactor(userId, code))) {
+    throw new AuthError("VALIDATION", "That code did not match.");
+  }
+  await db.user.update({
+    where: { id: userId },
+    data: { totpSecret: null, totpEnabled: false, totpRecoveryCodes: [] },
+  });
+  await logAudit({
+    actorId: userId,
+    action: "auth.totp_disabled",
+    entity: "user",
+    entityId: userId,
+  });
 }
 
 /** Revoke the current session and clear its cookie. Safe when signed out. */
@@ -192,6 +351,36 @@ export async function verifyEmail(rawToken: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Resend the email verification link (QA pass 2026-11-29). Silent
+ * semantics like password reset: unknown emails, already verified
+ * accounts and inactive accounts simply return, so the request can
+ * never probe which addresses are registered. A fresh token replaces
+ * the old one (see tokens.ts), and a mail failure is logged, not
+ * thrown — the caller always shows the same "check your inbox".
+ */
+export async function resendVerification(email: string): Promise<void> {
+  const db = getDb();
+  if (!db) {
+    return;
+  }
+  const user = await db.user.findUnique({
+    where: { email: email.toLowerCase() },
+  });
+  if (!user || user.status !== "active" || user.emailVerifiedAt) {
+    return;
+  }
+  const rawToken = await createAuthToken(user.id, "email_verify");
+  try {
+    await mailer.sendEmailVerification(user.email, rawToken);
+  } catch (error) {
+    console.error(
+      `[auth] verification resend failed for ${user.email}:`,
+      error instanceof Error ? error.message : error,
+    );
   }
 }
 

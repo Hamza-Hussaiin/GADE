@@ -19,7 +19,7 @@ const ALLOWED_TOKENS = new Set([
   "#252525",
   "#ffffff",
   "#f2f2f2",
-  "#777777",
+  "#6b6b6b",
 ]);
 
 const TOKENS_FILE = join("src", "styles", "tokens.css");

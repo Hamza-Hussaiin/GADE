@@ -50,7 +50,7 @@ export default async function AdminOrdersPage({
       </form>
 
       {list.length === 0 ? (
-        <p className="mt-6 text-sm text-grey">No orders match.</p>
+        <p className="mt-6 text-sm text-medium-grey">No orders match.</p>
       ) : (
         <div className="mt-6 overflow-x-auto border border-charcoal/30">
           <table className="w-full text-left text-sm text-charcoal">
@@ -73,7 +73,7 @@ export default async function AdminOrdersPage({
                       {formatOrderNumber(order.number)}
                     </Link>
                   </td>
-                  <td className="px-4 py-3">{order.customerName}<span className="block text-xs text-grey">{order.mobile}</span></td>
+                  <td className="px-4 py-3">{order.customerName}<span className="block text-xs text-medium-grey">{order.mobile}</span></td>
                   <td className="px-4 py-3">{order.city}</td>
                   <td className="px-4 py-3">{ORDER_STATUS_LABELS[order.status as OrderStatusValue]}</td>
                   <td className="px-4 py-3">{order.paymentMethod === "cod" ? "COD" : order.paymentMethod} · {order.paymentStatus}</td>

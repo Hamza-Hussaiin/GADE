@@ -24,9 +24,27 @@ export async function generateMetadata({
   if (!product) {
     return { title: "Product not found" };
   }
+  const description = product.description.slice(0, 160);
+  const image = product.images[0]?.url;
+  // Audit MAJ-12: product links are the most-shared pages in this
+  // market — give them a real social card (image + title + summary).
   return {
     title: product.name,
-    description: product.description.slice(0, 160),
+    description,
+    alternates: { canonical: `/shop/${product.slug}` },
+    openGraph: {
+      type: "website",
+      title: `${product.name} · GADE`,
+      description,
+      url: `/shop/${product.slug}`,
+      images: image ? [{ url: image, alt: product.name }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} · GADE`,
+      description,
+      images: image ? [image] : undefined,
+    },
   };
 }
 

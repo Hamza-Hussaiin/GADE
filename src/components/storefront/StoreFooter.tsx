@@ -28,9 +28,9 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
           </div>
         </div>
         <nav aria-label="Shop">
-          <h3 className="text-[11px] font-semibold tracking-[0.25em] text-white uppercase">
+          <h2 className="text-[11px] font-semibold tracking-[0.25em] text-white uppercase">
             Shop
-          </h3>
+          </h2>
           <ul className="mt-4 space-y-2.5">
             <li><Link href="/shop" className={linkClass}>All products</Link></li>
             <li><Link href="/shop?category=clothing" className={linkClass}>Clothing</Link></li>
@@ -40,9 +40,9 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
           </ul>
         </nav>
         <div>
-          <h3 className="text-[11px] font-semibold tracking-[0.25em] text-white uppercase">
+          <h2 className="text-[11px] font-semibold tracking-[0.25em] text-white uppercase">
             Help
-          </h3>
+          </h2>
           <ul className="mt-4 space-y-2.5">
             {whatsapp ? (
               <li>
@@ -59,6 +59,12 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
               </li>
             ) : null}
             <li><Link href="/account" className={linkClass}>Your account</Link></li>
+            <li><Link href="/pages/shipping" className={linkClass}>Shipping and delivery</Link></li>
+            <li><Link href="/pages/returns" className={linkClass}>Returns and exchanges</Link></li>
+            <li><Link href="/pages/faq" className={linkClass}>FAQ</Link></li>
+            <li><Link href="/pages/contact" className={linkClass}>Contact us</Link></li>
+            <li><Link href="/pages/privacy" className={linkClass}>Privacy policy</Link></li>
+            <li><Link href="/pages/terms" className={linkClass}>Terms of service</Link></li>
             <li>
               <span className="text-sm text-light-grey">
                 Cash on Delivery · Nationwide shipping · 7-day returns

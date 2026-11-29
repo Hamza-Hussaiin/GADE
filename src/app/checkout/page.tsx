@@ -32,7 +32,7 @@ const PROVINCES = [
 ] as const;
 
 const inputClass =
-  "w-full border border-charcoal/40 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-grey focus:border-black focus:outline-none";
+  "w-full border border-charcoal/40 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-medium-grey focus:border-black";
 const labelClass = "block text-xs font-medium tracking-wide text-charcoal uppercase";
 
 function checkoutId(): string {
@@ -135,7 +135,7 @@ export default function CheckoutPage() {
       <div className="rise mx-auto w-full max-w-3xl py-8">
         <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">GADE · Almost there</p>
       <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">Checkout</h1>
-        <p className="mt-4 text-sm text-grey">Your cart is empty.</p>
+        <p className="mt-4 text-sm text-medium-grey">Your cart is empty.</p>
         <Link href="/shop" className="mt-6 inline-block border border-black px-5 py-2 text-sm text-black">
           Continue shopping
         </Link>
@@ -145,7 +145,7 @@ export default function CheckoutPage() {
   if (!data) {
     return (
       <div className="rise mx-auto w-full max-w-3xl py-8">
-        <p className="text-sm text-grey">Preparing your checkout…</p>
+        <p className="text-sm text-medium-grey">Preparing your checkout…</p>
       </div>
     );
   }
@@ -225,10 +225,10 @@ export default function CheckoutPage() {
                 <label key={m.method} className="flex cursor-pointer items-center gap-3 border border-charcoal/40 px-4 py-3 text-sm text-charcoal">
                   <input type="radio" name="pay" checked={method === m.method} onChange={() => setMethod(m.method)} />
                   <span>{m.label}</span>
-                  {m.method === "cod" && <span className="text-xs text-grey">Pay the courier when your order arrives.</span>}
+                  {m.method === "cod" && <span className="text-xs text-medium-grey">Pay the courier when your order arrives.</span>}
                 </label>
               ))}
-              <p className="text-xs text-grey">Easypaisa, JazzCash and card payments are coming soon.</p>
+              <p className="text-xs text-medium-grey">Easypaisa, JazzCash and card payments are coming soon.</p>
             </div>
           </section>
         </div>
@@ -239,7 +239,7 @@ export default function CheckoutPage() {
             {data.lines.map((l) => (
               <li key={l.variantId} className="flex justify-between gap-3">
                 <span>
-                  {l.productName} <span className="text-grey">({l.variantLabel}) × {l.qty}</span>
+                  {l.productName} <span className="text-medium-grey">({l.variantLabel}) × {l.qty}</span>
                   {!l.available && <span className="block text-xs text-black">No longer available. Please remove it from your cart.</span>}
                 </span>
                 <span>{formatPKR(l.pricePaisa * l.qty)}</span>
@@ -257,7 +257,7 @@ export default function CheckoutPage() {
             </div>
           </dl>
           {data.freeDeliveryThresholdPaisa && quote && quote.subtotalPaisa < data.freeDeliveryThresholdPaisa && (
-            <p className="mt-3 text-xs text-grey">Free delivery on orders over {formatPKR(data.freeDeliveryThresholdPaisa)}.</p>
+            <p className="mt-3 text-xs text-medium-grey">Free delivery on orders over {formatPKR(data.freeDeliveryThresholdPaisa)}.</p>
           )}
           {error && <p className="mt-4 border border-black bg-white px-3 py-2 text-sm text-black">{error}</p>}
           <button
@@ -267,7 +267,7 @@ export default function CheckoutPage() {
           >
             {placing ? "Placing order…" : "Place order"}
           </button>
-          <p className="mt-3 text-xs text-grey">By placing this order you agree to our delivery and returns terms shown on the product pages.</p>
+          <p className="mt-3 text-xs text-medium-grey">By placing this order you agree to our delivery and returns terms shown on the product pages.</p>
         </aside>
       </form>
     </div>

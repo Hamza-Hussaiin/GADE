@@ -2,8 +2,8 @@ import Link from "next/link";
 import type { BrandData } from "@/server/services/brand";
 import type { CatalogCategory } from "@/server/services/catalog";
 import BrandLogo from "@/components/brand/BrandLogo";
-import { BagIcon, SearchIcon, UserIcon } from "@/components/icons";
-import CartBadge from "./CartBadge";
+import { SearchIcon, UserIcon } from "@/components/icons";
+import CartLink from "./CartLink";
 
 /**
  * Storefront header (M3, redesigned 2026-11-29). Shop pages only, NOT
@@ -55,21 +55,18 @@ export default function StoreHeader({
         </Link>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <Link href="/shop" aria-label="Search the shop" className={iconButtonClass}>
+          <Link href="/shop" aria-label="Browse the shop" className={iconButtonClass}>
             <SearchIcon className="h-5 w-5" />
           </Link>
           <Link href="/account" aria-label="Your account" className={iconButtonClass}>
             <UserIcon className="h-5 w-5" />
           </Link>
-          <Link href="/cart" aria-label="Your bag" className={iconButtonClass}>
-            <BagIcon className="h-5 w-5" />
-            <CartBadge />
-          </Link>
+          <CartLink className={iconButtonClass} />
         </div>
       </div>
 
       </div>
-      <nav aria-label="Shop" className="border-b border-charcoal/15 bg-white md:hidden">
+      <nav aria-label="Shop (mobile)" className="border-b border-charcoal/15 bg-white md:hidden">
         <ul className="mx-auto flex w-full max-w-6xl items-center gap-6 overflow-x-auto px-5 py-2">
           <li>
             <Link

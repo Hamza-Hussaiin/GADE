@@ -30,7 +30,7 @@ export default function TransitionPanel({
     return (
       <section className="border border-charcoal/30 p-4">
         <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Status</h2>
-        <p className="mt-2 text-sm text-grey">No further actions available for your permissions.</p>
+        <p className="mt-2 text-sm text-medium-grey">No further actions available for your permissions.</p>
       </section>
     );
   }

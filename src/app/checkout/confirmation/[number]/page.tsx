@@ -21,7 +21,7 @@ export default async function ConfirmationPage({
         will confirm it by phone or WhatsApp, and you will pay in cash when it
         is delivered.
       </p>
-      <p className="mt-3 text-sm leading-6 text-grey">
+      <p className="mt-3 text-sm leading-6 text-medium-grey">
         Keep your order number handy. You can quote it on WhatsApp any time.
         Signed-in customers can follow the order under Account → My orders.
       </p>

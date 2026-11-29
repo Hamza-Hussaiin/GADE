@@ -470,6 +470,30 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
     throw error;
   }
 
+  // Order confirmation email (FR-NTF-1, audit MAJ-19). A mail failure
+  // never fails the order; it is logged and checkout completes. The
+  // idempotent replay paths above return before this point, so a
+  // retried submit never sends a second confirmation.
+  if (order.customerEmail) {
+    try {
+      await mailer.sendOrderConfirmation(order.customerEmail, {
+        number: formatOrderNumber(order.number),
+        totalFormatted: formatPKR(order.totalPaisa),
+        itemSummary: lines
+          .map(
+            ({ line, detail }) =>
+              `${line.qty} × ${detail.productName} (${[detail.colour, detail.size].filter(Boolean).join(" / ") || "Standard"})`,
+          )
+          .join("\n"),
+      });
+    } catch (error) {
+      console.error(
+        `[orders] confirmation email for order ${order.id} failed`,
+        error,
+      );
+    }
+  }
+
   if (input.userId && input.saveAddress) {
     await saveAddress(input.userId, address).catch(() => undefined);
   }
@@ -542,12 +566,16 @@ export async function transitionOrder(
   // every line was restocked and the payment marked fully refunded,
   // whatever the customer actually sent back); a partial return marks
   // the payment partially_refunded instead.
+  let itemSummary = "";
   const updated = await db.$transaction(async (tx) => {
     const fresh = await tx.order.findUnique({
       where: { id: orderId },
       include: { items: true },
     });
     if (!fresh) throw new AuthError("VALIDATION", "Order not found.");
+    itemSummary = fresh.items
+      .map((item) => `${item.qty} × ${item.productName} (${item.variantLabel})`)
+      .join("\n");
     const freshFrom = fresh.status as OrderStatusValue;
     if (!findTransition(freshFrom, to as OrderStatusValue, opts.actorKind)) {
       throw new AuthError(

@@ -4,11 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BagIcon,
+  ChartIcon,
   ClipboardIcon,
+  FileIcon,
   GridIcon,
   LayersIcon,
   PackageIcon,
   SlidersIcon,
+  StarIcon,
   TagIcon,
   TruckIcon,
   UsersIcon,
@@ -23,7 +26,10 @@ export type AdminNavIcon =
   | "orders"
   | "shipping"
   | "staff"
-  | "audit";
+  | "audit"
+  | "reviews"
+  | "pages"
+  | "analytics";
 
 const ICONS: Record<AdminNavIcon, typeof GridIcon> = {
   dashboard: GridIcon,
@@ -35,6 +41,9 @@ const ICONS: Record<AdminNavIcon, typeof GridIcon> = {
   shipping: TruckIcon,
   staff: UsersIcon,
   audit: ClipboardIcon,
+  reviews: StarIcon,
+  pages: FileIcon,
+  analytics: ChartIcon,
 };
 
 /**

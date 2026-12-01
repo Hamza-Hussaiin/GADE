@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/server/auth/session";
 import { resolvePermissions } from "@/server/auth/permissions";
 import * as catalog from "@/server/services/catalog";
 import * as ordersService from "@/server/services/orders";
+import * as reviewsService from "@/server/services/reviews";
 import {
   formatOrderNumber,
   ORDER_STATUS_LABELS,
@@ -20,6 +21,7 @@ import {
   PackageIcon,
   PlusIcon,
   SlidersIcon,
+  StarIcon,
   TagIcon,
   TruckIcon,
   UsersIcon,
@@ -46,11 +48,13 @@ export default async function AdminDashboardPage() {
   }
   const permissions = resolvePermissions(user);
 
-  const [allOrders, adminProducts, activeProducts] = await Promise.all([
-    permissions["orders.view"] ? ordersService.listOrdersAdmin({}) : [],
-    permissions["catalog.manage"] ? catalog.listProductsAdmin() : [],
-    catalog.listAllActiveProducts(),
-  ]);
+  const [allOrders, adminProducts, activeProducts, pendingReviews] =
+    await Promise.all([
+      permissions["orders.view"] ? ordersService.listOrdersAdmin({}) : [],
+      permissions["catalog.manage"] ? catalog.listProductsAdmin() : [],
+      catalog.listAllActiveProducts(),
+      permissions["reviews.moderate"] ? reviewsService.countPendingReviews() : 0,
+    ]);
 
   const revenuePaisa = allOrders
     .filter((order) => order.status !== "canceled" && order.status !== "refunded")
@@ -101,6 +105,12 @@ export default async function AdminDashboardPage() {
       label: "Low stock variants",
       value: String(lowStockCount),
       show: permissions["inventory.manage"],
+    },
+    {
+      Icon: StarIcon,
+      label: "Reviews to moderate",
+      value: String(pendingReviews),
+      show: permissions["reviews.moderate"],
     },
   ].filter((stat) => stat.show);
 

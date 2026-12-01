@@ -57,7 +57,7 @@ export default async function HomePage() {
   // storefront home; while `coming_soon`, the Phase 1 page below
   // renders exactly as approved. The database setting (brand.phase)
   // is the source of truth; the proxy's only transport — the
-  // `gade_phase` cookie (Brand Settings mirror / eye-icon preview) —
+  // `gade_phase` cookie (Brand Settings mirror / `?preview=live`) —
   // resolves the same way here so the home page and the proxy can
   // never disagree about the phase.
   const cookieStore = await cookies();
@@ -145,37 +145,6 @@ export default async function HomePage() {
         </div>
       </main>
 
-      {/* Owner testing shortcut: preview the live storefront exactly as
-          visitors will see it (sets a per-browser preview cookie via
-          the proxy). Deliberately small and quiet so it never competes
-          with the design; remove after launch. */}
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full reload required: the proxy sets the preview cookie on the document request */}
-      <a
-        href="/?preview=live"
-        aria-label="Preview the store (testing only)"
-        title="Preview the store (testing only)"
-        className="fixed right-4 bottom-4 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-black text-white opacity-70 shadow-none transition-opacity duration-200 hover:opacity-100"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          className="h-5 w-5"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"
-          />
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
-          />
-        </svg>
-      </a>
     </div>
   );
 }

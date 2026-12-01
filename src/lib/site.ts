@@ -21,14 +21,14 @@ export function isSitePhase(value: unknown): value is SitePhase {
  * Resolve the transport phase for the proxy and the home page: ONLY an
  * explicit `gade_phase` cookie overrides the default. That cookie is
  * set per-browser by the Brand Settings admin (launch switch mirror)
- * or by the Coming Soon eye icon (`/?preview=live`, owner testing).
+ * or by the owner preview URL (`/?preview=live`, owner testing).
  *
  * The SITE_PHASE environment variable deliberately does NOT participate
  * any more (owner decision 2026-11-29): an env var set on a deployment
  * silently showed the store to every visitor, bypassing the Coming
  * Soon page. The real launch switch is the database `phase` setting in
  * Brand Settings; until it flips, the store is visible only through
- * the eye-icon preview cookie. Pure and synchronous so it can run
+ * the owner preview cookie. Pure and synchronous so it can run
  * before a request is routed.
  */
 export function resolvePhase(input: {

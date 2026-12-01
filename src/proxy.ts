@@ -26,7 +26,7 @@ import { SESSION_COOKIE_NAME } from "./lib/session-cookie";
  *
  * When `site.phase` is `live` (the value reaches the proxy through the
  * `gade_phase` cookie, which the Brand Settings admin mirrors on save
- * and the Coming Soon eye icon sets for owner testing), normal routing
+ * and the owner preview URL sets for owner testing), normal routing
  * applies.
  *
  * The proxy also owns the Content-Security-Policy (audit MIN-28,
@@ -97,8 +97,9 @@ export function proxy(request: NextRequest) {
     return response;
   };
 
-  // Owner testing shortcut (polish pass, 2026-11-29): the small eye icon
-  // on the Coming Soon page links to `/?preview=live`, which pins the
+  // Owner testing shortcut (polish pass, 2026-11-29; the visible eye
+  // icon was removed on 2026-12-01, the URL stays): visiting
+  // `/?preview=live` pins the
   // existing `gade_phase` preview cookie for a day and redirects to the
   // clean URL — the storefront then renders exactly as visitors will
   // see it at launch. `?preview=off` clears the cookie again. This does

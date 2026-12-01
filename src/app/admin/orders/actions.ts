@@ -54,3 +54,32 @@ export async function transitionAction(input: {
     };
   }
 }
+
+/**
+ * Resolve a return request (FR-ORD-8/9, final slice): refund or
+ * decline. Guarded by orders.refund, the same permission the state
+ * machine requires for both moves out of return_requested.
+ */
+export async function resolveReturnAction(input: {
+  requestId: string;
+  orderId: string;
+  decision: "refunded" | "declined";
+  note?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const user = await requireUser();
+    requirePermission(user, "orders.refund");
+    await orders.resolveReturnRequest(user.id, input.requestId, input.decision, input.note);
+    revalidatePath(`/admin/orders/${input.orderId}`);
+    revalidatePath("/admin/orders");
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof AuthError
+          ? error.message
+          : "Could not resolve the return request.",
+    };
+  }
+}

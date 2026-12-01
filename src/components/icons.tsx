@@ -241,3 +241,21 @@ export function PlusIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function StarIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z" />
+    </svg>
+  );
+}
+
+export function FileIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M6 3.5h8L19 8.5v12H6v-17Z" />
+      <path d="M13.5 3.5v5.5H19" />
+      <path d="M9 13.5h6M9 17h6" />
+    </svg>
+  );
+}

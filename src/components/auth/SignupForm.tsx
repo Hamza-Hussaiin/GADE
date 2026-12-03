@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import PasswordInput from "@/components/auth/PasswordInput";
 import { signupAction, type AuthFormState } from "@/app/actions/auth";
 import {
   buttonClass,
@@ -67,10 +68,9 @@ export default function SignupForm() {
         <label htmlFor="signup-password" className={labelClass}>
           Password
         </label>
-        <input
+        <PasswordInput
           id="signup-password"
           name="password"
-          type="password"
           autoComplete="new-password"
           required
           minLength={10}

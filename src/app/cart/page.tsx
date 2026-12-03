@@ -22,6 +22,7 @@ type Line = VariantDetail & { qty: number };
 export default function CartPage() {
   const cart = useCart();
   const [lines, setLines] = useState<Line[] | null>(null);
+  const [canSeeStock, setCanSeeStock] = useState(false);
 
   // Re-validate against the server whenever the cart changes —
   // price and stock shown here are always the server's current truth.
@@ -30,7 +31,10 @@ export default function CartPage() {
     if (!cart.ready || cartItems.length === 0) return;
     let cancelled = false;
     void validateCartAction(cartItems).then((resolved) => {
-      if (!cancelled) setLines(resolved);
+      if (!cancelled) {
+        setLines(resolved.lines);
+        setCanSeeStock(resolved.canSeeStock);
+      }
     });
     return () => {
       cancelled = true;
@@ -126,8 +130,9 @@ export default function CartPage() {
                       </p>
                     ) : overStock ? (
                       <p className="mt-2 text-sm text-charcoal" role="alert">
-                        Only {line.stock} in stock. Quantity adjusted in the
-                        total.
+                        {canSeeStock
+                          ? `Only ${line.stock} in stock. Quantity adjusted in the total.`
+                          : "More than we have in stock. Quantity adjusted in the total."}
                       </p>
                     ) : null}
                     <div className="mt-auto flex items-center gap-3 pt-3">

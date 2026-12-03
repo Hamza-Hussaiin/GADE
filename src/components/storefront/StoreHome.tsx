@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import * as catalog from "@/server/services/catalog";
+import { getBrand } from "@/server/services/brand";
 import {
   ArrowRightIcon,
   BanknoteIcon,
@@ -18,6 +19,7 @@ import StorefrontShell from "./StorefrontShell";
  * then compact category tiles, an icon trust strip, and New arrivals.
  */
 export default async function StoreHome() {
+  const brand = await getBrand();
   const arrivals = (await catalog.listProducts({ sort: "newest" })).slice(0, 8);
   const categories = (await catalog.listCategories()).filter(
     (c) => c.parentId === null && c.isActive,
@@ -77,6 +79,21 @@ export default async function StoreHome() {
           />
         </div>
       </section>
+
+      {brand.homeVideoUrl ? (
+        <section aria-label="GADE film" className="rise mt-8">
+          <video
+            src={brand.homeVideoUrl}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-label="GADE home video"
+            className="aspect-video w-full border border-charcoal/15 bg-black object-cover"
+          />
+        </section>
+      ) : null}
 
       {categories.length > 0 ? (
         <section aria-label="Shop by category" className="mt-8">

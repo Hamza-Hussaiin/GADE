@@ -14,6 +14,7 @@ import {
   noticeClass,
 } from "@/components/forms";
 import ProductFields from "../ProductFields";
+import VariantRows from "../VariantRows";
 import { createProductAction } from "../actions";
 
 export const metadata: Metadata = {
@@ -23,11 +24,11 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-const VARIANT_ROWS = [0, 1, 2, 3, 4];
-
 /**
- * Create product (M2). Product fields plus up to five variant rows;
- * empty rows are skipped. Variant prices are typed in rupees and
+ * Create product (M2; variant rows rebuilt 2026-12-03). Product
+ * fields plus a dynamic set of variant rows (VariantRows — add and
+ * remove as needed, SKUs auto-suggested from colour + size); empty
+ * rows are skipped. Variant prices are typed in rupees and
  * converted to integer paisa by the action; initial stock goes
  * through the inventory service (reason "initial").
  */
@@ -90,84 +91,7 @@ export default async function AdminNewProductPage({
             stock is recorded as an opening stock movement. More variants
             can be added after saving.
           </p>
-          <div className="mt-4 flex flex-col gap-4">
-            {VARIANT_ROWS.map((row) => (
-              <fieldset
-                key={row}
-                className="grid gap-3 border border-charcoal/20 p-4 sm:grid-cols-6"
-              >
-                <legend className="px-1 text-xs font-medium tracking-wide text-medium-grey uppercase">
-                  Variant {row + 1}
-                </legend>
-                <div className="sm:col-span-2">
-                  <label htmlFor={`v${row}-sku`} className={labelClass}>
-                    SKU
-                  </label>
-                  <input
-                    id={`v${row}-sku`}
-                    name={`v${row}.sku`}
-                    className={inputClass}
-                    placeholder="TEE-BLK-M"
-                  />
-                </div>
-                <div>
-                  <label htmlFor={`v${row}-size`} className={labelClass}>
-                    Size
-                  </label>
-                  <input
-                    id={`v${row}-size`}
-                    name={`v${row}.size`}
-                    className={inputClass}
-                    placeholder="M"
-                  />
-                </div>
-                <div>
-                  <label htmlFor={`v${row}-colour`} className={labelClass}>
-                    Colour
-                  </label>
-                  <input
-                    id={`v${row}-colour`}
-                    name={`v${row}.colour`}
-                    className={inputClass}
-                    placeholder="Black"
-                  />
-                </div>
-                <div>
-                  <label htmlFor={`v${row}-price`} className={labelClass}>
-                    Price (PKR)
-                  </label>
-                  <input
-                    id={`v${row}-price`}
-                    name={`v${row}.price`}
-                    inputMode="decimal"
-                    className={inputClass}
-                    placeholder="2,499"
-                  />
-                </div>
-                <div>
-                  <label htmlFor={`v${row}-stock`} className={labelClass}>
-                    Initial stock
-                  </label>
-                  <input
-                    id={`v${row}-stock`}
-                    name={`v${row}.stock`}
-                    type="number"
-                    min={0}
-                    defaultValue={0}
-                    className={inputClass}
-                  />
-                </div>
-                <label className="flex items-center gap-2 text-sm text-charcoal sm:col-span-6">
-                  <input
-                    type="checkbox"
-                    name={`v${row}.active`}
-                    defaultChecked
-                  />
-                  Variant active
-                </label>
-              </fieldset>
-            ))}
-          </div>
+          <VariantRows />
         </section>
 
         <section className={cardClass} aria-label="Pictures">

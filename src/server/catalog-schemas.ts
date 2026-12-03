@@ -100,3 +100,25 @@ export const stockAdjustSchema = z.object({
   note: optionalText(300),
 });
 export type StockAdjustInput = z.infer<typeof stockAdjustSchema>;
+
+/** Set a variant's stock to an exact level (stocktake form). The
+ * target is parsed from the raw form string on purpose: a plain
+ * z.coerce.number turns a cleared field ("") into 0, which would
+ * silently empty the stock — a blank must be an error instead. */
+export const stockSetSchema = z.object({
+  variantId: z.string().trim().min(1, "Choose a variant."),
+  target: z
+    .string()
+    .trim()
+    .min(1, "Enter the stock level.")
+    .regex(/^-?\d+$/, "Stock must be a whole number.")
+    .transform((value) => Number(value))
+    .pipe(
+      z
+        .number()
+        .min(0, "Stock cannot be negative.")
+        .max(100000, "Stock is too large."),
+    ),
+  note: optionalText(300),
+});
+export type StockSetInput = z.infer<typeof stockSetSchema>;

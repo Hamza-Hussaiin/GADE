@@ -259,3 +259,22 @@ export function FileIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function EyeIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+      <path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+    </svg>
+  );
+}
+
+export function EyeOffIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M3 3l18 18" />
+      <path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c4.64 0 8.57 3.01 9.96 7.18a1.01 1.01 0 0 1 0 .64 11.4 11.4 0 0 1-2.3 3.13M6.1 8.2A11.3 11.3 0 0 0 2.04 11.7a1.01 1.01 0 0 0 0 .64C3.42 16.5 7.36 19.5 12 19.5c1.1 0 2.16-.17 3.16-.48" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.24 4.24" />
+    </svg>
+  );
+}

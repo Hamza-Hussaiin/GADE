@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import PasswordInput from "@/components/auth/PasswordInput";
 import { resetPasswordAction, type AuthFormState } from "@/app/actions/auth";
 import {
   buttonClass,
@@ -29,10 +30,9 @@ export default function ResetPasswordForm({ token }: { token: string }) {
         <label htmlFor="reset-new" className={labelClass}>
           New password
         </label>
-        <input
+        <PasswordInput
           id="reset-new"
           name="newPassword"
-          type="password"
           autoComplete="new-password"
           required
           className={inputClass}
@@ -45,10 +45,9 @@ export default function ResetPasswordForm({ token }: { token: string }) {
         <label htmlFor="reset-confirm" className={labelClass}>
           Confirm new password
         </label>
-        <input
+        <PasswordInput
           id="reset-confirm"
           name="confirmPassword"
-          type="password"
           autoComplete="new-password"
           required
           className={inputClass}

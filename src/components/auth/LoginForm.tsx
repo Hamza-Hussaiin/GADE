@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import PasswordInput from "@/components/auth/PasswordInput";
 import Link from "next/link";
 import { loginAction, type AuthFormState } from "@/app/actions/auth";
 import {
@@ -41,10 +42,9 @@ export default function LoginForm() {
         <label htmlFor="login-password" className={labelClass}>
           Password
         </label>
-        <input
+        <PasswordInput
           id="login-password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
           className={inputClass}

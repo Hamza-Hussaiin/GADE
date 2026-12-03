@@ -22,6 +22,7 @@ import {
   deleteProductImageAction,
   moveProductImageAction,
   setProductImageColourAction,
+  setVariantStockAction,
   updateProductAction,
   updateVariantAction,
   uploadProductImageAction,
@@ -35,10 +36,11 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 /**
- * Product edit (M2): details form, per-variant edit forms (stock is
- * read-only here — it moves only through Inventory), add-variant form
- * (initial stock via the inventory service), and image management
- * (upload, ordering, delete). Guarded by `catalog.manage`.
+ * Product edit (M2): details form, per-variant edit forms (each with
+ * an exact Set stock control that goes through the inventory
+ * service), add-variant form (initial stock via the inventory
+ * service), and image management (upload, ordering, delete).
+ * Guarded by `catalog.manage`.
  */
 export default async function AdminEditProductPage({
   params,
@@ -112,7 +114,9 @@ export default async function AdminEditProductPage({
       <section className={`${cardClass} mt-8`} aria-label="Variants">
         <h2 className="text-lg font-semibold text-black">Variants</h2>
         <p className="mt-1 text-sm text-medium-grey">
-          Stock is shown for reference and changes only on the{" "}
+          Type the exact number on hand into the Stock box of a variant
+          and press Set stock to update it. Deliveries and corrections can
+          also be recorded as +/− adjustments on the{" "}
           <Link href="/admin/inventory" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
             Inventory page
           </Link>
@@ -176,10 +180,17 @@ export default async function AdminEditProductPage({
                 </p>
               </div>
               <div>
-                <span className={labelClass}>Stock</span>
-                <p className="border border-charcoal/10 bg-light-grey px-3 py-2 text-sm">
-                  {variant.stock}
-                </p>
+                <label htmlFor={`stock-${variant.id}`} className={labelClass}>
+                  Stock
+                </label>
+                <input
+                  id={`stock-${variant.id}`}
+                  name="stock"
+                  type="number"
+                  min={0}
+                  defaultValue={variant.stock}
+                  className={inputClass}
+                />
               </div>
               <div className="flex flex-wrap items-center gap-4 sm:col-span-6">
                 <label className="flex items-center gap-2 text-sm text-charcoal">
@@ -192,6 +203,13 @@ export default async function AdminEditProductPage({
                 </label>
                 <button type="submit" className={secondaryButtonClass}>
                   Save variant
+                </button>
+                <button
+                  type="submit"
+                  formAction={setVariantStockAction}
+                  className={secondaryButtonClass}
+                >
+                  Set stock
                 </button>
               </div>
             </form>

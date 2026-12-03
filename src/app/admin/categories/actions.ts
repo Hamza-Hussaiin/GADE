@@ -58,6 +58,17 @@ function handleError(error: unknown): never {
   if (error instanceof AuthError) {
     backTo({ error: error.message });
   }
+  // A reused slug used to crash to the generic error page (P2002).
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === "P2002"
+  ) {
+    backTo({
+      error:
+        "Another category already uses this web address (slug). Change the slug slightly and save again.",
+    });
+  }
   throw error;
 }
 

@@ -113,6 +113,72 @@ export async function adjustStockTx(
   return variant?.stock ?? 0;
 }
 
+/**
+ * The delta that takes `current` stock to exactly `target`. Pure —
+ * throws AuthError(VALIDATION) for a negative or non-integer target,
+ * so the rule is unit-testable without a database. Zero is a valid
+ * result (already at target) and callers treat it as a no-op.
+ */
+export function stockSetDelta(current: number, target: number): number {
+  if (!Number.isInteger(target) || target < 0) {
+    throw new AuthError(
+      "VALIDATION",
+      "Stock must be a whole number of zero or more.",
+    );
+  }
+  return target - current;
+}
+
+/**
+ * Set a variant's stock to an exact level (owner stocktake, 2026-12-03).
+ * The admin pages used to offer only +/− deltas, so typing the number
+ * of items on hand ADDED that many instead of setting the level. This
+ * computes the delta from the current level inside one transaction
+ * and records it as an "adjustment" movement noting the set, so the
+ * ledger still sums to the variant's stock. Returns the new level
+ * (the target, or the current level when it already matches).
+ */
+export async function setStock(
+  variantId: string,
+  target: number,
+  actorId: string | null,
+  note?: string,
+): Promise<number> {
+  const db = requireDb();
+  const newStock = await db.$transaction(async (tx) => {
+    const variant = await tx.productVariant.findUnique({
+      where: { id: variantId },
+      select: { stock: true },
+    });
+    if (!variant) {
+      throw new AuthError("VALIDATION", "Variant not found.");
+    }
+    const delta = stockSetDelta(variant.stock, target);
+    if (delta === 0) {
+      return variant.stock;
+    }
+    return adjustStockTx(
+      tx,
+      variantId,
+      delta,
+      "adjustment",
+      actorId,
+      note ?? `Stock set to ${target} (was ${variant.stock})`,
+    );
+  });
+
+  if (actorId) {
+    await logAudit({
+      actorId,
+      action: "inventory.set",
+      entity: "product_variant",
+      entityId: variantId,
+      newValue: { target, stock: newStock, note: note ?? null },
+    });
+  }
+  return newStock;
+}
+
 export async function adjustStock(
   variantId: string,
   delta: number,

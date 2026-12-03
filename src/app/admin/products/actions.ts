@@ -8,6 +8,7 @@ import { AuthError, requirePermission } from "@/server/auth/permissions";
 import { firstIssue } from "@/server/auth/validation";
 import {
   productSchema,
+  stockSetSchema,
   variantEditSchema,
   variantFormSchema,
   type VariantFormInput,
@@ -15,6 +16,7 @@ import {
 import { parseRupeesToPaisa } from "@/lib/money";
 import { prepareImage } from "@/server/image-data";
 import * as catalog from "@/server/services/catalog";
+import { setStock } from "@/server/services/inventory";
 
 /**
  * Product admin Server Actions (M2). Every action re-checks
@@ -57,9 +59,40 @@ function formValue(formData: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
+/**
+ * Translate a Prisma unique-constraint failure (P2002) into a plain
+ * message the owner can act on. Before this, reusing a SKU or slug —
+ * an easy, natural mistake — threw an unhandled error and landed on
+ * the generic error page, losing the whole form.
+ */
+function uniqueViolationMessage(error: unknown): string | null {
+  if (
+    typeof error !== "object" ||
+    error === null ||
+    (error as { code?: unknown }).code !== "P2002"
+  ) {
+    return null;
+  }
+  const target = (error as { meta?: { target?: unknown } }).meta?.target;
+  const fields = Array.isArray(target)
+    ? target.map(String).join(",")
+    : String(target ?? "");
+  if (fields.includes("sku")) {
+    return "A variant with this SKU already exists. Give each variant its own SKU (for example, add the size or colour to it).";
+  }
+  if (fields.includes("slug")) {
+    return "Another product already uses this web address (slug). Change the slug slightly and save again.";
+  }
+  return "That value is already in use. Change it and save again.";
+}
+
 function handleError(path: string, error: unknown): never {
   if (error instanceof AuthError) {
     backTo(path, { error: error.message });
+  }
+  const unique = uniqueViolationMessage(error);
+  if (unique) {
+    backTo(path, { error: unique });
   }
   throw error;
 }
@@ -91,6 +124,21 @@ function parseVariantRow(
 ): VariantFormInput | null {
   const sku = formValue(formData, `${prefix}sku`);
   if (sku.trim() === "") {
+    // On the create form, a row with a size, colour or price typed in
+    // but no SKU used to be skipped silently — the owner thought the
+    // variant was saved when it never existed. Say so instead. (The
+    // standalone add-variant form keeps the plain "enter a SKU" path.)
+    if (
+      prefix !== "" &&
+      (formValue(formData, `${prefix}size`).trim() !== "" ||
+        formValue(formData, `${prefix}colour`).trim() !== "" ||
+        formValue(formData, `${prefix}price`).trim() !== "")
+    ) {
+      backTo(backPath, {
+        error:
+          "One variant row has a size, colour or price but no SKU. Give it a SKU (or clear the row) and save again.",
+      });
+    }
     return null;
   }
   const pricePaisa = parseRupeesToPaisa(formValue(formData, `${prefix}price`));
@@ -113,7 +161,14 @@ function parseVariantRow(
   return parsed.data;
 }
 
-const CREATE_VARIANT_ROWS = 5;
+/** The create form's variant rows are dynamic (VariantRows client
+ * component) and report their count in a hidden field; the old fixed
+ * five rows could not hold a normal size × colour range. */
+function createVariantRowCount(formData: FormData): number {
+  const raw = Number(formValue(formData, "variantCount"));
+  if (!Number.isInteger(raw) || raw < 1) return 5;
+  return Math.min(raw, 50);
+}
 
 export async function createProductAction(formData: FormData): Promise<void> {
   const actor = await requireCatalogManager();
@@ -122,7 +177,8 @@ export async function createProductAction(formData: FormData): Promise<void> {
     backTo("/admin/products/new", { error: firstIssue(parsed.error) });
   }
   const variants: VariantFormInput[] = [];
-  for (let i = 0; i < CREATE_VARIANT_ROWS; i += 1) {
+  const rowCount = createVariantRowCount(formData);
+  for (let i = 0; i < rowCount; i += 1) {
     const row = parseVariantRow(formData, `v${i}.`, "/admin/products/new");
     if (row) variants.push(row);
   }
@@ -295,6 +351,56 @@ export async function updateVariantAction(formData: FormData): Promise<void> {
   revalidatePath("/admin/products");
   revalidatePath("/shop");
   backTo(path, { notice: "Variant saved." });
+}
+
+/**
+ * Set one variant's stock to an exact level from the product page
+ * (owner request, 2026-12-03): the variant rows there showed stock
+ * as a read-only box, and the Inventory page only accepted +/−
+ * changes, so there was no way to type "there are 40 of these".
+ * Guarded by `inventory.manage` — stock still moves only through
+ * the inventory service, which records the set in the ledger.
+ */
+export async function setVariantStockAction(
+  formData: FormData,
+): Promise<void> {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  const productId = formValue(formData, "productId");
+  const path = `/admin/products/${productId}`;
+  try {
+    requirePermission(user, "inventory.manage");
+  } catch (error) {
+    if (error instanceof AuthError) {
+      backTo(path, {
+        error: "You do not have permission to change stock (inventory.manage).",
+      });
+    }
+    throw error;
+  }
+  const parsed = stockSetSchema.safeParse({
+    variantId: formValue(formData, "variantId"),
+    target: formValue(formData, "stock"),
+    note: "",
+  });
+  if (!parsed.success) {
+    backTo(path, { error: firstIssue(parsed.error) });
+  }
+  try {
+    const stock = await setStock(
+      parsed.data.variantId,
+      parsed.data.target,
+      user.id,
+    );
+    revalidatePath("/admin/products");
+    revalidatePath("/admin/inventory");
+    revalidatePath("/shop");
+    backTo(path, { notice: `Stock set. New level: ${stock}.` });
+  } catch (error) {
+    handleError(path, error);
+  }
 }
 
 const IMAGE_TYPES: Record<string, string> = {

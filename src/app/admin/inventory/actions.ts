@@ -6,8 +6,8 @@ import type { User } from "@prisma/client";
 import { getCurrentUser } from "@/server/auth/session";
 import { AuthError, requirePermission } from "@/server/auth/permissions";
 import { firstIssue } from "@/server/auth/validation";
-import { stockAdjustSchema } from "@/server/catalog-schemas";
-import { adjustStock } from "@/server/services/inventory";
+import { stockAdjustSchema, stockSetSchema } from "@/server/catalog-schemas";
+import { adjustStock, setStock } from "@/server/services/inventory";
 
 /**
  * Inventory admin Server Actions (M2). Guarded by `inventory.manage`;
@@ -71,6 +71,43 @@ export async function adjustStockAction(formData: FormData): Promise<void> {
     revalidatePath("/shop");
     backTo({
       notice: `Stock adjusted. New level: ${stock}.`,
+      variantId: parsed.data.variantId,
+    });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      backTo({ error: error.message, variantId: parsed.data.variantId });
+    }
+    throw error;
+  }
+}
+
+/**
+ * Set a variant's stock to an exact level (owner request, 2026-12-03):
+ * the companion to the +/− adjustment above, for "there are N of
+ * these on the shelf" stocktakes. Goes through the same inventory
+ * service, so the ledger records the change either way.
+ */
+export async function setStockAction(formData: FormData): Promise<void> {
+  const actor = await requireInventoryManager();
+  const parsed = stockSetSchema.safeParse({
+    variantId: formValue(formData, "variantId"),
+    target: formValue(formData, "target"),
+    note: formValue(formData, "note"),
+  });
+  if (!parsed.success) {
+    backTo({ error: firstIssue(parsed.error) });
+  }
+  try {
+    const stock = await setStock(
+      parsed.data.variantId,
+      parsed.data.target,
+      actor.id,
+      parsed.data.note ?? undefined,
+    );
+    revalidatePath("/admin/inventory");
+    revalidatePath("/shop");
+    backTo({
+      notice: `Stock set. New level: ${stock}.`,
       variantId: parsed.data.variantId,
     });
   } catch (error) {

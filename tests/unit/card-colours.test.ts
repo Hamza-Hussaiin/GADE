@@ -64,6 +64,31 @@ describe("picturesForColour", () => {
     expect(back).toBeNull();
   });
 
+  it("uses the untagged picture 2 as the back when only the front is tagged", () => {
+    // The owner's hoodie setup: front tagged with the colour, the back
+    // picture left untagged. Untagged pictures show for every colour,
+    // so the card must still flip to the back on hover.
+    const images = [
+      image("/hoodie-front.png", 0, "Black"),
+      image("/hoodie-back.png", 1, null),
+      image("/hoodie-extra.png", 2, null),
+    ];
+    const { front, back } = picturesForColour(images, "Black");
+    expect(front?.url).toBe("/hoodie-front.png");
+    expect(back?.url).toBe("/hoodie-back.png");
+  });
+
+  it("never borrows another colour's tagged picture as the back", () => {
+    const images = [
+      image("/hoodie-front.png", 0, "Black"),
+      image("/white-front.png", 1, "White"),
+      image("/hoodie-back.png", 2, null),
+    ];
+    const { front, back } = picturesForColour(images, "Black");
+    expect(front?.url).toBe("/hoodie-front.png");
+    expect(back?.url).toBe("/hoodie-back.png");
+  });
+
   it("falls back to generic pictures for an untagged colour", () => {
     const images = [image("/any.png", 0, null), image("/any-back.png", 1, null)];
     const { front, back } = picturesForColour(images, "Charcoal");

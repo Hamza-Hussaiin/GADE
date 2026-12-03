@@ -32,9 +32,11 @@ export interface ColourPictures {
 }
 
 /**
- * Pictures for a colour: the ones tagged with it (first is the front,
- * second the back). When the colour has no tagged pictures, the
- * product's generic pictures apply (untagged ones first, then any),
+ * Pictures for a colour: the ones tagged with it come first (first is
+ * the front, second the back), then the untagged pictures, which the
+ * admin UI promises "show for every colour" — so a colour with only a
+ * tagged front still gets the untagged picture 2 as its back. When a
+ * colour has no tagged and no untagged pictures, all pictures apply,
  * so older products keep the classic front/back hover behaviour.
  */
 export function picturesForColour(
@@ -44,9 +46,10 @@ export function picturesForColour(
   const sorted = [...images].sort((a, b) => a.sortOrder - b.sortOrder);
   if (colour) {
     const tagged = sorted.filter((image) => image.colour === colour);
-    if (tagged.length > 0) {
-      return { front: tagged[0], back: tagged[1] ?? null };
-    }
+    const untagged = sorted.filter((image) => image.colour === null);
+    const pool = [...tagged, ...untagged];
+    const effective = pool.length > 0 ? pool : sorted;
+    return { front: effective[0] ?? null, back: effective[1] ?? null };
   }
   const generic = sorted.filter((image) => image.colour === null);
   const pool = generic.length > 0 ? generic : sorted;

@@ -10,9 +10,9 @@ import {
   headingClass,
   inputClass,
   labelClass,
-  noticeClass,
   secondaryButtonClass,
 } from "@/components/forms";
+import SavedNotice from "@/components/SavedNotice";
 import {
   createCategoryAction,
   setCategoryActiveAction,
@@ -66,11 +66,7 @@ export default async function AdminCategoriesPage({
         change is audit-logged.
       </p>
 
-      {notice ? (
-        <p className={`${noticeClass} mt-6`} role="status">
-          {notice}
-        </p>
-      ) : null}
+      {notice ? <SavedNotice text={notice} className="mt-6" /> : null}
       {error ? (
         <p className={`${formErrorClass} mt-6`} role="alert">
           {error}

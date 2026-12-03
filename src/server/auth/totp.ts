@@ -123,11 +123,18 @@ export function otpauthUrl(secretBase32: string, accountEmail: string): string {
 
 const RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
 
-/** One recovery code like "K7QX-9M2P" (shown to the user once). */
+/**
+ * One recovery code like "K7QX-9M2P-X4TD" (shown to the user once).
+ * Twelve characters from the 31-character alphabet is about 59 bits
+ * of entropy (penetration test 2026-12-03: the old eight characters
+ * were only about 40 bits behind a fast SHA-256 hash, brute-forceable
+ * offline against a leaked database). Codes issued earlier keep
+ * working — verification hashes whatever the user types.
+ */
 export function generateRecoveryCode(): string {
-  const bytes = randomBytes(8);
+  const bytes = randomBytes(12);
   const chars = Array.from(bytes, (b) => RECOVERY_ALPHABET[b % RECOVERY_ALPHABET.length]);
-  return `${chars.slice(0, 4).join("")}-${chars.slice(4).join("")}`;
+  return `${chars.slice(0, 4).join("")}-${chars.slice(4, 8).join("")}-${chars.slice(8).join("")}`;
 }
 
 export function normalizeRecoveryCode(code: string): string {

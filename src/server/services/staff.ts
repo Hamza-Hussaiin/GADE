@@ -67,7 +67,10 @@ export async function createStaff(
     );
   }
 
-  const permissions = sanitizePermissions(input.permissions);
+  const permissions = await guardDelegatedFlags(
+    actorId,
+    sanitizePermissions(input.permissions),
+  );
   const user = await db.user.create({
     data: {
       name: input.name,
@@ -90,6 +93,25 @@ export async function createStaff(
   return user;
 }
 
+/**
+ * Least-privilege guard on delegation (penetration test 2026-12-03):
+ * `staff.manage` is the one flag that can mint and empower other
+ * staff accounts, so letting a staff holder pass it on would let one
+ * compromised staff account replicate itself without limit. Only a
+ * Super Admin may grant it; for any other actor it is stripped from
+ * the requested flags.
+ */
+async function guardDelegatedFlags(
+  actorId: string,
+  flags: PermissionFlags,
+): Promise<PermissionFlags> {
+  if (!flags["staff.manage"]) return flags;
+  const db = requireDb();
+  const actor = await db.user.findUnique({ where: { id: actorId } });
+  if (actor?.role === "super_admin") return flags;
+  return { ...flags, "staff.manage": false };
+}
+
 /** Suspend, reactivate or deactivate an account. Audit-logged. */
 export async function setStaffStatus(
   actorId: string,
@@ -108,12 +130,20 @@ export async function setStaffStatus(
   if (userId === actorId) {
     throw new AuthError("VALIDATION", "You cannot change your own account status.");
   }
-  if (before.role === "super_admin") {
+  if (before.role !== "staff") {
+    // Security hardening (penetration test 2026-12-03): this service
+    // manages STAFF accounts. The status action takes any userId, and
+    // without this check a staff member holding staff.manage could
+    // suspend or deactivate CUSTOMER accounts with a crafted call
+    // (proven live). Customer accounts are the Super Admin's alone to
+    // touch, exactly like Super Admin accounts.
     const actor = await db.user.findUnique({ where: { id: actorId } });
     if (actor?.role !== "super_admin") {
       throw new AuthError(
         "FORBIDDEN",
-        "Only a Super Admin can change a Super Admin account.",
+        before.role === "super_admin"
+          ? "Only a Super Admin can change a Super Admin account."
+          : "Only a Super Admin can change a customer account.",
       );
     }
   }
@@ -153,7 +183,7 @@ export async function setStaffPermissions(
       "Permissions can only be set on staff accounts.",
     );
   }
-  const permissions = sanitizePermissions(flags);
+  const permissions = await guardDelegatedFlags(actorId, sanitizePermissions(flags));
   const user = await db.user.update({
     where: { id: userId },
     data: { permissions: permissions as object },

@@ -36,6 +36,13 @@ export interface Mailer {
   sendEmailVerification(to: string, rawToken: string): Promise<void>;
   /** Send the password reset link containing the raw token. */
   sendPasswordReset(to: string, rawToken: string): Promise<void>;
+  /**
+   * Tell an existing account holder that someone tried to sign up
+   * with their email (penetration test 2026-12-03): signup answers
+   * identically whether the email is new or taken, so the only
+   * person who learns the account exists is its owner.
+   */
+  sendAccountExistsNotice(to: string): Promise<void>;
   /** Order lifecycle emails (FR-NTF-1, audit MAJ-19). */
   sendOrderConfirmation(to: string, order: OrderEmailData): Promise<void>;
   sendOrderShipped(to: string, order: OrderEmailData): Promise<void>;
@@ -181,6 +188,20 @@ class ResendMailer implements Mailer {
     ].join("\n"));
   }
 
+  async sendAccountExistsNotice(to: string): Promise<void> {
+    await sendViaResend(to, "You already have a GADE account", [
+      "Someone (probably you) tried to create a new GADE account with this email address.",
+      "",
+      "You already have an account, so no new account was made. Just log in:",
+      `${appUrl()}/login`,
+      "",
+      "If you forgot your password, you can reset it from the login page.",
+      "If this was not you, you can ignore this email — nothing has changed.",
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
   async sendAdminReturnRequested(to: string, order: OrderEmailData): Promise<void> {
     await sendViaResend(to, `Return requested for order ${order.number}`, [
       `A return was requested for order ${order.number}.`,
@@ -213,6 +234,10 @@ class LogMailer implements Mailer {
 
   async sendPasswordReset(to: string): Promise<void> {
     this.log("password-reset", to);
+  }
+
+  async sendAccountExistsNotice(to: string): Promise<void> {
+    this.log("account-exists", to);
   }
 
   async sendOrderConfirmation(to: string): Promise<void> {

@@ -10,6 +10,11 @@ allowBuilds:
 overrides:
   deepmerge-ts: "^8.0.0"
   effect: "^3.22.1"
+  # Penetration test 2026-12-03: cross-spawn <7.1.0 (GHSA-ghv9-86vm
+  # -4v8m, Critical — command injection on Windows when spawning
+  # batch files) reaches the tree only through the ESLint dev chain;
+  # pin the fixed release until ESLint updates it.
+  cross-spawn: "^7.1.0"
 onlyBuiltDependencies:
   - "@embedded-postgres/linux-x64"
   - "@embedded-postgres/darwin-x64"

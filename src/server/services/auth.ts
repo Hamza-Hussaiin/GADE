@@ -1,4 +1,5 @@
 import type { User } from "@prisma/client";
+import { after } from "next/server";
 import { getDb } from "@/server/db";
 import { mailer } from "@/server/mailer";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
@@ -11,6 +12,7 @@ import {
   revokeSessionToken,
 } from "@/server/auth/session";
 import { consumeAuthToken, createAuthToken } from "@/server/auth/tokens";
+import { decryptSecret, encryptSecret } from "@/server/auth/secret-box";
 import { logAudit } from "@/server/auth/audit";
 import type { SignupInput } from "@/server/auth/validation";
 
@@ -185,7 +187,9 @@ export async function startTotpEnrolment(
   const secret = generateTotpSecret();
   await db.user.update({
     where: { id: userId },
-    data: { totpSecret: secret, totpEnabled: false, totpRecoveryCodes: [] },
+    // Stored encrypted (secret-box): the plaintext seed leaves only
+    // in this response, for the owner's authenticator app.
+    data: { totpSecret: encryptSecret(secret), totpEnabled: false, totpRecoveryCodes: [] },
   });
   return { secret, otpauthUrl: otpauthUrl(secret, user.email) };
 }
@@ -204,7 +208,7 @@ export async function confirmTotpEnrolment(
   if (!user?.totpSecret) {
     throw new AuthError("VALIDATION", "Start two-factor setup first.");
   }
-  if (!verifyTotp(user.totpSecret, code)) {
+  if (!verifyTotp(decryptSecret(user.totpSecret) ?? "", code)) {
     throw new AuthError(
       "VALIDATION",
       "That code did not match. Check the app and try again.",
@@ -235,36 +239,47 @@ export async function verifySecondFactor(
   code: string,
 ): Promise<boolean> {
   const db = requireDb();
-  const user = await db.user.findUnique({ where: { id: userId } });
-  if (!user?.totpEnabled || !user.totpSecret) return false;
-  const matchedCounter = matchTotpCounter(user.totpSecret, code);
-  if (matchedCounter !== null) {
-    // Replay guard (audit MIN-04): a counter at or below the last
-    // accepted one has already been used, even inside its window.
-    if (matchedCounter <= (user.totpLastCounter ?? -1)) return false;
-    await db.user.update({
-      where: { id: userId },
-      data: { totpLastCounter: matchedCounter },
-    });
-    return true;
-  }
-  const hashed = hashToken(normalizeRecoveryCode(code));
-  if (user.totpRecoveryCodes.includes(hashed)) {
-    await db.user.update({
-      where: { id: userId },
-      data: {
-        totpRecoveryCodes: user.totpRecoveryCodes.filter((c) => c !== hashed),
-      },
-    });
-    await logAudit({
-      actorId: userId,
-      action: "auth.totp_recovery_used",
-      entity: "user",
-      entityId: userId,
-    });
-    return true;
-  }
-  return false;
+  // The whole check runs in one transaction holding a row lock on
+  // the account (penetration test 2026-12-03): the replay counter and
+  // the single-use recovery codes were previously read, checked and
+  // written in separate steps, so two simultaneous submissions of
+  // the same code could both pass. Serialised per account, the
+  // second one now always sees the first one's write.
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
+    const user = await tx.user.findUnique({ where: { id: userId } });
+    if (!user?.totpEnabled || !user.totpSecret) return false;
+    const secret = decryptSecret(user.totpSecret);
+    if (!secret) return false;
+    const matchedCounter = matchTotpCounter(secret, code);
+    if (matchedCounter !== null) {
+      // Replay guard (audit MIN-04): a counter at or below the last
+      // accepted one has already been used, even inside its window.
+      if (matchedCounter <= (user.totpLastCounter ?? -1)) return false;
+      await tx.user.update({
+        where: { id: userId },
+        data: { totpLastCounter: matchedCounter },
+      });
+      return true;
+    }
+    const hashed = hashToken(normalizeRecoveryCode(code));
+    if (user.totpRecoveryCodes.includes(hashed)) {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          totpRecoveryCodes: user.totpRecoveryCodes.filter((c) => c !== hashed),
+        },
+      });
+      await logAudit({
+        actorId: userId,
+        action: "auth.totp_recovery_used",
+        entity: "user",
+        entityId: userId,
+      });
+      return true;
+    }
+    return false;
+  });
 }
 
 /** Turn two-factor off: current password + a valid second factor. */
@@ -424,7 +439,24 @@ export async function requestPasswordReset(email: string): Promise<void> {
     return;
   }
   const rawToken = await createAuthToken(user.id, "password_reset");
-  await mailer.sendPasswordReset(user.email, rawToken);
+  // The send is deferred until after the response (penetration test
+  // 2026-12-03): awaiting the mail round trip only for accounts that
+  // exist made the forgot-password response measurably slower for
+  // registered emails — a timing channel that reveals exactly what
+  // this flow is designed to hide. Outside a request context (tests,
+  // scripts) `after` is unavailable, so fall back to sending inline.
+  const send = async () => {
+    try {
+      await mailer.sendPasswordReset(user.email, rawToken);
+    } catch {
+      // Delivery failures stay invisible to the requester by design.
+    }
+  };
+  try {
+    after(send);
+  } catch {
+    await send();
+  }
 }
 
 /**

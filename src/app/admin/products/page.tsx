@@ -9,8 +9,8 @@ import {
   buttonClass,
   formErrorClass,
   headingClass,
-  noticeClass,
 } from "@/components/forms";
+import SavedNotice from "@/components/SavedNotice";
 import Image from "next/image";
 import { BagIcon } from "@/components/icons";
 import { setProductActiveAction } from "./actions";
@@ -63,11 +63,7 @@ export default async function AdminProductsPage({
         editing a product. Every change is audit-logged.
       </p>
 
-      {notice ? (
-        <p className={`${noticeClass} mt-6`} role="status">
-          {notice}
-        </p>
-      ) : null}
+      {notice ? <SavedNotice text={notice} className="mt-6" /> : null}
       {error ? (
         <p className={`${formErrorClass} mt-6`} role="alert">
           {error}

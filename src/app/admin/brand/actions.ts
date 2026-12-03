@@ -232,3 +232,87 @@ export async function deleteHomeVideoAction(): Promise<void> {
   revalidatePath("/", "layout");
   backTo({ notice: "Home page video removed. The home page is back to normal." });
 }
+
+/* ------------------------------------------------------------------ */
+/* Home page banner (owner request, 2026-12-03): the paragraph and   */
+/* the picture at the top of the home page, edited from Brand        */
+/* Settings. Saving an empty text box, or removing the picture,      */
+/* brings the original back.                                         */
+/* ------------------------------------------------------------------ */
+
+export async function saveHeroTextAction(formData: FormData): Promise<void> {
+  const actor = await requireBrandManager();
+  const text = formValue(formData, "heroText");
+  if (text.length > 400) {
+    backTo({ error: "That text is too long (maximum 400 characters)." });
+  }
+  try {
+    await brandService.saveHeroText(actor.id, text);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      backTo({ error: error.message });
+    }
+    throw error;
+  }
+  revalidatePath("/", "layout");
+  backTo({ notice: "Home page banner text saved." });
+}
+
+const HERO_IMAGE_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
+const MAX_HERO_IMAGE_BYTES = 5 * 1024 * 1024;
+
+export async function uploadHeroImageAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireBrandManager();
+
+  const file = formData.get("heroImage");
+  if (!(file instanceof File) || file.size === 0) {
+    backTo({ error: "Choose a picture file to upload." });
+  }
+  if (!HERO_IMAGE_TYPES[file.type]) {
+    backTo({ error: "The banner picture must be a PNG, JPEG or WebP file." });
+  }
+  if (file.size > MAX_HERO_IMAGE_BYTES) {
+    backTo({ error: "That picture is too large (maximum 5 MB)." });
+  }
+
+  try {
+    const prepared = prepareImage(
+      new Uint8Array(await file.arrayBuffer()),
+      file.type,
+    );
+    await brandService.saveHeroImage(actor.id, {
+      data: prepared.data,
+      extension: prepared.extension,
+    });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      backTo({ error: error.message });
+    }
+    throw error;
+  }
+
+  revalidatePath("/", "layout");
+  backTo({ notice: "Home page banner picture saved." });
+}
+
+export async function deleteHeroImageAction(): Promise<void> {
+  const actor = await requireBrandManager();
+  try {
+    await brandService.deleteHeroImage(actor.id);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      backTo({ error: error.message });
+    }
+    throw error;
+  }
+  revalidatePath("/", "layout");
+  backTo({
+    notice: "Banner picture removed. The original picture is back.",
+  });
+}

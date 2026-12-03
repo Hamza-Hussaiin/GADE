@@ -11,13 +11,16 @@ import {
   headingClass,
   inputClass,
   labelClass,
-  noticeClass,
   secondaryButtonClass,
 } from "@/components/forms";
+import SavedNotice from "@/components/SavedNotice";
 import {
+  deleteHeroImageAction,
   deleteHomeVideoAction,
   rollbackLogoAction,
+  saveHeroTextAction,
   updateBrandSettingsAction,
+  uploadHeroImageAction,
   uploadLogoAction,
 } from "./actions";
 import HomeVideoUpload from "./HomeVideoUpload";
@@ -78,11 +81,7 @@ export default async function AdminBrandPage({
         versions are kept for rollback. Every change is audit-logged.
       </p>
 
-      {notice ? (
-        <p className={`${noticeClass} mt-6`} role="status">
-          {notice}
-        </p>
-      ) : null}
+      {notice ? <SavedNotice text={notice} className="mt-6" /> : null}
       {error ? (
         <p className={`${formErrorClass} mt-6`} role="alert">
           {error}
@@ -164,6 +163,85 @@ export default async function AdminBrandPage({
             uploaded versions will be listed here for rollback.
           </p>
         )}
+      </section>
+
+      <section className={`${cardClass} mt-8`} aria-label="Home page banner">
+        <h2 className="text-lg font-semibold text-black">Home page banner</h2>
+        <p className="mt-2 text-sm text-medium-grey">
+          The big banner at the top of the home page: the paragraph
+          under the heading, and the photograph beside it. Change
+          either one here and the home page updates. Clearing the text
+          box brings the original words back, and removing the picture
+          brings the original photograph back.
+        </p>
+        <form action={saveHeroTextAction} className="mt-4 flex flex-col gap-3">
+          <div>
+            <label htmlFor="brand-hero-text" className={labelClass}>
+              Banner paragraph
+            </label>
+            <textarea
+              id="brand-hero-text"
+              name="heroText"
+              rows={3}
+              maxLength={400}
+              defaultValue={brand.heroText}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <button type="submit" className={buttonClass}>
+              Save banner text
+            </button>
+          </div>
+        </form>
+        <div className="mt-6 border-t border-charcoal/15 pt-5">
+          <p className={labelClass}>Banner picture</p>
+          {/* Plain img on purpose: the stored value may be a local
+              path or a Cloudinary URL, and a preview must never fail. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={brand.heroImageUrl}
+            alt="Current home page banner"
+            className="mt-2 w-full max-w-md border border-charcoal/20 object-cover"
+          />
+          {brand.heroImageUrl !== brandService.DEFAULT_HERO_IMAGE_URL ? (
+            <form action={deleteHeroImageAction} className="mt-3">
+              <button type="submit" className={secondaryButtonClass}>
+                Remove picture (back to the original)
+              </button>
+            </form>
+          ) : null}
+          <form
+            action={uploadHeroImageAction}
+            encType="multipart/form-data"
+            className="mt-4 flex flex-col gap-3"
+          >
+            <div>
+              <label htmlFor="brand-hero-image" className={labelClass}>
+                {brand.heroImageUrl !== brandService.DEFAULT_HERO_IMAGE_URL
+                  ? "Replace the banner picture"
+                  : "Upload a banner picture"}
+              </label>
+              <input
+                id="brand-hero-image"
+                name="heroImage"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                required
+                className={inputClass}
+              />
+              <p className="mt-1 text-xs text-medium-grey">
+                PNG, JPEG or WebP, maximum 5 MB. A wide photograph
+                suits the banner best.
+              </p>
+            </div>
+            <div>
+              <button type="submit" className={buttonClass}>
+                Save banner picture
+              </button>
+            </div>
+          </form>
+        </div>
       </section>
 
       <section className={`${cardClass} mt-8`} aria-label="Home page video">

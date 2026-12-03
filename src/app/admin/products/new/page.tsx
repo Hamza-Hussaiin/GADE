@@ -9,8 +9,8 @@ import {
   cardClass,
   formErrorClass,
   headingClass,
-  noticeClass,
 } from "@/components/forms";
+import SavedNotice from "@/components/SavedNotice";
 import ProductFields from "../ProductFields";
 import NewProductSections from "../NewProductSections";
 import { createProductAction } from "../actions";
@@ -64,11 +64,7 @@ export default async function AdminNewProductPage({
         </Link>
       </p>
 
-      {notice ? (
-        <p className={`${noticeClass} mt-6`} role="status">
-          {notice}
-        </p>
-      ) : null}
+      {notice ? <SavedNotice text={notice} className="mt-6" /> : null}
       {error ? (
         <p className={`${formErrorClass} mt-6`} role="alert">
           {error}

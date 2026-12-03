@@ -11,8 +11,8 @@ import {
   formErrorClass,
   headingClass,
   inputClass,
-  noticeClass,
 } from "@/components/forms";
+import SavedNotice from "@/components/SavedNotice";
 import { adjustStockAction, setStockAction } from "./actions";
 
 export const metadata: Metadata = {
@@ -82,11 +82,7 @@ export default async function AdminInventoryPage({
         and an entry to the audit log. Stock can never go below zero.
       </p>
 
-      {notice ? (
-        <p className={`${noticeClass} mt-6`} role="status">
-          {notice}
-        </p>
-      ) : null}
+      {notice ? <SavedNotice text={notice} className="mt-6" /> : null}
       {error ? (
         <p className={`${formErrorClass} mt-6`} role="alert">
           {error}

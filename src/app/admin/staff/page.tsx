@@ -15,9 +15,9 @@ import {
   headingClass,
   inputClass,
   labelClass,
-  noticeClass,
   secondaryButtonClass,
 } from "@/components/forms";
+import SavedNotice from "@/components/SavedNotice";
 import PasswordInput from "@/components/auth/PasswordInput";
 import {
   createStaffAction,
@@ -199,11 +199,7 @@ export default async function AdminStaffPage({
         reactivate accounts. Every change is written to the audit log.
       </p>
 
-      {notice ? (
-        <p className={`${noticeClass} mt-6`} role="status">
-          {notice}
-        </p>
-      ) : null}
+      {notice ? <SavedNotice text={notice} className="mt-6" /> : null}
       {error ? (
         <p className={`${formErrorClass} mt-6`} role="alert">
           {error}

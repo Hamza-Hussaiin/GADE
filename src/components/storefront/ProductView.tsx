@@ -28,6 +28,7 @@ export default function ProductView({
   initialColour,
   header,
   details,
+  showStockCount = false,
 }: {
   images: CatalogImage[];
   videoUrl: string | null;
@@ -37,6 +38,8 @@ export default function ProductView({
   initialColour: string | null;
   header: ReactNode;
   details: ReactNode;
+  /** Staff/admin viewers see exact stock counts; customers do not. */
+  showStockCount?: boolean;
 }) {
   const [colour, setColour] = useState<string | null>(initialColour);
   const galleryImages = useMemo(
@@ -60,6 +63,7 @@ export default function ProductView({
             colours={colours}
             colour={colour}
             onColourChange={setColour}
+            showStockCount={showStockCount}
           />
         </div>
         {details}

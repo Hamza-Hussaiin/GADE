@@ -60,6 +60,23 @@ export default function EditProductForm({
   const [colours, setColours] = useState<string[]>(initialColours);
   const [newRows, setNewRows] = useState<NewRow[]>([]);
   const [nextKey, setNextKey] = useState(0);
+  // Variants marked for removal: nothing is deleted until Save
+  // product is pressed, and Undo is one click until then.
+  const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+
+  function setRemoved(variantId: string, removed: boolean) {
+    setRemovedIds((current) => {
+      const next = new Set(current);
+      if (removed) {
+        next.add(variantId);
+      } else {
+        next.delete(variantId);
+      }
+      return next;
+    });
+  }
 
   // Colour choices for a variant row: the live colours list first,
   // plus the row's own current colour when it is not on the list, so
@@ -117,7 +134,10 @@ export default function EditProductForm({
           Edit any row here, add new variants with the button below,
           then press Save product at the end of the page. One save
           applies every change on this page, stock included. The Stock
-          box takes the exact number on hand. Deliveries and
+          box takes the exact number on hand. Remove variant takes a
+          variant out completely when you save: it disappears from the
+          shop, the inventory and every customer&apos;s cart, while
+          past orders keep their records. Deliveries and
           corrections can also be recorded as adjustments on the{" "}
           <Link
             href="/admin/inventory"
@@ -134,11 +154,41 @@ export default function EditProductForm({
           value={variants.length}
         />
         <div className="mt-4 flex flex-col gap-4">
-          {variants.map((variant, i) => (
-            <div
-              key={variant.id}
-              className="grid gap-3 border border-charcoal/20 p-4 sm:grid-cols-6"
-            >
+          {variants.map((variant, i) =>
+            removedIds.has(variant.id) ? (
+              <div
+                key={variant.id}
+                className="border border-charcoal/20 bg-light-grey p-4"
+              >
+                <input
+                  type="hidden"
+                  name={`ev.${i}.id`}
+                  value={variant.id}
+                />
+                <input
+                  type="hidden"
+                  name={`ev.${i}.removed`}
+                  value="on"
+                />
+                <p className="text-sm text-charcoal">
+                  <strong className="text-black">{variant.sku}</strong>{" "}
+                  will be removed when you press Save product. It will
+                  disappear from the shop, the inventory and every
+                  cart. Past orders keep their records.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setRemoved(variant.id, false)}
+                  className={`${secondaryButtonClass} mt-3`}
+                >
+                  Undo
+                </button>
+              </div>
+            ) : (
+              <div
+                key={variant.id}
+                className="grid gap-3 border border-charcoal/20 p-4 sm:grid-cols-6"
+              >
               <input
                 type="hidden"
                 name={`ev.${i}.id`}
@@ -236,9 +286,17 @@ export default function EditProductForm({
                   />
                   Variant active
                 </label>
+                <button
+                  type="button"
+                  onClick={() => setRemoved(variant.id, true)}
+                  className={secondaryButtonClass}
+                >
+                  Remove variant
+                </button>
               </div>
-            </div>
-          ))}
+              </div>
+            ),
+          )}
         </div>
 
         <input type="hidden" name="newVariantCount" value={newRows.length} />

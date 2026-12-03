@@ -149,7 +149,7 @@ export default async function ProductPage({
       </p>
 
       <div className="mt-6 grid gap-10 lg:grid-cols-2">
-        <ProductGallery images={product.images} productName={product.name} />
+        <ProductGallery images={product.images} productName={product.name} videoUrl={product.videoUrl} />
 
         <div className="lg:sticky lg:top-6 lg:self-start">
           <h1 className="text-3xl font-bold tracking-tight text-black">
@@ -190,6 +190,32 @@ export default async function ProductPage({
                     <span aria-hidden="true" className="text-medium-grey transition-transform duration-200 group-open:rotate-180">▾</span>
                   </summary>
                   <p className="pt-3">{product.sizeGuide}</p>
+                </details>
+              ) : null}
+              {product.sizeChartUrl ? (
+                <details className="group border-t border-charcoal/15 py-3.5">
+                  <summary className="flex cursor-pointer items-center justify-between text-[11px] font-semibold tracking-[0.2em] text-black uppercase">
+                    Size chart
+                    <span aria-hidden="true" className="text-medium-grey transition-transform duration-200 group-open:rotate-180">▾</span>
+                  </summary>
+                  <a
+                    href={product.sizeChartUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 block"
+                    aria-label={`Open the size chart for ${product.name} full size`}
+                  >
+                    <Image
+                      src={product.sizeChartUrl}
+                      alt={`Size chart for ${product.name}`}
+                      width={1200}
+                      height={900}
+                      className="h-auto w-full border border-charcoal/15"
+                    />
+                  </a>
+                  <p className="pt-2 text-xs text-medium-grey">
+                    Select the chart to view it full size.
+                  </p>
                 </details>
               ) : null}
               <details className="group border-t border-b border-charcoal/15 py-3.5">

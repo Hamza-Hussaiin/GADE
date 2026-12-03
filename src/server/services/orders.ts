@@ -14,6 +14,7 @@ import { logAudit } from "@/server/auth/audit";
 import { adjustStockTx } from "@/server/services/inventory";
 import { getVariantDetails, type VariantDetail } from "@/server/services/catalog";
 import { enabledMethods } from "@/server/services/payments";
+import { getBrand } from "@/server/services/brand";
 import {
   canTransition,
   findTransition,
@@ -125,6 +126,50 @@ export async function updateCheckoutSettings(
 }
 
 /* ----------------------------- shipping zones -------------------------- */
+
+/**
+ * Admin order notifications (owner request, 2026-12-03). Recipients
+ * are the store contact email from Brand Settings plus every active
+ * Super Admin account, de-duplicated — the owner hears about the
+ * order events he did not start himself: a new order, a customer
+ * cancellation, a return request. Best effort like every order
+ * email: a failure is logged and never fails the order.
+ */
+async function adminNotificationRecipients(): Promise<string[]> {
+  const db = requireDb();
+  const recipients = new Set<string>();
+  const brand = await getBrand();
+  if (brand.email.trim()) {
+    recipients.add(brand.email.trim().toLowerCase());
+  }
+  const admins = await db.user.findMany({
+    where: { role: "super_admin", status: "active" },
+    select: { email: true },
+  });
+  for (const admin of admins) {
+    recipients.add(admin.email.toLowerCase());
+  }
+  return [...recipients];
+}
+
+type AdminMailMethod =
+  | "sendAdminNewOrder"
+  | "sendAdminOrderCanceled"
+  | "sendAdminReturnRequested";
+
+async function notifyAdmins(
+  method: AdminMailMethod,
+  data: OrderEmailData,
+): Promise<void> {
+  try {
+    const recipients = await adminNotificationRecipients();
+    for (const to of recipients) {
+      await mailer[method](to, data);
+    }
+  } catch (error) {
+    console.error(`[orders] admin notification ${method} failed`, error);
+  }
+}
 
 export async function listZones(): Promise<ShippingZone[]> {
   const db = getDb();
@@ -474,17 +519,18 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
   // never fails the order; it is logged and checkout completes. The
   // idempotent replay paths above return before this point, so a
   // retried submit never sends a second confirmation.
+  const itemSummary = lines
+    .map(
+      ({ line, detail }) =>
+        `${line.qty} × ${detail.productName} (${[detail.colour, detail.size].filter(Boolean).join(" / ") || "Standard"})`,
+    )
+    .join("\n");
   if (order.customerEmail) {
     try {
       await mailer.sendOrderConfirmation(order.customerEmail, {
         number: formatOrderNumber(order.number),
         totalFormatted: formatPKR(order.totalPaisa),
-        itemSummary: lines
-          .map(
-            ({ line, detail }) =>
-              `${line.qty} × ${detail.productName} (${[detail.colour, detail.size].filter(Boolean).join(" / ") || "Standard"})`,
-          )
-          .join("\n"),
+        itemSummary,
       });
     } catch (error) {
       console.error(
@@ -493,6 +539,15 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
       );
     }
   }
+  // The store is told about the new order too (owner request,
+  // 2026-12-03). The replay paths returned earlier, so a retried
+  // submit never notifies twice.
+  await notifyAdmins("sendAdminNewOrder", {
+    number: formatOrderNumber(order.number),
+    totalFormatted: formatPKR(order.totalPaisa),
+    itemSummary,
+    customerName: order.customerName,
+  });
 
   if (input.userId && input.saveAddress) {
     await saveAddress(input.userId, address).catch(() => undefined);
@@ -659,6 +714,24 @@ export async function transitionOrder(
     oldValue: { status: from },
     newValue: { status: to },
   });
+  // Customer-driven events the store did not start (owner request,
+  // 2026-12-03): a customer cancellation or a return request also
+  // notifies the admins. Staff-driven transitions do not — the
+  // admin who clicked it already knows.
+  if (
+    opts.actorKind === "customer" &&
+    (to === "canceled" || to === "return_requested")
+  ) {
+    await notifyAdmins(
+      to === "canceled" ? "sendAdminOrderCanceled" : "sendAdminReturnRequested",
+      {
+        number: formatOrderNumber(updated.number),
+        totalFormatted: formatPKR(updated.totalPaisa),
+        itemSummary,
+        customerName: updated.customerName,
+      },
+    );
+  }
   // Lifecycle emails (FR-NTF-1, audit MAJ-19): shipped and delivered
   // notify the customer. Sent after the transition commits; a mail
   // failure is logged and never rolls the transition back.

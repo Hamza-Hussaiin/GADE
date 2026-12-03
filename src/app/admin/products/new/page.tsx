@@ -124,6 +124,23 @@ export default async function AdminNewProductPage({
               </div>
             ))}
           </div>
+          <div className="mt-4">
+            <label htmlFor="product-size-chart" className={labelClass}>
+              Size chart picture (optional)
+            </label>
+            <input
+              id="product-size-chart"
+              name="sizeChart"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className={inputClass}
+            />
+            <p className="mt-1 text-xs text-medium-grey">
+              Shown on the product page so customers can check their
+              size. A video can be added from the product page after
+              creating it.
+            </p>
+          </div>
         </section>
 
         <div>

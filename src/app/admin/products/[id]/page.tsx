@@ -20,12 +20,17 @@ import ProductFields from "../ProductFields";
 import {
   addVariantAction,
   deleteProductImageAction,
+  deleteSizeChartAction,
+  deleteProductVideoAction,
   moveProductImageAction,
   setProductImageColourAction,
   updateProductAction,
   updateVariantAction,
   uploadProductImageAction,
+  uploadSizeChartAction,
 } from "../actions";
+import VideoUpload from "../VideoUpload";
+import { isRemoteStorage } from "@/server/storage";
 
 export const metadata: Metadata = {
   title: "Edit product",
@@ -406,6 +411,92 @@ export default async function AdminEditProductPage({
           </div>
         </form>
         )}
+      </section>
+
+      <section className={`${cardClass} mt-8`} aria-label="Size chart">
+        <h2 className="text-lg font-semibold text-black">Size chart</h2>
+        <p className="mt-2 text-sm text-medium-grey">
+          One size chart picture for this product. Customers see it on
+          the product page, in the Size chart section under the size
+          guide. PNG, JPEG or WebP, maximum 5 MB.
+        </p>
+        {product.sizeChartUrl ? (
+          <div className="mt-4">
+            <Image
+              src={product.sizeChartUrl}
+              alt={`Size chart for ${product.name}`}
+              width={640}
+              height={480}
+              className="h-auto w-full max-w-md border border-charcoal/20 object-contain"
+            />
+            <form action={deleteSizeChartAction} className="mt-3">
+              <input type="hidden" name="productId" value={product.id} />
+              <button type="submit" className={secondaryButtonClass}>
+                Remove size chart
+              </button>
+            </form>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-medium-grey">No size chart yet.</p>
+        )}
+        <form
+          action={uploadSizeChartAction}
+          encType="multipart/form-data"
+          className="mt-4 flex flex-col gap-3"
+        >
+          <input type="hidden" name="productId" value={product.id} />
+          <div>
+            <label htmlFor="product-size-chart" className={labelClass}>
+              {product.sizeChartUrl ? "Replace the size chart" : "Upload a size chart"}
+            </label>
+            <input
+              id="product-size-chart"
+              name="sizeChart"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              required
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <button type="submit" className={buttonClass}>
+              {product.sizeChartUrl ? "Replace size chart" : "Upload size chart"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className={`${cardClass} mt-8`} aria-label="Product video">
+        <h2 className="text-lg font-semibold text-black">Product video</h2>
+        <p className="mt-2 text-sm text-medium-grey">
+          One video for this product. Customers see it in the photo
+          gallery on the product page, after the pictures, and can
+          play it there. MP4, WebM or MOV.
+        </p>
+        {product.videoUrl ? (
+          <div className="mt-4">
+            <video
+              src={product.videoUrl}
+              controls
+              playsInline
+              preload="metadata"
+              className="w-full max-w-md bg-black"
+            />
+            <form action={deleteProductVideoAction} className="mt-3">
+              <input type="hidden" name="productId" value={product.id} />
+              <button type="submit" className={secondaryButtonClass}>
+                Remove video
+              </button>
+            </form>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-medium-grey">No video yet.</p>
+        )}
+        <VideoUpload
+          productId={product.id}
+          direct={isRemoteStorage()}
+          hasVideo={Boolean(product.videoUrl)}
+        />
       </section>
     </div>
   );

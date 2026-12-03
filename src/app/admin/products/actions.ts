@@ -15,6 +15,8 @@ import {
 } from "@/server/catalog-schemas";
 import { parseRupeesToPaisa } from "@/lib/money";
 import { prepareImage } from "@/server/image-data";
+import { sniffVideo } from "@/server/video-data";
+import { createDirectVideoUpload } from "@/server/storage";
 import * as catalog from "@/server/services/catalog";
 import { setStock } from "@/server/services/inventory";
 
@@ -260,6 +262,31 @@ export async function createProductAction(formData: FormData): Promise<void> {
       });
     }
   }
+  // Optional size chart picture (owner request, 2026-12-03): saved
+  // through the same image pipeline as the photos.
+  const chartFile = formData.get("sizeChart");
+  if (chartFile instanceof File && chartFile.size > 0) {
+    try {
+      if (!IMAGE_TYPES[chartFile.type] || chartFile.size > MAX_IMAGE_BYTES) {
+        throw new Error("invalid chart");
+      }
+      const prepared = prepareImage(
+        new Uint8Array(await chartFile.arrayBuffer()),
+        chartFile.type,
+      );
+      await catalog.saveProductSizeChart(actor.id, created.id, {
+        data: prepared.data,
+        mime: prepared.mime,
+        extension: prepared.extension,
+      });
+    } catch {
+      backTo(`/admin/products/${created.id}`, {
+        error:
+          "Product created, but the size chart could not be saved. Add it here instead.",
+      });
+    }
+  }
+
   revalidatePath("/admin/products");
   revalidatePath("/shop");
   backTo(`/admin/products/${created.id}`, {
@@ -484,4 +511,147 @@ export async function setProductImageColourAction(
   }
   revalidatePath("/shop");
   backTo(path, { notice: "Picture colour saved." });
+}
+
+/**
+ * Size chart actions (owner request, 2026-12-03). The chart is an
+ * ordinary image upload with its own slot on the product.
+ */
+export async function uploadSizeChartAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireCatalogManager();
+  const productId = formValue(formData, "productId");
+  const path = `/admin/products/${productId}`;
+
+  const file = formData.get("sizeChart");
+  if (!(file instanceof File) || file.size === 0) {
+    backTo(path, { error: "Choose a size chart image to upload." });
+  }
+  if (!IMAGE_TYPES[file.type]) {
+    backTo(path, { error: "The size chart must be a PNG, JPEG or WebP file." });
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    backTo(path, { error: "Size chart file is too large (maximum 5 MB)." });
+  }
+  try {
+    const prepared = prepareImage(
+      new Uint8Array(await file.arrayBuffer()),
+      file.type,
+    );
+    await catalog.saveProductSizeChart(actor.id, productId, {
+      data: prepared.data,
+      mime: prepared.mime,
+      extension: prepared.extension,
+    });
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Size chart uploaded." });
+}
+
+export async function deleteSizeChartAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireCatalogManager();
+  const productId = formValue(formData, "productId");
+  const path = `/admin/products/${productId}`;
+  try {
+    await catalog.deleteProductSizeChart(actor.id, productId);
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Size chart removed." });
+}
+
+/**
+ * Product video actions (owner request, 2026-12-03). Two upload
+ * routes, one stored result:
+ *
+ * - uploadProductVideoAction takes the file itself — used on local
+ *   storage, where the site's own disk keeps it. Capped at 25 MB,
+ *   just under the server action body limit.
+ * - On the live site the browser uploads straight to Cloudinary
+ *   (a video would never fit through the host's request cap):
+ *   getVideoUploadSignatureAction signs the upload, and
+ *   saveProductVideoUrlAction persists the returned URL after the
+ *   service has checked it belongs to this store's cloud.
+ */
+const MAX_VIDEO_FORM_BYTES = 25 * 1024 * 1024;
+
+export async function uploadProductVideoAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireCatalogManager();
+  const productId = formValue(formData, "productId");
+  const path = `/admin/products/${productId}`;
+
+  const file = formData.get("video");
+  if (!(file instanceof File) || file.size === 0) {
+    backTo(path, { error: "Choose a video file to upload." });
+  }
+  if (file.size > MAX_VIDEO_FORM_BYTES) {
+    backTo(path, { error: "Video file is too large (maximum 25 MB here)." });
+  }
+  const data = new Uint8Array(await file.arrayBuffer());
+  const sniffed = sniffVideo(data);
+  if (!sniffed) {
+    backTo(path, { error: "That file is not an MP4, WebM or MOV video." });
+  }
+  try {
+    await catalog.saveProductVideo(actor.id, productId, {
+      data,
+      extension: sniffed.extension,
+    });
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Video uploaded." });
+}
+
+export async function getVideoUploadSignatureAction(): Promise<ReturnType<
+  typeof createDirectVideoUpload
+>> {
+  await requireCatalogManager();
+  return createDirectVideoUpload();
+}
+
+export async function saveProductVideoUrlAction(
+  productId: string,
+  url: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const actor = await requireCatalogManager();
+  try {
+    await catalog.setProductVideoUrl(actor.id, productId, url);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: false, error: "The video could not be saved." };
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  return { ok: true };
+}
+
+export async function deleteProductVideoAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireCatalogManager();
+  const productId = formValue(formData, "productId");
+  const path = `/admin/products/${productId}`;
+  try {
+    await catalog.deleteProductVideo(actor.id, productId);
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Video removed." });
 }

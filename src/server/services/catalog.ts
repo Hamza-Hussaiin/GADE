@@ -1,5 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { savePublicFile } from "@/server/storage";
+import {
+  cloudinaryCloudName,
+  isOwnCloudinaryUrl,
+  savePublicFile,
+  savePublicVideoFile,
+} from "@/server/storage";
 import type {
   Category,
   Product,
@@ -166,6 +171,8 @@ function mapProduct(row: ProductRow): CatalogProduct {
     fabric: row.fabric,
     careNotes: row.careNotes,
     sizeGuide: row.sizeGuide,
+    sizeChartUrl: row.sizeChartUrl,
+    videoUrl: row.videoUrl,
     category: {
       id: row.category.id,
       name: row.category.name,
@@ -841,6 +848,159 @@ export async function deleteProductImage(
     entity: "product_image",
     entityId: imageId,
     oldValue: { productId: image.productId, url: image.url },
+  });
+}
+
+
+/**
+ * Size chart picture (owner request, 2026-12-03): one chart image
+ * per product, uploaded in the admin and shown on the product page
+ * next to the text size guide. Stored exactly like a product photo.
+ */
+export async function saveProductSizeChart(
+  actorId: string,
+  productId: string,
+  upload: ProductImageUpload,
+): Promise<string> {
+  const db = requireDb();
+  const product = await db.product.findUnique({ where: { id: productId } });
+  if (!product) {
+    throw new AuthError("VALIDATION", "Product not found.");
+  }
+  const unique = `${Date.now()}-${randomBytes(8).toString("hex")}`;
+  const storageKey = `/products/${product.slug}-size-chart-${unique}.${upload.extension}`;
+  const url = await savePublicFile(storageKey, upload.data);
+  await db.product.update({
+    where: { id: productId },
+    data: { sizeChartUrl: url },
+  });
+  await logAudit({
+    actorId,
+    action: "product.size_chart.upload",
+    entity: "product",
+    entityId: productId,
+    newValue: { url },
+  });
+  return url;
+}
+
+export async function deleteProductSizeChart(
+  actorId: string,
+  productId: string,
+): Promise<void> {
+  const db = requireDb();
+  const product = await db.product.findUnique({ where: { id: productId } });
+  if (!product) {
+    throw new AuthError("VALIDATION", "Product not found.");
+  }
+  await db.product.update({
+    where: { id: productId },
+    data: { sizeChartUrl: null },
+  });
+  await logAudit({
+    actorId,
+    action: "product.size_chart.delete",
+    entity: "product",
+    entityId: productId,
+    oldValue: { url: product.sizeChartUrl },
+  });
+}
+
+export interface ProductVideoUpload {
+  data: Uint8Array;
+  extension: string;
+}
+
+/**
+ * Product video (owner request, 2026-12-03): one video per product,
+ * shown in the storefront gallery with the photos. This entry point
+ * takes the file bytes (local storage, or a server-side Cloudinary
+ * upload); setProductVideoUrl below covers the direct
+ * browser-to-Cloudinary path the live site uses.
+ */
+export async function saveProductVideo(
+  actorId: string,
+  productId: string,
+  upload: ProductVideoUpload,
+): Promise<string> {
+  const db = requireDb();
+  const product = await db.product.findUnique({ where: { id: productId } });
+  if (!product) {
+    throw new AuthError("VALIDATION", "Product not found.");
+  }
+  const unique = `${Date.now()}-${randomBytes(8).toString("hex")}`;
+  const storageKey = `/products/${product.slug}-video-${unique}.${upload.extension}`;
+  const url = await savePublicVideoFile(storageKey, upload.data);
+  await db.product.update({
+    where: { id: productId },
+    data: { videoUrl: url },
+  });
+  await logAudit({
+    actorId,
+    action: "product.video.upload",
+    entity: "product",
+    entityId: productId,
+    newValue: { url },
+  });
+  return url;
+}
+
+/**
+ * Persist the URL of a video the browser uploaded directly to
+ * Cloudinary. The URL is accepted only when it belongs to OUR
+ * Cloudinary cloud — anything else is refused, so this action can
+ * never be used to point a product at someone else's file.
+ */
+export async function setProductVideoUrl(
+  actorId: string,
+  productId: string,
+  url: string,
+): Promise<string> {
+  const db = requireDb();
+  const product = await db.product.findUnique({ where: { id: productId } });
+  if (!product) {
+    throw new AuthError("VALIDATION", "Product not found.");
+  }
+  const cloudName = cloudinaryCloudName();
+  if (!cloudName || !isOwnCloudinaryUrl(url, cloudName)) {
+    throw new AuthError(
+      "VALIDATION",
+      "That video address is not from this store's Cloudinary account.",
+    );
+  }
+  await db.product.update({
+    where: { id: productId },
+    data: { videoUrl: url },
+  });
+  await logAudit({
+    actorId,
+    action: "product.video.upload",
+    entity: "product",
+    entityId: productId,
+    newValue: { url },
+  });
+  return url;
+}
+
+export async function deleteProductVideo(
+  actorId: string,
+  productId: string,
+): Promise<void> {
+  const db = requireDb();
+  const product = await db.product.findUnique({ where: { id: productId } });
+  if (!product) {
+    throw new AuthError("VALIDATION", "Product not found.");
+  }
+  await db.product.update({
+    where: { id: productId },
+    data: { videoUrl: null },
+  });
+  await logAudit({
+    actorId,
+    action: "product.video.delete",
+    entity: "product",
+    entityId: productId,
+    oldValue: { url: product.videoUrl },
   });
 }
 

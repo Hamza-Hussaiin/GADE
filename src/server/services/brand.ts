@@ -47,7 +47,22 @@ export interface BrandData {
   /** Home page video URL (owner request, 2026-12-03); "" means no
    * video, and the home page renders exactly as it did before. */
   homeVideoUrl: string;
+  /** The paragraph under the home page banner heading (owner
+   * request, 2026-12-03): editable in Brand Settings; the default
+   * below is the original wording, restored by saving an empty box. */
+  heroText: string;
+  /** The home page banner picture (owner request, 2026-12-03):
+   * replaceable in Brand Settings; the default is the built-in
+   * photograph, restored by removing the uploaded one. */
+  heroImageUrl: string;
 }
+
+/** The built-in home page banner photograph. */
+export const DEFAULT_HERO_IMAGE_URL = "/brand/home-hero.webp";
+
+/** The original home page banner paragraph. */
+export const DEFAULT_HERO_TEXT =
+  "Quality you'd expect. Prices you'll appreciate. Minimal pieces in black, white and grey, made to be worn every day.";
 
 /**
  * Light cutting of the default logo: the cream transparent
@@ -75,6 +90,8 @@ export const DEFAULT_BRAND: BrandData = {
   phase: "coming_soon",
   notifyForm: false,
   homeVideoUrl: "",
+  heroText: DEFAULT_HERO_TEXT,
+  heroImageUrl: DEFAULT_HERO_IMAGE_URL,
 };
 
 /** Raw `site_settings` values, keyed as stored in the database. */
@@ -82,6 +99,11 @@ export type SettingsMap = Readonly<Record<string, unknown>>;
 
 function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
+}
+
+function nonEmpty(value: unknown): string | undefined {
+  const text = asString(value);
+  return text !== undefined && text.trim() !== "" ? text : undefined;
 }
 
 /**
@@ -108,6 +130,11 @@ export function resolveBrand(
         ? settings["coming_soon.notify_form"]
         : defaults.notifyForm,
     homeVideoUrl: asString(settings["home_video_url"]) ?? defaults.homeVideoUrl,
+    // An empty stored hero value means "back to the original", so it
+    // falls back to the default instead of rendering blank.
+    heroText: nonEmpty(settings["home_hero_text"]) ?? defaults.heroText,
+    heroImageUrl:
+      nonEmpty(settings["home_hero_image_url"]) ?? defaults.heroImageUrl,
   };
 }
 
@@ -402,5 +429,69 @@ export async function deleteHomeVideo(actorId: string): Promise<void> {
     entity: "brand",
     oldValue: { homeVideoUrl: before.homeVideoUrl },
     newValue: { homeVideoUrl: "" },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Home page banner text + picture (owner request, 2026-12-03). The  */
+/* paragraph under the banner heading and the banner photograph are  */
+/* editable in Brand Settings. Both live in site_settings; an empty  */
+/* stored value resolves back to the original wording / photograph   */
+/* (see resolveBrand), so clearing the text box or removing the      */
+/* uploaded picture restores the banner exactly as it was.           */
+/* ------------------------------------------------------------------ */
+
+export async function saveHeroText(
+  actorId: string,
+  text: string,
+): Promise<void> {
+  const db = requireDb();
+  const before = await getBrand();
+  const value = text.trim();
+  await upsertSetting(db, "home_hero_text", value);
+  await logAudit({
+    actorId,
+    action: "brand.hero_text.save",
+    entity: "brand",
+    oldValue: { heroText: before.heroText },
+    newValue: { heroText: value === "" ? DEFAULT_HERO_TEXT : value },
+  });
+}
+
+export interface HeroImageUpload {
+  data: Uint8Array;
+  extension: string;
+}
+
+export async function saveHeroImage(
+  actorId: string,
+  upload: HeroImageUpload,
+): Promise<string> {
+  const db = requireDb();
+  const before = await getBrand();
+  const unique = `${Date.now()}-${randomBytes(8).toString("hex")}`;
+  const storageKey = `/brand/home-hero-${unique}.${upload.extension}`;
+  const url = await savePublicFile(storageKey, upload.data);
+  await upsertSetting(db, "home_hero_image_url", url);
+  await logAudit({
+    actorId,
+    action: "brand.hero_image.upload",
+    entity: "brand",
+    oldValue: { heroImageUrl: before.heroImageUrl },
+    newValue: { heroImageUrl: url },
+  });
+  return url;
+}
+
+export async function deleteHeroImage(actorId: string): Promise<void> {
+  const db = requireDb();
+  const before = await getBrand();
+  await upsertSetting(db, "home_hero_image_url", "");
+  await logAudit({
+    actorId,
+    action: "brand.hero_image.delete",
+    entity: "brand",
+    oldValue: { heroImageUrl: before.heroImageUrl },
+    newValue: { heroImageUrl: DEFAULT_HERO_IMAGE_URL },
   });
 }

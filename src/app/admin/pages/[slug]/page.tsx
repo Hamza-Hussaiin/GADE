@@ -9,9 +9,9 @@ import {
   headingClass,
   inputClass,
   labelClass,
-  noticeClass,
   secondaryButtonClass,
 } from "@/components/forms";
+import SavedNotice from "@/components/SavedNotice";
 import { restorePageVersionAction, updatePageAction } from "../actions";
 
 export const metadata: Metadata = {
@@ -72,11 +72,7 @@ export default async function AdminPageEditor({
         Lines starting with ## become subheadings; blank lines separate paragraphs.
       </p>
 
-      {notice ? (
-        <p className={`${noticeClass} mt-6`} role="status">
-          {notice}
-        </p>
-      ) : null}
+      {notice ? <SavedNotice text={notice} className="mt-6" /> : null}
       {error ? (
         <p className={`${formErrorClass} mt-6`} role="alert">
           {error}

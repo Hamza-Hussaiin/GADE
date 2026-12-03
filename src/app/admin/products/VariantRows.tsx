@@ -45,7 +45,7 @@ function emptyRow(key: number): VariantRow {
   };
 }
 
-function suggestSku(size: string, colour: string): string {
+export function suggestSku(size: string, colour: string): string {
   return [colour, size]
     .map((part) => part.trim().toUpperCase().replace(/\s+/g, "-"))
     .filter(Boolean)

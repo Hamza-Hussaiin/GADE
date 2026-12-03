@@ -18,6 +18,7 @@ import {
   noticeClass,
   secondaryButtonClass,
 } from "@/components/forms";
+import PasswordInput from "@/components/auth/PasswordInput";
 import {
   createStaffAction,
   staffPermissionsAction,
@@ -235,12 +236,12 @@ export default async function AdminStaffPage({
               <label htmlFor="staff-password" className={labelClass}>
                 Initial password
               </label>
-              <input
+              <PasswordInput
                 id="staff-password"
                 name="password"
-                type="password"
                 required
                 minLength={10}
+                autoComplete="new-password"
                 className={inputClass}
               />
               <p className="mt-1 text-xs text-medium-grey">

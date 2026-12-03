@@ -5,7 +5,6 @@ import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/session";
 import { hasPermission } from "@/server/auth/permissions";
 import * as catalog from "@/server/services/catalog";
-import { formatPKR } from "@/lib/money";
 import {
   buttonClass,
   cardClass,
@@ -17,16 +16,14 @@ import {
   secondaryButtonClass,
 } from "@/components/forms";
 import ProductFields from "../ProductFields";
-import ProductColours from "../ProductColours";
+import EditProductForm from "../EditProductForm";
 import {
-  addVariantAction,
   deleteProductImageAction,
   deleteSizeChartAction,
   deleteProductVideoAction,
   moveProductImageAction,
+  saveProductAction,
   setProductImageColourAction,
-  updateProductAction,
-  updateVariantAction,
   uploadProductImageAction,
   uploadSizeChartAction,
 } from "../actions";
@@ -41,11 +38,12 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 /**
- * Product edit (M2): details form, per-variant edit forms (each with
- * an exact Set stock control that goes through the inventory
- * service), add-variant form (initial stock via the inventory
- * service), and image management (upload, ordering, delete).
- * Guarded by `catalog.manage`.
+ * Product edit (M2): ONE form for the details, colours and variants
+ * with a Save product button at the end (owner request, 2026-12-03 —
+ * the page used to be a stack of per-section forms and edits were
+ * lost when no section button was pressed), plus image management
+ * (upload, ordering, delete), the size chart and the product video,
+ * whose own buttons apply straight away. Guarded by `catalog.manage`.
  */
 export default async function AdminEditProductPage({
   params,
@@ -121,210 +119,25 @@ export default async function AdminEditProductPage({
         </p>
       ) : null}
 
-      <section className={`${cardClass} mt-8`} aria-label="Product details">
-        <h2 className="text-lg font-semibold text-black">Details</h2>
-        <form action={updateProductAction} className="mt-4">
-          <input type="hidden" name="id" value={product.id} />
-          <ProductFields
-            categories={categories}
-            product={product}
-            idPrefix="edit"
-          />
-          <div className="mt-6 border-t border-charcoal/15 pt-5">
-            <ProductColours initial={product.colours} />
-            <p className="mt-2 text-xs text-medium-grey">
-              These are the colours the shop shows for this product.
-              Pictures and variants pick their colour from this list.
-            </p>
-          </div>
-          <div className="mt-5">
-            <button type="submit" className={buttonClass}>
-              Save details
-            </button>
-          </div>
-        </form>
-      </section>
+      <p className="mt-3 text-sm text-medium-grey">
+        Change anything in the Details, Colours or Variants sections,
+        then press <strong className="text-black">Save product</strong>{" "}
+        at the end. One save updates everything together. Pictures, the
+        size chart and the video below have their own buttons and apply
+        straight away.
+      </p>
 
-      <section className={`${cardClass} mt-8`} aria-label="Variants">
-        <h2 className="text-lg font-semibold text-black">Variants</h2>
-        <p className="mt-1 text-sm text-medium-grey">
-          Type the exact number on hand into the Stock box of a variant,
-          then press Save variant. That one button saves the whole row,
-          stock included. Deliveries and corrections can also be recorded
-          as adjustments on the{" "}
-          <Link href="/admin/inventory" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
-            Inventory page
-          </Link>
-          .
-        </p>
-        <div className="mt-4 flex flex-col gap-4">
-          {product.variants.map((variant) => (
-            <form
-              key={variant.id}
-              action={updateVariantAction}
-              className="grid gap-3 border border-charcoal/20 p-4 sm:grid-cols-6"
-            >
-              <input type="hidden" name="productId" value={product.id} />
-              <input type="hidden" name="variantId" value={variant.id} />
-              <div className="sm:col-span-2">
-                <label htmlFor={`sku-${variant.id}`} className={labelClass}>
-                  SKU
-                </label>
-                <input
-                  id={`sku-${variant.id}`}
-                  name="sku"
-                  defaultValue={variant.sku}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor={`size-${variant.id}`} className={labelClass}>
-                  Size
-                </label>
-                <input
-                  id={`size-${variant.id}`}
-                  name="size"
-                  defaultValue={variant.size ?? ""}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor={`colour-${variant.id}`} className={labelClass}>
-                  Colour
-                </label>
-                <select
-                  id={`colour-${variant.id}`}
-                  name="colour"
-                  defaultValue={variant.colour ?? ""}
-                  className={inputClass}
-                >
-                  <option value="">No colour</option>
-                  {colourOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor={`price-${variant.id}`} className={labelClass}>
-                  Price (PKR)
-                </label>
-                <input
-                  id={`price-${variant.id}`}
-                  name="price"
-                  inputMode="decimal"
-                  defaultValue={(variant.pricePaisa / 100).toString()}
-                  className={inputClass}
-                />
-                <p className="mt-1 text-xs text-medium-grey">
-                  {formatPKR(variant.pricePaisa)}
-                </p>
-              </div>
-              <div>
-                <label htmlFor={`stock-${variant.id}`} className={labelClass}>
-                  Stock
-                </label>
-                <input
-                  id={`stock-${variant.id}`}
-                  name="stock"
-                  type="number"
-                  min={0}
-                  defaultValue={variant.stock}
-                  className={inputClass}
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-4 sm:col-span-6">
-                <label className="flex items-center gap-2 text-sm text-charcoal">
-                  <input
-                    type="checkbox"
-                    name="active"
-                    defaultChecked={variant.isActive}
-                  />
-                  Variant active
-                </label>
-                <button type="submit" className={secondaryButtonClass}>
-                  Save variant
-                </button>
-              </div>
-            </form>
-          ))}
-        </div>
-
-        <form
-          action={addVariantAction}
-          className="mt-6 grid gap-3 border border-charcoal/20 p-4 sm:grid-cols-6"
-        >
-          <input type="hidden" name="productId" value={product.id} />
-          <h3 className="text-sm font-medium text-black sm:col-span-6">
-            Add a variant
-          </h3>
-          <div className="sm:col-span-2">
-            <label htmlFor="new-sku" className={labelClass}>
-              SKU (blank = made from colour and size)
-            </label>
-            <input
-              id="new-sku"
-              name="sku"
-              placeholder="BLACK-M"
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="new-size" className={labelClass}>
-              Size
-            </label>
-            <input id="new-size" name="size" className={inputClass} />
-          </div>
-          <div>
-            <label htmlFor="new-colour" className={labelClass}>
-              Colour
-            </label>
-            <select id="new-colour" name="colour" className={inputClass}>
-              <option value="">No colour</option>
-              {colourOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="new-price" className={labelClass}>
-              Price (PKR)
-            </label>
-            <input
-              id="new-price"
-              name="price"
-              required
-              inputMode="decimal"
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="new-stock" className={labelClass}>
-              Initial stock
-            </label>
-            <input
-              id="new-stock"
-              name="stock"
-              type="number"
-              min={0}
-              defaultValue={0}
-              className={inputClass}
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-4 sm:col-span-6">
-            <label className="flex items-center gap-2 text-sm text-charcoal">
-              <input type="checkbox" name="active" defaultChecked />
-              Variant active
-            </label>
-            <button type="submit" className={buttonClass}>
-              Add variant
-            </button>
-          </div>
-        </form>
-      </section>
+      <EditProductForm
+        productId={product.id}
+        initialColours={product.colours}
+        variants={product.variants}
+      >
+        <ProductFields
+          categories={categories}
+          product={product}
+          idPrefix="edit"
+        />
+      </EditProductForm>
 
       <section className={`${cardClass} mt-8`} aria-label="Images">
         <h2 className="text-lg font-semibold text-black">
@@ -558,6 +371,25 @@ export default async function AdminEditProductPage({
           direct={isRemoteStorage()}
           hasVideo={Boolean(product.videoUrl)}
         />
+      </section>
+
+      <section className={`${cardClass} mt-8`} aria-label="Save changes">
+        <h2 className="text-lg font-semibold text-black">Save changes</h2>
+        <p className="mt-1 text-sm text-medium-grey">
+          This button saves the Details, Colours and Variants sections
+          above, all together. Picture, size chart and video changes
+          use their own buttons and have already applied.
+        </p>
+        <div className="mt-4">
+          <button
+            type="submit"
+            form="edit-product-form"
+            formAction={saveProductAction}
+            className={buttonClass}
+          >
+            Save product
+          </button>
+        </div>
       </section>
     </div>
   );

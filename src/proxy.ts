@@ -24,10 +24,19 @@ import { SESSION_COOKIE_NAME } from "./lib/session-cookie";
  * on every request (src/server/auth/session.ts), and protected pages
  * enforce their own guards regardless of this preview pass.
  *
- * When `site.phase` is `live` (the value reaches the proxy through the
- * `gade_phase` cookie, which the Brand Settings admin mirrors on save
- * and the owner preview URL sets for owner testing), normal routing
- * applies.
+ * When `site.phase` is `live`, normal routing applies. The proxy
+ * cannot read the database, so it asks the app's own /api/site-phase
+ * route for the database phase and caches the answer for a few
+ * seconds (see databasePhase below). The `gade_phase` cookie remains
+ * as the per-browser PREVIEW override: while the database says
+ * coming_soon, a browser carrying the cookie (the Brand Settings
+ * mirror, or the `?preview=live` URL) still sees the store. Either
+ * source saying `live` opens the gate; both must say coming_soon
+ * for the gate to hold. (The cookie alone used to decide, which
+ * meant that after the owner flipped the store live, every visitor
+ * except the owner's own browser was still gated and could never
+ * open the shop or order — found by the ordering-flow verification
+ * on 2026-12-03.)
  *
  * The proxy also owns the Content-Security-Policy (audit MIN-28,
  * enforced 2026-11-30): every response gets a per-request nonce, and
@@ -76,7 +85,45 @@ function contentSecurityPolicy(nonce: string): string {
   ].join("; ");
 }
 
-export function proxy(request: NextRequest) {
+/**
+ * The database phase, via the app's own /api/site-phase route,
+ * cached per proxy instance for a few seconds so the lookup costs
+ * one small request per instance per window, not one per page view.
+ * Returns null when the route cannot be reached or answers nonsense;
+ * the caller then falls back to the cookie alone, which fails
+ * CLOSED for the public (coming_soon) — a lookup hiccup must never
+ * open the store early, and the cache makes hiccups rare and brief
+ * after launch.
+ */
+let phaseCache: { phase: "live" | "coming_soon"; at: number } | null =
+  null;
+const PHASE_CACHE_MS = 30_000;
+
+async function databasePhase(
+  request: NextRequest,
+): Promise<"live" | "coming_soon" | null> {
+  const now = Date.now();
+  if (phaseCache && now - phaseCache.at < PHASE_CACHE_MS) {
+    return phaseCache.phase;
+  }
+  try {
+    const response = await fetch(
+      new URL("/api/site-phase", request.nextUrl.origin),
+      { cache: "no-store" },
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as { phase?: unknown };
+    if (data.phase === "live" || data.phase === "coming_soon") {
+      phaseCache = { phase: data.phase, at: now };
+      return data.phase;
+    }
+  } catch {
+    // Fall through to the cookie-only decision.
+  }
+  return null;
+}
+
+export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = contentSecurityPolicy(nonce);
 
@@ -122,14 +169,22 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
-  const phase = resolvePhase({
-    cookiePhase: request.cookies.get("gade_phase")?.value,
-  });
-  if (phase === "live") {
+  const { pathname } = request.nextUrl;
+  // The phase route itself must never be gated or re-looked-up: it
+  // is how the gate learns the phase (and /api is public below too).
+  if (pathname === "/api/site-phase") {
     return next();
   }
 
-  const { pathname } = request.nextUrl;
+  const cookiePhase = resolvePhase({
+    cookiePhase: request.cookies.get("gade_phase")?.value,
+  });
+  const dbPhase = await databasePhase(request);
+  const phase =
+    dbPhase === "live" || cookiePhase === "live" ? "live" : "coming_soon";
+  if (phase === "live") {
+    return next();
+  }
   if (pathname === "/") {
     return next();
   }

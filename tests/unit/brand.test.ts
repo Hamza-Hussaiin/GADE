@@ -120,3 +120,26 @@ describe("resolveBrand home video", () => {
     expect(resolveBrand({ home_video_url: "" }).homeVideoUrl).toBe("");
   });
 });
+
+describe("resolveBrand home hero", () => {
+  it("defaults to the original paragraph and photograph", () => {
+    const brand = resolveBrand({});
+    expect(brand.heroText).toContain("Quality you'd expect.");
+    expect(brand.heroImageUrl).toBe("/brand/home-hero.webp");
+  });
+
+  it("reads the stored hero text and picture", () => {
+    const brand = resolveBrand({
+      home_hero_text: "New season, new words.",
+      home_hero_image_url: "/brand/home-hero-123.webp",
+    });
+    expect(brand.heroText).toBe("New season, new words.");
+    expect(brand.heroImageUrl).toBe("/brand/home-hero-123.webp");
+  });
+
+  it("an empty stored value restores the originals", () => {
+    const brand = resolveBrand({ home_hero_text: "", home_hero_image_url: "" });
+    expect(brand.heroText).toContain("Quality you'd expect.");
+    expect(brand.heroImageUrl).toBe("/brand/home-hero.webp");
+  });
+});

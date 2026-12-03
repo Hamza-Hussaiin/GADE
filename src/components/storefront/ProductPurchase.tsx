@@ -28,11 +28,15 @@ export default function ProductPurchase({
   colours,
   colour,
   onColourChange,
+  showStockCount = false,
 }: {
   variants: CatalogVariant[];
   colours: string[];
   colour: string | null;
   onColourChange: (colour: string | null) => void;
+  /** Exact stock numbers are staff-only (owner request, 2026-12-04):
+   * customers see a plain "In stock" with no count. */
+  showStockCount?: boolean;
 }) {
   const active = useMemo(
     () => variants.filter((variant) => variant.isActive),
@@ -128,7 +132,9 @@ export default function ProductPurchase({
       <p className="mt-1 text-sm text-medium-grey">
         {selected
           ? selected.stock > 0
-            ? `${selected.stock} in stock`
+            ? showStockCount
+              ? `${selected.stock} in stock`
+              : "In stock"
             : "Out of stock"
           : colour && !active.some((v) => v.colour === colour)
             ? "No sizes for this colour yet"

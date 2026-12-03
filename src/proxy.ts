@@ -75,8 +75,9 @@ function contentSecurityPolicy(nonce: string): string {
     // styles cannot smuggle script, so 'unsafe-inline' stays for them.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://res.cloudinary.com",
+    "media-src 'self' https://res.cloudinary.com",
     "font-src 'self' data:",
-    "connect-src 'self'",
+    "connect-src 'self' https://api.cloudinary.com",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

@@ -47,6 +47,30 @@ export const categorySchema = z.object({
 });
 export type CategoryInput = z.infer<typeof categorySchema>;
 
+/**
+ * The product's declared colours (owner request, 2026-12-03): typed
+ * once in the Colours section of the product form, they drive the
+ * per-colour picture groups, the variant colour picker and the
+ * storefront colour selector. Duplicates (in any letter case) and
+ * blanks are dropped, first spelling wins.
+ */
+const coloursSchema = z
+  .array(z.string().trim().max(40, "A colour name is too long."))
+  .max(24, "A product can have at most 24 colours.")
+  .transform((values) => {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const value of values) {
+      if (value === "") continue;
+      const key = value.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(value);
+    }
+    return result;
+  })
+  .default([]);
+
 export const productSchema = z.object({
   name: nameSchema,
   slug: slugSchema,
@@ -60,6 +84,7 @@ export const productSchema = z.object({
   sizeGuide: optionalText(1000),
   categoryId: z.string().trim().min(1, "Choose a category."),
   isActive: z.boolean(),
+  colours: coloursSchema,
 });
 export type ProductInput = z.infer<typeof productSchema>;
 
@@ -68,7 +93,7 @@ export const variantFormSchema = z.object({
   sku: z
     .string()
     .trim()
-    .min(2, "Enter a SKU.")
+    .min(1, "Enter a SKU.")
     .max(60, "SKU is too long.")
     .transform((value) => value.toUpperCase()),
   size: optionalText(40),

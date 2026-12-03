@@ -173,6 +173,7 @@ function mapProduct(row: ProductRow): CatalogProduct {
     sizeGuide: row.sizeGuide,
     sizeChartUrl: row.sizeChartUrl,
     videoUrl: row.videoUrl,
+    colours: row.colours ?? [],
     category: {
       id: row.category.id,
       name: row.category.name,
@@ -584,6 +585,7 @@ export async function createProduct(
       fabric: input.fabric,
       careNotes: input.careNotes,
       sizeGuide: input.sizeGuide,
+      colours: input.colours,
       categoryId: input.categoryId,
       isActive: input.isActive,
       variants: {
@@ -644,6 +646,7 @@ export async function updateProduct(
       fabric: input.fabric,
       careNotes: input.careNotes,
       sizeGuide: input.sizeGuide,
+      colours: input.colours,
       categoryId: input.categoryId,
       isActive: input.isActive,
     },
@@ -753,19 +756,48 @@ export async function saveProductImage(
   productId: string,
   upload: ProductImageUpload,
   alt: string,
+  colour: string | null = null,
 ): Promise<CatalogProduct["images"][number]> {
   const db = requireDb();
-  const product = await db.product.findUnique({ where: { id: productId } });
+  const product = await db.product.findUnique({
+    where: { id: productId },
+    include: { variants: true },
+  });
   if (!product) {
     throw new AuthError("VALIDATION", "Product not found.");
   }
-  const existing = await db.productImage.count({ where: { productId } });
-  if (existing >= 5) {
+  // Pictures are grouped by colour now (owner request, 2026-12-03):
+  // up to 5 pictures per colour, plus 5 shared ones. A tagged picture
+  // must belong to one of the product's colours (its declared list or
+  // a variant colour), so a typo can never strand a picture where the
+  // shop will never show it.
+  const tagged = colour?.trim() || null;
+  if (tagged) {
+    const known = new Set<string>([
+      ...(product.colours ?? []),
+      ...product.variants
+        .map((variant) => variant.colour)
+        .filter((value): value is string => Boolean(value)),
+    ]);
+    if (!known.has(tagged)) {
+      throw new AuthError(
+        "VALIDATION",
+        `"${tagged}" is not one of this product's colours. Add it in the Colours section first.`,
+      );
+    }
+  }
+  const groupCount = await db.productImage.count({
+    where: { productId, colour: tagged },
+  });
+  if (groupCount >= 5) {
     throw new AuthError(
       "VALIDATION",
-      "A product can have at most 5 pictures. Delete one before adding another.",
+      tagged
+        ? `The ${tagged} group already has 5 pictures. Delete one before adding another.`
+        : "The shared pictures group already has 5 pictures. Delete one before adding another.",
     );
   }
+  const total = await db.productImage.count({ where: { productId } });
   const unique = `${Date.now()}-${randomBytes(8).toString("hex")}`;
   const storageKey = `/products/${product.slug}-${unique}.${upload.extension}`;
   // Shared storage driver (audit MAJ-18): local disk in development,
@@ -776,7 +808,8 @@ export async function saveProductImage(
       productId,
       url,
       alt: alt || product.name,
-      sortOrder: existing,
+      sortOrder: total,
+      colour: tagged,
     },
   });
   await logAudit({
@@ -784,7 +817,7 @@ export async function saveProductImage(
     action: "product.image.upload",
     entity: "product_image",
     entityId: image.id,
-    newValue: { productId, url },
+    newValue: { productId, url, colour: tagged },
   });
   return { id: image.id, url: image.url, alt: image.alt, sortOrder: image.sortOrder, colour: image.colour };
 }
@@ -808,13 +841,16 @@ export async function setProductImageColour(
   if (!image) throw new AuthError("VALIDATION", "Image not found.");
   const trimmed = colour?.trim() || null;
   if (trimmed) {
-    const known = new Set(
-      image.product.variants.map((variant) => variant.colour).filter(Boolean),
-    );
+    const known = new Set<string>([
+      ...(image.product.colours ?? []),
+      ...image.product.variants
+        .map((variant) => variant.colour)
+        .filter((value): value is string => Boolean(value)),
+    ]);
     if (!known.has(trimmed)) {
       throw new AuthError(
         "VALIDATION",
-        `"${trimmed}" is not one of this product's colours. Add a variant in that colour first.`,
+        `"${trimmed}" is not one of this product's colours. Add it in the Colours section first.`,
       );
     }
   }

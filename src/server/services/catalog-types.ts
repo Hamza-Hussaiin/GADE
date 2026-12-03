@@ -45,6 +45,10 @@ export interface CatalogProduct {
   sizeGuide: string | null;
   sizeChartUrl: string | null;
   videoUrl: string | null;
+  /** The product's declared colours, in the admin's order. The
+   * storefront colour selector reads this list first and adds any
+   * variant colours that are not on it, so nothing sellable hides. */
+  colours: string[];
   category: { id: string; name: string; slug: string };
   isActive: boolean;
   /** ISO 8601 — drives the "newest" sort. */

@@ -26,6 +26,49 @@ export function productColours(variants: CatalogVariant[]): string[] {
   return seen;
 }
 
+/**
+ * The colours a product is shown in (owner request, 2026-12-03): the
+ * admin's declared list first, in their order, then any variant
+ * colours that are not on the list, so a sellable colour never hides
+ * just because it was not typed into the Colours section.
+ */
+export function effectiveColours(product: {
+  colours: string[];
+  variants: CatalogVariant[];
+}): string[] {
+  const result: string[] = [];
+  for (const colour of product.colours) {
+    if (colour && !result.includes(colour)) result.push(colour);
+  }
+  for (const colour of productColours(product.variants)) {
+    if (!result.includes(colour)) result.push(colour);
+  }
+  return result;
+}
+
+/**
+ * The full picture list for one colour, for the product page gallery:
+ * the colour's own pictures first (in their saved order), then the
+ * shared untagged pictures. When the colour has neither, every
+ * picture applies, so products listed before colour groups existed
+ * keep showing their whole gallery. A null colour means no colour
+ * chosen: shared pictures first, then everything.
+ */
+export function galleryForColour(
+  images: CatalogImage[],
+  colour: string | null,
+): CatalogImage[] {
+  const sorted = [...images].sort((a, b) => a.sortOrder - b.sortOrder);
+  if (colour) {
+    const tagged = sorted.filter((image) => image.colour === colour);
+    const untagged = sorted.filter((image) => image.colour === null);
+    const pool = [...tagged, ...untagged];
+    return pool.length > 0 ? pool : sorted;
+  }
+  const generic = sorted.filter((image) => image.colour === null);
+  return generic.length > 0 ? generic : sorted;
+}
+
 export interface ColourPictures {
   front: CatalogImage | null;
   back: CatalogImage | null;

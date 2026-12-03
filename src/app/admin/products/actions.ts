@@ -109,6 +109,11 @@ function parseProductForm(formData: FormData) {
     sizeGuide: formValue(formData, "sizeGuide"),
     categoryId: formValue(formData, "categoryId"),
     isActive: formData.get("isActive") === "on",
+    // One hidden input per colour from the Colours editor; the
+    // schema trims, dedupes and caps the list.
+    colours: formData
+      .getAll("colourName")
+      .map((value) => (typeof value === "string" ? value : "")),
   });
 }
 
@@ -168,7 +173,9 @@ function parseVariantRow(
  * five rows could not hold a normal size × colour range. */
 function createVariantRowCount(formData: FormData): number {
   const raw = Number(formValue(formData, "variantCount"));
-  if (!Number.isInteger(raw) || raw < 1) return 5;
+  // Zero is a real answer now: the Variants section starts empty and
+  // a product with no variants saves fine (owner request, 2026-12-03).
+  if (!Number.isInteger(raw) || raw < 0) return 5;
   return Math.min(raw, 50);
 }
 
@@ -184,11 +191,10 @@ export async function createProductAction(formData: FormData): Promise<void> {
     const row = parseVariantRow(formData, `v${i}.`, "/admin/products/new");
     if (row) variants.push(row);
   }
-  if (variants.length === 0) {
-    backTo("/admin/products/new", {
-      error: "Add at least one variant (SKU, price) before saving.",
-    });
-  }
+  // No minimum any more (owner request, 2026-12-03): variants are
+  // added only when the owner presses Add variant. A product with
+  // none still saves and shows in the shop; it simply cannot be
+  // bought until a variant exists.
   // Pictures (2026-11-29): up to 5 file inputs on the create form.
   // Slot 1 is the front, slot 2 is the back, slots 3 to 5 are extras.
   // Validate everything before creating so a bad file never leaves a
@@ -233,6 +239,55 @@ export async function createProductAction(formData: FormData): Promise<void> {
     }
   }
 
+  // Per-colour pictures (owner request, 2026-12-03): one group of
+  // three slots per declared colour, named cimg.<i>.<slot> with the
+  // colour itself in cimgColour.<i>. Validated and prepared up front,
+  // exactly like the shared pictures, then saved already tagged with
+  // their colour — the group is the tag, nothing is typed by hand.
+  const colourImageFiles: Array<{
+    data: Uint8Array;
+    mime: string;
+    extension: string;
+    colour: string;
+    slot: number;
+  }> = [];
+  for (let i = 0; i < parsed.data.colours.length; i += 1) {
+    const colour = formValue(formData, `cimgColour.${i}`) || parsed.data.colours[i];
+    if (!colour) continue;
+    for (let slot = 0; slot < 3; slot += 1) {
+      const file = formData.get(`cimg.${i}.${slot}`);
+      if (file instanceof File && file.size > 0) {
+        if (!IMAGE_TYPES[file.type]) {
+          backTo("/admin/products/new", {
+            error: `The ${colour} picture ${slot + 1} must be a PNG, JPEG or WebP file.`,
+          });
+        }
+        if (file.size > MAX_IMAGE_BYTES) {
+          backTo("/admin/products/new", {
+            error: `The ${colour} picture ${slot + 1} is too large (maximum 5 MB).`,
+          });
+        }
+        try {
+          const prepared = prepareImage(
+            new Uint8Array(await file.arrayBuffer()),
+            file.type,
+          );
+          colourImageFiles.push({
+            data: prepared.data,
+            mime: prepared.mime,
+            extension: prepared.extension,
+            colour,
+            slot,
+          });
+        } catch {
+          backTo("/admin/products/new", {
+            error: `The ${colour} picture ${slot + 1} is not a valid PNG, JPEG or WebP image.`,
+          });
+        }
+      }
+    }
+  }
+
   let created: Awaited<ReturnType<typeof catalog.createProduct>>;
   try {
     created = await catalog.createProduct(actor.id, parsed.data, variants);
@@ -259,6 +314,29 @@ export async function createProductAction(formData: FormData): Promise<void> {
       backTo(`/admin/products/${created.id}`, {
         error:
           "Product created, but one picture could not be saved. Add it here instead.",
+      });
+    }
+  }
+  for (const { data, mime, extension, colour, slot } of colourImageFiles) {
+    try {
+      const alt =
+        slot === 0
+          ? `${parsed.data.name} in ${colour}, front`
+          : slot === 1
+            ? `${parsed.data.name} in ${colour}, back`
+            : `${parsed.data.name} in ${colour}`;
+      await catalog.saveProductImage(
+        actor.id,
+        created.id,
+        { data, mime, extension },
+        alt,
+        colour,
+      );
+      savedPictures += 1;
+    } catch {
+      backTo(`/admin/products/${created.id}`, {
+        error:
+          "Product created, but one colour picture could not be saved. Add it here instead.",
       });
     }
   }
@@ -337,6 +415,23 @@ export async function addVariantAction(formData: FormData): Promise<void> {
   const actor = await requireCatalogManager();
   const productId = formValue(formData, "productId");
   const path = `/admin/products/${productId}`;
+  // A blank SKU is no longer a dead end (owner request, 2026-12-03):
+  // make one from the colour and size, the same suggestion the New
+  // Product form offers, with a numeric suffix when it is taken.
+  if (formValue(formData, "sku").trim() === "") {
+    const base =
+      [formValue(formData, "colour"), formValue(formData, "size")]
+        .map((part) => part.trim().toUpperCase().replace(/\s+/g, "-"))
+        .filter(Boolean)
+        .join("-") || "VARIANT";
+    const product = await catalog.getProductAdmin(productId);
+    const taken = new Set((product?.variants ?? []).map((v) => v.sku));
+    let candidate = base;
+    for (let suffix = 2; taken.has(candidate); suffix += 1) {
+      candidate = `${base}-${suffix}`;
+    }
+    formData.set("sku", candidate);
+  }
   const row = parseVariantRow(formData, "", path);
   if (!row) {
     backTo(path, { error: "Enter the new variant's SKU." });
@@ -444,6 +539,8 @@ export async function uploadProductImageAction(
       productId,
       { data: prepared.data, mime: prepared.mime, extension: prepared.extension },
       formValue(formData, "alt"),
+      // The upload form's colour picker (blank = shared picture).
+      formValue(formData, "colour") || null,
     );
   } catch (error) {
     handleError(path, error);

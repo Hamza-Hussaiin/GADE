@@ -15,10 +15,13 @@ import {
   secondaryButtonClass,
 } from "@/components/forms";
 import {
+  deleteHomeVideoAction,
   rollbackLogoAction,
   updateBrandSettingsAction,
   uploadLogoAction,
 } from "./actions";
+import HomeVideoUpload from "./HomeVideoUpload";
+import { isRemoteStorage } from "@/server/storage";
 
 export const metadata: Metadata = {
   title: "Brand settings",
@@ -161,6 +164,38 @@ export default async function AdminBrandPage({
             uploaded versions will be listed here for rollback.
           </p>
         )}
+      </section>
+
+      <section className={`${cardClass} mt-8`} aria-label="Home page video">
+        <h2 className="text-lg font-semibold text-black">Home page video</h2>
+        <p className="mt-2 text-sm text-medium-grey">
+          One video for the home page, shown under the main banner. It
+          plays silently on a loop. With no video uploaded, the home
+          page looks exactly as it does now; removing the video brings
+          that view back. MP4, WebM or MOV.
+        </p>
+        {brand.homeVideoUrl ? (
+          <div className="mt-4">
+            <video
+              src={brand.homeVideoUrl}
+              controls
+              playsInline
+              preload="metadata"
+              className="w-full max-w-md bg-black"
+            />
+            <form action={deleteHomeVideoAction} className="mt-3">
+              <button type="submit" className={secondaryButtonClass}>
+                Remove video
+              </button>
+            </form>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-medium-grey">No home video yet.</p>
+        )}
+        <HomeVideoUpload
+          direct={isRemoteStorage()}
+          hasVideo={Boolean(brand.homeVideoUrl)}
+        />
       </section>
 
       <section className={`${cardClass} mt-8`} aria-label="Contact and phase">

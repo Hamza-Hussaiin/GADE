@@ -103,3 +103,20 @@ describe("buildWhatsAppUrl (FR-P1-2)", () => {
     );
   });
 });
+
+describe("resolveBrand home video", () => {
+  it("defaults to no home video", () => {
+    expect(resolveBrand({}).homeVideoUrl).toBe("");
+  });
+
+  it("reads the stored home video URL", () => {
+    const brand = resolveBrand({
+      home_video_url: "https://res.cloudinary.com/demo/video/upload/home.mp4",
+    });
+    expect(brand.homeVideoUrl).toContain("home.mp4");
+  });
+
+  it("an empty stored value means the video was removed", () => {
+    expect(resolveBrand({ home_video_url: "" }).homeVideoUrl).toBe("");
+  });
+});

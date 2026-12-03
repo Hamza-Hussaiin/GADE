@@ -17,6 +17,7 @@ import {
   secondaryButtonClass,
 } from "@/components/forms";
 import ProductFields from "../ProductFields";
+import ProductColours from "../ProductColours";
 import {
   addVariantAction,
   deleteProductImageAction,
@@ -76,6 +77,28 @@ export default async function AdminEditProductPage({
     notFound();
   }
   const categories = await catalog.listCategories(false);
+  // The colour choices offered by every picker on this page: the
+  // declared list first, then any variant colour not on it, so an
+  // existing value is always selectable.
+  const colourOptions = [...product.colours];
+  for (const variant of product.variants) {
+    if (variant.colour && !colourOptions.includes(variant.colour)) {
+      colourOptions.push(variant.colour);
+    }
+  }
+  // Position of each picture inside its own colour group (the first
+  // is the front, the second the back), for the badges below.
+  const groupPositions = new Map<string, number>();
+  const imageBadges = new Map<string, string>();
+  for (const image of product.images) {
+    const key = image.colour ?? "";
+    const position = (groupPositions.get(key) ?? 0) + 1;
+    groupPositions.set(key, position);
+    imageBadges.set(
+      image.id,
+      position === 1 ? "Front" : position === 2 ? "Back" : `Extra ${position}`,
+    );
+  }
 
   return (
     <div>
@@ -107,6 +130,13 @@ export default async function AdminEditProductPage({
             product={product}
             idPrefix="edit"
           />
+          <div className="mt-6 border-t border-charcoal/15 pt-5">
+            <ProductColours initial={product.colours} />
+            <p className="mt-2 text-xs text-medium-grey">
+              These are the colours the shop shows for this product.
+              Pictures and variants pick their colour from this list.
+            </p>
+          </div>
           <div className="mt-5">
             <button type="submit" className={buttonClass}>
               Save details
@@ -162,12 +192,19 @@ export default async function AdminEditProductPage({
                 <label htmlFor={`colour-${variant.id}`} className={labelClass}>
                   Colour
                 </label>
-                <input
+                <select
                   id={`colour-${variant.id}`}
                   name="colour"
                   defaultValue={variant.colour ?? ""}
                   className={inputClass}
-                />
+                >
+                  <option value="">No colour</option>
+                  {colourOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label htmlFor={`price-${variant.id}`} className={labelClass}>
@@ -224,9 +261,14 @@ export default async function AdminEditProductPage({
           </h3>
           <div className="sm:col-span-2">
             <label htmlFor="new-sku" className={labelClass}>
-              SKU
+              SKU (blank = made from colour and size)
             </label>
-            <input id="new-sku" name="sku" required className={inputClass} />
+            <input
+              id="new-sku"
+              name="sku"
+              placeholder="BLACK-M"
+              className={inputClass}
+            />
           </div>
           <div>
             <label htmlFor="new-size" className={labelClass}>
@@ -238,7 +280,14 @@ export default async function AdminEditProductPage({
             <label htmlFor="new-colour" className={labelClass}>
               Colour
             </label>
-            <input id="new-colour" name="colour" className={inputClass} />
+            <select id="new-colour" name="colour" className={inputClass}>
+              <option value="">No colour</option>
+              {colourOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label htmlFor="new-price" className={labelClass}>
@@ -279,22 +328,15 @@ export default async function AdminEditProductPage({
 
       <section className={`${cardClass} mt-8`} aria-label="Images">
         <h2 className="text-lg font-semibold text-black">
-            Images · {product.images.length} of 5
+            Images · {product.images.length}
           </h2>
           <p className="mt-1 text-sm text-medium-grey">
-            Picture 1 is the front, picture 2 is the back. On the shop,
-            hovering a product with a back picture flips to it. Tag a
-            picture with a colour and the shop card swaps to it when a
-            shopper picks that colour. Untagged pictures show for every
-            colour.
+            Pictures are grouped by colour: up to 5 for each colour,
+            plus 5 shared ones. Inside a group, the first picture is
+            the front and the second is the back. On the product page,
+            picking a colour shows that colour&apos;s pictures; the
+            shared pictures show for every colour.
           </p>
-        <datalist id={`colours-${product.id}`}>
-          {[...new Set(product.variants.map((variant) => variant.colour).filter(Boolean))].map(
-            (colourOption) => (
-              <option key={colourOption as string} value={colourOption as string} />
-            ),
-          )}
-        </datalist>
         {product.images.length > 0 ? (
           <ul className="mt-4 grid gap-4 sm:grid-cols-3">
             {product.images.map((image, index) => (
@@ -307,7 +349,10 @@ export default async function AdminEditProductPage({
                     className="object-cover"
                   />
                   <span className="absolute top-2 left-2 bg-black px-2 py-0.5 text-[10px] font-semibold tracking-[0.14em] text-white uppercase">
-                    {index === 0 ? "Front" : index === 1 ? "Back" : `Extra ${index + 1}`}
+                    {imageBadges.get(image.id)}
+                  </span>
+                  <span className="absolute top-2 right-2 bg-white px-2 py-0.5 text-[10px] font-semibold tracking-[0.14em] text-black uppercase ring-1 ring-charcoal/25">
+                    {image.colour ?? "All colours"}
                   </span>
                 </div>
                 <p className="mt-2 truncate text-xs text-medium-grey">
@@ -316,14 +361,19 @@ export default async function AdminEditProductPage({
                 <form action={setProductImageColourAction} className="mt-2 flex gap-2">
                   <input type="hidden" name="productId" value={product.id} />
                   <input type="hidden" name="imageId" value={image.id} />
-                  <input
+                  <select
                     name="colour"
-                    list={`colours-${product.id}`}
                     defaultValue={image.colour ?? ""}
-                    placeholder="Colour (blank = all)"
                     aria-label={`Colour for picture ${index + 1}`}
-                    className="min-w-0 flex-1 border border-charcoal/30 px-2 py-1.5 text-xs text-charcoal focus:border-black focus:outline-none"
-                  />
+                    className="min-w-0 flex-1 border border-charcoal/30 bg-white px-2 py-1.5 text-xs text-charcoal focus:border-black focus:outline-none"
+                  >
+                    <option value="">All colours (shared)</option>
+                    {colourOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
                   <button type="submit" className={secondaryButtonClass}>
                     Set colour
                   </button>
@@ -370,11 +420,6 @@ export default async function AdminEditProductPage({
             until the first image is uploaded.
           </p>
         )}
-        {product.images.length >= 5 ? (
-          <p className="mt-5 border border-charcoal/20 bg-light-grey px-4 py-3 text-sm text-charcoal">
-            Maximum of 5 pictures reached. Delete one to add another.
-          </p>
-        ) : (
         <form
           action={uploadProductImageAction}
           encType="multipart/form-data"
@@ -395,6 +440,23 @@ export default async function AdminEditProductPage({
             />
           </div>
           <div>
+            <label htmlFor="product-image-colour" className={labelClass}>
+              This picture belongs to
+            </label>
+            <select
+              id="product-image-colour"
+              name="colour"
+              className={inputClass}
+            >
+              <option value="">All colours (shared)</option>
+              {colourOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
             <label htmlFor="product-image-alt" className={labelClass}>
               Alt text (blank = product name)
             </label>
@@ -410,7 +472,6 @@ export default async function AdminEditProductPage({
             </button>
           </div>
         </form>
-        )}
       </section>
 
       <section className={`${cardClass} mt-8`} aria-label="Size chart">

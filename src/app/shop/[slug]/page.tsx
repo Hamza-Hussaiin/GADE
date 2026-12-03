@@ -8,9 +8,11 @@ import { getCurrentUser } from "@/server/auth/session";
 import { submitReviewAction } from "@/app/actions/reviews";
 import { inputClass, labelClass } from "@/components/forms";
 import { PRODUCT_DELIVERY_RETURNS } from "@/lib/storefront";
+import { effectiveColours } from "@/lib/card-colours";
 import ProductCard from "@/components/storefront/ProductCard";
-import ProductGallery from "@/components/storefront/ProductGallery";
-import ProductPurchase from "@/components/storefront/ProductPurchase";
+import ProductView from "@/components/storefront/ProductView";
+import ScrollToTop from "@/components/storefront/ScrollToTop";
+import SizeChart from "@/components/storefront/SizeChart";
 
 export const dynamic = "force-dynamic";
 
@@ -96,6 +98,12 @@ export default async function ProductPage({
       ])
     : [false, null];
 
+  const colours = effectiveColours(product);
+  const firstAvailable =
+    product.variants.find((v) => v.isActive && v.stock > 0) ??
+    product.variants.find((v) => v.isActive);
+  const initialColour = firstAvailable?.colour ?? colours[0] ?? null;
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -112,20 +120,28 @@ export default async function ProductPage({
           },
         }
       : {}),
-    offers: {
-      "@type": "AggregateOffer",
-      priceCurrency: "PKR",
-      lowPrice: Math.min(...product.variants.map((v) => v.pricePaisa / 100)),
-      highPrice: Math.max(...product.variants.map((v) => v.pricePaisa / 100)),
-      offerCount: product.variants.length,
-      availability: product.variants.some((v) => v.stock > 0)
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock",
-    },
+    // A product can exist before any variant does (variants are
+    // optional since 2026-12-03); the offers block only makes sense
+    // once there is something to buy.
+    ...(product.variants.length > 0
+      ? {
+          offers: {
+            "@type": "AggregateOffer",
+            priceCurrency: "PKR",
+            lowPrice: Math.min(...product.variants.map((v) => v.pricePaisa / 100)),
+            highPrice: Math.max(...product.variants.map((v) => v.pricePaisa / 100)),
+            offerCount: product.variants.length,
+            availability: product.variants.some((v) => v.stock > 0)
+              ? "https://schema.org/InStock"
+              : "https://schema.org/OutOfStock",
+          },
+        }
+      : {}),
   };
 
   return (
     <div>
+      <ScrollToTop />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -148,20 +164,24 @@ export default async function ProductPage({
         / {product.name}
       </p>
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-2">
-        <ProductGallery images={product.images} productName={product.name} videoUrl={product.videoUrl} />
-
-        <div className="lg:sticky lg:top-6 lg:self-start">
-          <h1 className="text-3xl font-bold tracking-tight text-black">
-            {product.name}
-          </h1>
-          <p className="mt-1 text-xs tracking-wide text-medium-grey uppercase">
-            {product.category.name}
-          </p>
-          <div className="mt-4 border-t border-charcoal/20 pt-4">
-            <ProductPurchase variants={product.variants} />
-          </div>
-
+      <ProductView
+        images={product.images}
+        videoUrl={product.videoUrl}
+        productName={product.name}
+        variants={product.variants}
+        colours={colours}
+        initialColour={initialColour}
+        header={
+          <>
+            <h1 className="text-3xl font-bold tracking-tight text-black">
+              {product.name}
+            </h1>
+            <p className="mt-1 text-xs tracking-wide text-medium-grey uppercase">
+              {product.category.name}
+            </p>
+          </>
+        }
+        details={
           <div className="mt-8 text-sm leading-6 text-charcoal">
             <p>{product.description}</p>
             <div className="mt-6">
@@ -198,24 +218,7 @@ export default async function ProductPage({
                     Size chart
                     <span aria-hidden="true" className="text-medium-grey transition-transform duration-200 group-open:rotate-180">▾</span>
                   </summary>
-                  <a
-                    href={product.sizeChartUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-3 block"
-                    aria-label={`Open the size chart for ${product.name} full size`}
-                  >
-                    <Image
-                      src={product.sizeChartUrl}
-                      alt={`Size chart for ${product.name}`}
-                      width={1200}
-                      height={900}
-                      className="h-auto w-full border border-charcoal/15"
-                    />
-                  </a>
-                  <p className="pt-2 text-xs text-medium-grey">
-                    Select the chart to view it full size.
-                  </p>
+                  <SizeChart url={product.sizeChartUrl} productName={product.name} />
                 </details>
               ) : null}
               <details className="group border-t border-b border-charcoal/15 py-3.5">
@@ -227,8 +230,8 @@ export default async function ProductPage({
               </details>
             </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       <section id="reviews" aria-label="Reviews" className="mt-14">
         <h2 className="text-xl font-bold tracking-tight text-black">

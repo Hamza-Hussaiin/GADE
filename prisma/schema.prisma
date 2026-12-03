@@ -210,6 +210,12 @@ model Product {
   sizeGuide   String?  @map("size_guide")
   sizeChartUrl String? @map("size_chart_url")
   videoUrl    String?  @map("video_url")
+  /// The product's colours, declared by the admin (owner request,
+  /// 2026-12-03): the single list the picture groups, the variant
+  /// colour picker and the storefront colour selector all read, so a
+  /// colour exists because it was added here — not because a variant
+  /// or a picture happens to mention it.
+  colours     String[] @default([])
   categoryId  String   @map("category_id")
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")

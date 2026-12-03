@@ -12,9 +12,9 @@ import {
   headingClass,
   inputClass,
   labelClass,
-  noticeClass,
   secondaryButtonClass,
 } from "@/components/forms";
+import SavedNotice from "@/components/SavedNotice";
 import ProductFields from "../ProductFields";
 import EditProductForm from "../EditProductForm";
 import {
@@ -108,11 +108,7 @@ export default async function AdminEditProductPage({
         · storefront: /shop/{product.slug}
       </p>
 
-      {notice ? (
-        <p className={`${noticeClass} mt-6`} role="status">
-          {notice}
-        </p>
-      ) : null}
+      {notice ? <SavedNotice text={notice} className="mt-6" /> : null}
       {error ? (
         <p className={`${formErrorClass} mt-6`} role="alert">
           {error}

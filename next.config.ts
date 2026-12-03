@@ -29,6 +29,19 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Audit MIN-25: no framework advertising header.
   poweredByHeader: false,
+  experimental: {
+    serverActions: {
+      // Owner fix (2026-12-03): the framework default caps a Server
+      // Action body at 1 MB, and the product forms ARE server actions
+      // carrying picture files — so any real phone photo (2 to 5 MB)
+      // killed the whole submission before the app's own validation
+      // (5 MB per picture, up to 5 pictures) ever ran, and the owner
+      // could not list a product with pictures at all. 30 MB covers
+      // the app's own maximum (5 × 5 MB plus the form fields and
+      // multipart overhead); the per-file checks still apply.
+      bodySizeLimit: "30mb",
+    },
+  },
   images: {
     // Audit MIN-25: let the optimiser emit AVIF first (smaller than
     // WebP for the product photography), WebP as the fallback.

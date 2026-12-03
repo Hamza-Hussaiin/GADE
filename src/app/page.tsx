@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { cookies } from "next/headers";
 import { getBrand } from "@/server/services/brand";
+import { getCurrentUser } from "@/server/auth/session";
 import { resolvePhase } from "@/lib/site";
 import BrandLogo from "@/components/brand/BrandLogo";
 import SocialIcons from "@/components/brand/SocialIcons";
@@ -30,41 +31,89 @@ import StoreHome from "@/components/storefront/StoreHome";
  * from the client's design file. Server Component: no client JS.
  */
 
-export const metadata: Metadata = {
-  title: "GADE · Coming Soon",
-  description:
-    "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
-  openGraph: {
-    title: "GADE · Coming Soon",
-    description:
-      "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
-    type: "website",
-    images: [{ url: "/brand/gade-logo-wordmark-black.png", alt: "GADE" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "GADE · Coming Soon",
-    description:
-      "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.",
-    images: ["/brand/gade-logo-wordmark-black.png"],
-  },
+const COMING_SOON_DESCRIPTION =
+  "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.";
+const STORE_DESCRIPTION =
+  "Minimalist clothing and lifestyle store for Pakistan. Quality you'd expect. Prices you'll appreciate.";
+const LOGO_IMAGE = {
+  url: "/brand/gade-logo-wordmark-black.png",
+  alt: "GADE",
 };
 
-export default async function HomePage() {
+/**
+ * Which home this request gets (M3 + owner fix, 2026-12-03). When
+ * the phase is `live`, `/` is the storefront home; while
+ * `coming_soon`, the Phase 1 page below renders exactly as approved.
+ * The database setting (brand.phase) is the source of truth; the
+ * proxy's only transport — the `gade_phase` cookie (Brand Settings
+ * mirror / `?preview=live`) — resolves the same way here so the home
+ * page and the proxy can never disagree about the phase.
+ *
+ * A validated signed-in session also counts as store view: the proxy
+ * lets any request carrying a session cookie through the Coming Soon
+ * gate to the storefront (staff preview), but this page used to
+ * believe only the phase cookie — so a signed-in owner browsing his
+ * own shop was bounced to Coming Soon the moment he pressed Home or
+ * the logo, while every other page showed him the store.
+ * getCurrentUser validates the session properly (hash, expiry and
+ * account status), so the page now agrees with the gate.
+ */
+async function homeShowsStore(): Promise<boolean> {
   const brand = await getBrand();
-
-  // Phase-aware home (M3): when the phase is `live`, `/` becomes the
-  // storefront home; while `coming_soon`, the Phase 1 page below
-  // renders exactly as approved. The database setting (brand.phase)
-  // is the source of truth; the proxy's only transport — the
-  // `gade_phase` cookie (Brand Settings mirror / `?preview=live`) —
-  // resolves the same way here so the home page and the proxy can
-  // never disagree about the phase.
   const cookieStore = await cookies();
   const transportPhase = resolvePhase({
     cookiePhase: cookieStore.get("gade_phase")?.value,
   });
   if (brand.phase === "live" || transportPhase === "live") {
+    return true;
+  }
+  return (await getCurrentUser()) !== null;
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  // The tab title and social cards follow the same decision as the
+  // page itself: while the store home renders, nothing may keep
+  // calling it "Coming Soon" (owner fix, 2026-12-03).
+  if (await homeShowsStore()) {
+    return {
+      title: "GADE · Minimalist Clothing",
+      description: STORE_DESCRIPTION,
+      openGraph: {
+        title: "GADE · Minimalist Clothing",
+        description: STORE_DESCRIPTION,
+        type: "website",
+        images: [LOGO_IMAGE],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: "GADE · Minimalist Clothing",
+        description: STORE_DESCRIPTION,
+        images: [LOGO_IMAGE.url],
+      },
+    };
+  }
+  return {
+    title: "GADE · Coming Soon",
+    description: COMING_SOON_DESCRIPTION,
+    openGraph: {
+      title: "GADE · Coming Soon",
+      description: COMING_SOON_DESCRIPTION,
+      type: "website",
+      images: [LOGO_IMAGE],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "GADE · Coming Soon",
+      description: COMING_SOON_DESCRIPTION,
+      images: [LOGO_IMAGE.url],
+    },
+  };
+}
+
+export default async function HomePage() {
+  const brand = await getBrand();
+
+  if (await homeShowsStore()) {
     return <StoreHome />;
   }
 

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { AuthError } from "@/server/auth/permissions";
 
 /**
  * Upload storage (audit MAJ-18).
@@ -83,20 +84,33 @@ async function saveToCloudinary(
  * Save an uploaded file and return the URL to store: the storage key
  * itself for local disk, or the Cloudinary secure URL when remote
  * storage is configured.
+ *
+ * Failures are translated into a plain AuthError (owner fix,
+ * 2026-12-03): a raw filesystem error here — above all the read-only
+ * disk of a serverless host with Cloudinary not yet connected —
+ * used to escape as an unhandled exception and land the owner on
+ * the generic error page in the middle of adding a product picture.
  */
 export async function savePublicFile(
   storageKey: string,
   data: Uint8Array,
 ): Promise<string> {
-  if (isRemoteStorage()) {
-    return saveToCloudinary(storageKey, data);
+  try {
+    if (isRemoteStorage()) {
+      return await saveToCloudinary(storageKey, data);
+    }
+    const filePath = path.join(
+      process.cwd(),
+      "public",
+      storageKey.replace(/^\//, ""),
+    );
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(filePath, Buffer.from(data));
+    return storageKey;
+  } catch {
+    throw new AuthError(
+      "UNAVAILABLE",
+      "The picture could not be saved. On the live site, uploads can only be kept once Cloudinary is connected in the server settings.",
+    );
   }
-  const filePath = path.join(
-    process.cwd(),
-    "public",
-    storageKey.replace(/^\//, ""),
-  );
-  await mkdir(path.dirname(filePath), { recursive: true });
-  await writeFile(filePath, Buffer.from(data));
-  return storageKey;
 }

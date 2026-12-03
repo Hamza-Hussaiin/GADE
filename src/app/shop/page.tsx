@@ -293,11 +293,39 @@ export default async function ShopPage({
         ))}
       </nav>
 
+      {/* Mobile: the filter bar folds away behind one tap (owner
+          request, 2026-12-03) so products start on the first screen
+          instead of below a full screen of form fields. Same GET
+          form, second copy with its own field ids. */}
+      <details
+        open={hasFilters || undefined}
+        className="mt-4 border border-charcoal/15 bg-white sm:hidden"
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-semibold tracking-[0.18em] text-black uppercase [&::-webkit-details-marker]:hidden">
+          <span>Filters{hasFilters ? " (on)" : ""}</span>
+          <span aria-hidden="true" className="text-base leading-none">
+            +
+          </span>
+        </summary>
+        <form
+          method="get"
+          action="/shop"
+          className="border-t border-charcoal/15 p-4"
+        >
+          {filters.category ? (
+            <input type="hidden" name="category" value={filters.category} />
+          ) : null}
+          <div className="grid grid-cols-2 gap-4">
+            <FilterFields p="mfilter" filters={filters} categories={categories} facets={facets} minRaw={first(params.min)} maxRaw={first(params.max)} topBar />
+          </div>
+        </form>
+      </details>
+
       <form
         method="get"
         action="/shop"
         aria-label="Filter products"
-        className="mt-4 border border-charcoal/15 bg-white p-4 sm:p-5"
+        className="mt-4 hidden border border-charcoal/15 bg-white p-4 sm:block sm:p-5"
       >
         {filters.category ? (
           <input type="hidden" name="category" value={filters.category} />

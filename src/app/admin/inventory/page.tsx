@@ -13,7 +13,7 @@ import {
   inputClass,
   noticeClass,
 } from "@/components/forms";
-import { adjustStockAction } from "./actions";
+import { adjustStockAction, setStockAction } from "./actions";
 
 export const metadata: Metadata = {
   title: "Inventory",
@@ -76,9 +76,10 @@ export default async function AdminInventoryPage({
     <div>
       <h1 className={headingClass}>Inventory</h1>
       <p className="mt-2 text-sm text-medium-grey">
-        Stock changes only through adjustments here. Each one writes a
-        movement to the ledger and an entry to the audit log. Stock can
-        never go below zero.
+        Two ways to change stock: an adjustment adds or removes a
+        number (+10, −2), and Set stock makes the level exactly the
+        number you type. Each change writes a movement to the ledger
+        and an entry to the audit log. Stock can never go below zero.
       </p>
 
       {notice ? (
@@ -128,7 +129,7 @@ export default async function AdminInventoryPage({
                 <th className="px-4 py-3 font-medium">SKU</th>
                 <th className="px-4 py-3 font-medium">Size / Colour</th>
                 <th className="px-4 py-3 font-medium">Stock</th>
-                <th className="px-4 py-3 font-medium">Adjust (+ / −)</th>
+                <th className="px-4 py-3 font-medium">Adjust (+ / −) or set</th>
                 <th className="px-4 py-3 font-medium">History</th>
               </tr>
             </thead>
@@ -187,6 +188,36 @@ export default async function AdminInventoryPage({
                       </div>
                       <button type="submit" className={buttonClass}>
                         Apply
+                      </button>
+                    </form>
+                    <form
+                      action={setStockAction}
+                      className="mt-2 flex items-end gap-2"
+                    >
+                      <input
+                        type="hidden"
+                        name="variantId"
+                        value={variant.variantId}
+                      />
+                      <div>
+                        <label
+                          htmlFor={`target-${variant.variantId}`}
+                          className="sr-only"
+                        >
+                          Set stock for {variant.sku} to
+                        </label>
+                        <input
+                          id={`target-${variant.variantId}`}
+                          name="target"
+                          type="number"
+                          min={0}
+                          required
+                          className={`${inputClass} w-24`}
+                          placeholder="Set to"
+                        />
+                      </div>
+                      <button type="submit" className={buttonClass}>
+                        Set
                       </button>
                     </form>
                   </td>

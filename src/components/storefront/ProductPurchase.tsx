@@ -13,66 +13,112 @@ import { buttonClass } from "@/components/forms";
  * are shown but disabled — quantity, live price for the selected
  * variant, and Add to Cart writing to the guest cart (capped by the
  * selected variant's stock).
+ *
+ * The selected colour is owned by ProductView (owner request,
+ * 2026-12-03) so the gallery can follow it: picking a colour here
+ * swaps the pictures on the left. The colour list is the product's
+ * declared list (plus any variant colours), which can include a
+ * colour that has no variants yet — it simply has nothing to buy
+ * until a variant is added for it. A product with no variants at all
+ * shows its colours for browsing and a plain not-available note
+ * instead of a dead purchase panel.
  */
 export default function ProductPurchase({
   variants,
+  colours,
+  colour,
+  onColourChange,
 }: {
   variants: CatalogVariant[];
+  colours: string[];
+  colour: string | null;
+  onColourChange: (colour: string | null) => void;
 }) {
   const active = useMemo(
     () => variants.filter((variant) => variant.isActive),
     [variants],
-  );
-  const colours = useMemo(
-    () => [...new Set(active.map((v) => v.colour).filter(Boolean))] as string[],
-    [active],
   );
   const sizes = useMemo(
     () => [...new Set(active.map((v) => v.size).filter(Boolean))] as string[],
     [active],
   );
 
-  const firstAvailable =
-    active.find((variant) => variant.stock > 0) ?? active[0];
-  const [colour, setColour] = useState<string | null>(
-    firstAvailable?.colour ?? null,
-  );
-  const [size, setSize] = useState<string | null>(firstAvailable?.size ?? null);
+  const [sizeChoice, setSizeChoice] = useState<string | null>(() => {
+    const first =
+      active.find((variant) => variant.colour === colour && variant.stock > 0) ??
+      active.find((variant) => variant.colour === colour) ??
+      active.find((variant) => variant.stock > 0) ??
+      active[0];
+    return first?.size ?? null;
+  });
   const [qty, setQty] = useState(1);
-  const [added, setAdded] = useState(false);
+  const [addedId, setAddedId] = useState<string | null>(null);
   const cart = useCart();
 
-  const selected =
-    active.find((v) => v.colour === colour && v.size === size) ?? null;
+  const variantFor = (forColour: string | null, forSize: string | null) =>
+    active.find((v) => v.colour === forColour && v.size === forSize) ?? null;
 
-  const variantFor = (nextColour: string | null, nextSize: string | null) =>
-    active.find((v) => v.colour === nextColour && v.size === nextSize) ?? null;
-
-  const pickColour = (next: string | null) => {
-    setColour(next);
-    setAdded(false);
-    // Keep the size if that combination exists, else jump to any
-    // in-stock combination for the new colour.
-    if (!variantFor(next, size)) {
-      const fallback =
-        active.find((v) => v.colour === next && v.stock > 0) ??
-        active.find((v) => v.colour === next);
-      setSize(fallback?.size ?? null);
-    }
-  };
+  // The size in force: the shopper's choice when that combination
+  // exists for the current colour; otherwise the colour's own first
+  // size (in stock first). Derived during render, so a colour change
+  // never leaves a stale size behind.
+  const size =
+    variantFor(colour, sizeChoice) !== null
+      ? sizeChoice
+      : (active.find((v) => v.colour === colour && v.stock > 0) ??
+          active.find((v) => v.colour === colour))?.size ?? null;
+  const selected = variantFor(colour, size);
+  const added = selected !== null && addedId === selected.id;
 
   const pickSize = (next: string | null) => {
-    setSize(next);
-    setAdded(false);
+    setSizeChoice(next);
+    setAddedId(null);
     if (!variantFor(colour, next)) {
       const fallback =
         active.find((v) => v.size === next && v.stock > 0) ??
         active.find((v) => v.size === next);
-      setColour(fallback?.colour ?? null);
+      if (fallback && fallback.colour !== colour) {
+        onColourChange(fallback.colour);
+      }
     }
   };
 
   const maxQty = selected ? Math.max(0, selected.stock) : 0;
+
+  const colourFieldset =
+    colours.length > 0 ? (
+      <fieldset className="mt-5">
+        <legend className="text-sm font-medium text-charcoal">Colour</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {colours.map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => onColourChange(option)}
+              aria-pressed={colour === option}
+              className={`border px-4 py-2 text-sm ${
+                colour === option
+                  ? "border-black bg-black text-white"
+                  : "border-charcoal/40 bg-white text-charcoal hover:border-black"
+              }`}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    ) : null;
+
+  if (active.length === 0) {
+    return (
+      <div>
+        <p className="text-sm text-medium-grey">
+          This product is not available to buy yet.
+        </p>
+        {colourFieldset}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -84,31 +130,12 @@ export default function ProductPurchase({
           ? selected.stock > 0
             ? `${selected.stock} in stock`
             : "Out of stock"
-          : "Choose a colour and size"}
+          : colour && !active.some((v) => v.colour === colour)
+            ? "No sizes for this colour yet"
+            : "Choose a colour and size"}
       </p>
 
-      {colours.length > 0 ? (
-        <fieldset className="mt-5">
-          <legend className="text-sm font-medium text-charcoal">Colour</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {colours.map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => pickColour(option)}
-                aria-pressed={colour === option}
-                className={`border px-4 py-2 text-sm ${
-                  colour === option
-                    ? "border-black bg-black text-white"
-                    : "border-charcoal/40 bg-white text-charcoal hover:border-black"
-                }`}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
+      {colourFieldset}
 
       {sizes.length > 0 ? (
         <fieldset className="mt-5">
@@ -166,7 +193,7 @@ export default function ProductPurchase({
           onClick={() => {
             if (!selected) return;
             cart.add(selected.id, qty, selected.stock);
-            setAdded(true);
+            setAddedId(selected.id);
           }}
           className={buttonClass}
         >

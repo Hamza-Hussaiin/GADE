@@ -1,6 +1,12 @@
 import { unlink } from "node:fs/promises";
 import path from "node:path";
-import { savePublicFile } from "@/server/storage";
+import { randomBytes } from "node:crypto";
+import {
+  cloudinaryCloudName,
+  isOwnCloudinaryUrl,
+  savePublicFile,
+  savePublicVideoFile,
+} from "@/server/storage";
 import type { BrandAsset } from "@prisma/client";
 import { getDb } from "@/server/db";
 import { isSitePhase, type SitePhase } from "@/lib/site";
@@ -38,6 +44,9 @@ export interface BrandData {
   phase: SitePhase;
   /** "Notify me" form flag (FR-P1-7) — off by default. */
   notifyForm: boolean;
+  /** Home page video URL (owner request, 2026-12-03); "" means no
+   * video, and the home page renders exactly as it did before. */
+  homeVideoUrl: string;
 }
 
 /**
@@ -65,6 +74,7 @@ export const DEFAULT_BRAND: BrandData = {
   email: "gade.official01@gmail.com",
   phase: "coming_soon",
   notifyForm: false,
+  homeVideoUrl: "",
 };
 
 /** Raw `site_settings` values, keyed as stored in the database. */
@@ -97,6 +107,7 @@ export function resolveBrand(
       typeof settings["coming_soon.notify_form"] === "boolean"
         ? settings["coming_soon.notify_form"]
         : defaults.notifyForm,
+    homeVideoUrl: asString(settings["home_video_url"]) ?? defaults.homeVideoUrl,
   };
 }
 
@@ -319,4 +330,77 @@ export async function rollbackLogo(
     newValue: { version, storageKey: asset.storageKey },
   });
   return active;
+}
+
+/* ------------------------------------------------------------------ */
+/* Home page video (owner request, 2026-12-03). One video, shown on   */
+/* the store home under the hero. Stored as the `home_video_url`      */
+/* setting: empty means no video, and the home page renders exactly   */
+/* as it did before the feature existed. Removing the video clears    */
+/* the setting, which restores that same view. The two entry points   */
+/* mirror the product video: file bytes for local storage, and a      */
+/* checked Cloudinary URL for the direct browser upload the live      */
+/* site uses.                                                         */
+/* ------------------------------------------------------------------ */
+
+export interface HomeVideoUpload {
+  data: Uint8Array;
+  extension: string;
+}
+
+export async function saveHomeVideo(
+  actorId: string,
+  upload: HomeVideoUpload,
+): Promise<string> {
+  const db = requireDb();
+  const before = await getBrand();
+  const unique = `${Date.now()}-${randomBytes(8).toString("hex")}`;
+  const storageKey = `/brand/home-video-${unique}.${upload.extension}`;
+  const url = await savePublicVideoFile(storageKey, upload.data);
+  await upsertSetting(db, "home_video_url", url);
+  await logAudit({
+    actorId,
+    action: "brand.home_video.upload",
+    entity: "brand",
+    oldValue: { homeVideoUrl: before.homeVideoUrl },
+    newValue: { homeVideoUrl: url },
+  });
+  return url;
+}
+
+export async function setHomeVideoUrl(
+  actorId: string,
+  url: string,
+): Promise<string> {
+  const db = requireDb();
+  const cloudName = cloudinaryCloudName();
+  if (!cloudName || !isOwnCloudinaryUrl(url, cloudName)) {
+    throw new AuthError(
+      "VALIDATION",
+      "That video address is not from this store's Cloudinary account.",
+    );
+  }
+  const before = await getBrand();
+  await upsertSetting(db, "home_video_url", url);
+  await logAudit({
+    actorId,
+    action: "brand.home_video.upload",
+    entity: "brand",
+    oldValue: { homeVideoUrl: before.homeVideoUrl },
+    newValue: { homeVideoUrl: url },
+  });
+  return url;
+}
+
+export async function deleteHomeVideo(actorId: string): Promise<void> {
+  const db = requireDb();
+  const before = await getBrand();
+  await upsertSetting(db, "home_video_url", "");
+  await logAudit({
+    actorId,
+    action: "brand.home_video.delete",
+    entity: "brand",
+    oldValue: { homeVideoUrl: before.homeVideoUrl },
+    newValue: { homeVideoUrl: "" },
+  });
 }

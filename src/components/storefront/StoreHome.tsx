@@ -17,6 +17,8 @@ import StorefrontShell from "./StorefrontShell";
  * Phase 1 Coming Soon page instead (src/app/page.tsx). Editorial
  * split hero: quiet white type block beside the hanger photograph,
  * then compact category tiles, an icon trust strip, and New arrivals.
+ * On mobile the hero leads with a shorter photograph over a compact
+ * type block (owner request, 2026-12-03) instead of the tall stack.
  */
 export default async function StoreHome() {
   const brand = await getBrand();
@@ -41,18 +43,17 @@ export default async function StoreHome() {
         aria-label="Welcome to GADE"
         className="rise grid overflow-hidden border border-charcoal/15 bg-white lg:grid-cols-2"
       >
-        <div className="flex flex-col justify-center px-6 py-10 sm:px-10 sm:py-14">
+        <div className="order-2 flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-14 lg:order-1">
           <p className="text-[11px] font-semibold tracking-[0.35em] text-medium-grey uppercase">
             GADE · Everyday essentials
           </p>
-          <h2 className="mt-4 text-5xl leading-[0.98] font-extrabold tracking-tight text-black uppercase sm:text-7xl">
+          <h2 className="mt-3 text-4xl leading-[0.98] font-extrabold tracking-tight text-black uppercase sm:mt-4 sm:text-7xl">
             More for less.
           </h2>
-          <p className="mt-4 max-w-md text-base leading-7 text-charcoal">
-            {"Quality you'd expect. Prices you'll appreciate."} Minimal pieces
-            in black, white and grey, made to be worn every day.
+          <p className="mt-3 max-w-md text-[15px] leading-6 text-charcoal sm:mt-4 sm:text-base sm:leading-7">
+            {brand.heroText}
           </p>
-          <div className="mt-7 flex flex-wrap items-center gap-4">
+          <div className="mt-6 flex flex-wrap items-center gap-4 sm:mt-7">
             <Link
               href="/shop"
               className="inline-flex items-center gap-2.5 bg-black px-7 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-opacity duration-200 hover:opacity-80"
@@ -68,9 +69,9 @@ export default async function StoreHome() {
             </Link>
           </div>
         </div>
-        <div className="relative min-h-72 sm:min-h-96 lg:min-h-full">
+        <div className="relative order-1 h-60 sm:h-80 lg:order-2 lg:h-auto lg:min-h-full">
           <Image
-            src="/brand/home-hero.webp"
+            src={brand.heroImageUrl}
             alt="Black, white and grey clothing on a rail"
             fill
             priority
@@ -147,7 +148,7 @@ export default async function StoreHome() {
             text: "Flat, honest shipping with no surprises",
           },
         ].map(({ Icon, title, text }) => (
-          <div key={title} className="flex items-start gap-3.5 bg-white px-5 py-4">
+          <div key={title} className="flex items-start gap-3.5 bg-white px-4 py-3 sm:px-5 sm:py-4">
             <Icon className="mt-0.5 h-6 w-6 shrink-0 text-black" />
             <div>
               <p className="text-[13px] font-semibold tracking-wide text-black uppercase">

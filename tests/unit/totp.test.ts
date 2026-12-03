@@ -69,9 +69,9 @@ describe("matchTotpCounter (audit MIN-04 replay guard)", () => {
 });
 
 describe("recovery codes", () => {
-  it("generates XXXX-XXXX codes from the unambiguous alphabet", () => {
+  it("generates XXXX-XXXX-XXXX codes from the unambiguous alphabet", () => {
     for (let i = 0; i < 20; i += 1) {
-      expect(generateRecoveryCode()).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+      expect(generateRecoveryCode()).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
     }
   });
 

@@ -9,6 +9,7 @@ import {
   type TotpActionResult,
 } from "./actions";
 import { buttonClass, inputClass, labelClass, secondaryButtonClass } from "@/components/forms";
+import PasswordInput from "@/components/auth/PasswordInput";
 
 /**
  * Two factor management (FR-AUTH-9, final slice): enrol with an
@@ -94,9 +95,8 @@ export default function TotpPanel({
           <label htmlFor="totp-disable-password" className={labelClass}>
             Current password
           </label>
-          <input
+          <PasswordInput
             id="totp-disable-password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}

@@ -23,6 +23,7 @@ function product(
     sizeGuide: null,
     sizeChartUrl: null,
     videoUrl: null,
+    colours: [],
     category: clothing,
     isActive: true,
     createdAt: "2026-11-20T09:00:00.000Z",

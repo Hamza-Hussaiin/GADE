@@ -27,6 +27,8 @@ export interface OrderEmailData {
   itemSummary: string;
   courier?: string | null;
   tracking?: string | null;
+  /** The ordering customer's name (admin notifications). */
+  customerName?: string | null;
 }
 
 export interface Mailer {
@@ -38,6 +40,14 @@ export interface Mailer {
   sendOrderConfirmation(to: string, order: OrderEmailData): Promise<void>;
   sendOrderShipped(to: string, order: OrderEmailData): Promise<void>;
   sendOrderDelivered(to: string, order: OrderEmailData): Promise<void>;
+  /**
+   * Admin notifications (owner request, 2026-12-03): the store is
+   * told about the order events it did not start itself — a new
+   * order, a customer cancellation, a return request.
+   */
+  sendAdminNewOrder(to: string, order: OrderEmailData): Promise<void>;
+  sendAdminOrderCanceled(to: string, order: OrderEmailData): Promise<void>;
+  sendAdminReturnRequested(to: string, order: OrderEmailData): Promise<void>;
 }
 
 function appUrl(): string {
@@ -140,6 +150,51 @@ class ResendMailer implements Mailer {
       "GADE · MORE FOR LESS.",
     ].join("\n"));
   }
+
+  async sendAdminNewOrder(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `New GADE order ${order.number}`, [
+      `A new order was placed on GADE: ${order.number}.`,
+      "",
+      order.itemSummary,
+      "",
+      `Total: ${order.totalFormatted} (Cash on Delivery)`,
+      order.customerName ? `Customer: ${order.customerName}` : "",
+      "",
+      `Open the admin to process it: ${appUrl()}/admin/orders`,
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
+  async sendAdminOrderCanceled(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Order ${order.number} canceled by the customer`, [
+      `The customer canceled order ${order.number}.`,
+      "",
+      order.itemSummary,
+      "",
+      `Total was: ${order.totalFormatted}`,
+      order.customerName ? `Customer: ${order.customerName}` : "",
+      "",
+      "The reserved stock has been released. No action is needed.",
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
+  async sendAdminReturnRequested(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Return requested for order ${order.number}`, [
+      `A return was requested for order ${order.number}.`,
+      "",
+      order.itemSummary,
+      "",
+      `Total: ${order.totalFormatted}`,
+      order.customerName ? `Customer: ${order.customerName}` : "",
+      "",
+      `Review it in the admin: ${appUrl()}/admin/orders`,
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
 }
 
 class LogMailer implements Mailer {
@@ -170,6 +225,18 @@ class LogMailer implements Mailer {
 
   async sendOrderDelivered(to: string): Promise<void> {
     this.log("order-delivered", to);
+  }
+
+  async sendAdminNewOrder(to: string): Promise<void> {
+    this.log("admin-new-order", to);
+  }
+
+  async sendAdminOrderCanceled(to: string): Promise<void> {
+    this.log("admin-order-canceled", to);
+  }
+
+  async sendAdminReturnRequested(to: string): Promise<void> {
+    this.log("admin-return-requested", to);
   }
 }
 

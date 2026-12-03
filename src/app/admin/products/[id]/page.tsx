@@ -22,7 +22,6 @@ import {
   deleteProductImageAction,
   moveProductImageAction,
   setProductImageColourAction,
-  setVariantStockAction,
   updateProductAction,
   updateVariantAction,
   uploadProductImageAction,
@@ -114,9 +113,10 @@ export default async function AdminEditProductPage({
       <section className={`${cardClass} mt-8`} aria-label="Variants">
         <h2 className="text-lg font-semibold text-black">Variants</h2>
         <p className="mt-1 text-sm text-medium-grey">
-          Type the exact number on hand into the Stock box of a variant
-          and press Set stock to update it. Deliveries and corrections can
-          also be recorded as +/− adjustments on the{" "}
+          Type the exact number on hand into the Stock box of a variant,
+          then press Save variant. That one button saves the whole row,
+          stock included. Deliveries and corrections can also be recorded
+          as adjustments on the{" "}
           <Link href="/admin/inventory" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
             Inventory page
           </Link>
@@ -203,13 +203,6 @@ export default async function AdminEditProductPage({
                 </label>
                 <button type="submit" className={secondaryButtonClass}>
                   Save variant
-                </button>
-                <button
-                  type="submit"
-                  formAction={setVariantStockAction}
-                  className={secondaryButtonClass}
-                >
-                  Set stock
                 </button>
               </div>
             </form>

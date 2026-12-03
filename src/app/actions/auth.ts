@@ -12,6 +12,7 @@ import {
   signupSchema,
 } from "@/server/auth/validation";
 import * as authService from "@/server/services/auth";
+import { mailer } from "@/server/mailer";
 import { postLoginPath } from "@/lib/post-login";
 import { createSession } from "@/server/auth/session";
 import {
@@ -55,14 +56,23 @@ export async function loginAction(
     return { error: firstIssue(parsed.error) };
   }
 
-  // Rate limit (FR-AUTH-7, audit MAJ-07): failures count against the
-  // email AND the client IP, so an attacker locks out their own
-  // network, not the victim's account.
-  const rateKey = `login:${parsed.data.email.toLowerCase()}`;
-  const ipKey = `login-ip:${await getClientIp()}`;
+  // Rate limit (FR-AUTH-7, audit MAJ-07; hardened by the 2026-12-03
+  // penetration test): the tight lock is on the email+IP PAIR (5
+  // failures), so an attacker locks out their own network's access
+  // to that account, never the account itself — previously five
+  // wrong passwords from anywhere locked the victim out everywhere
+  // for 15 minutes. Two backstops remain: the client IP across all
+  // accounts (25) and the account across all IPs (50, far above any
+  // honest use, only reachable by a distributed guessing attack).
+  const email = parsed.data.email.toLowerCase();
+  const ip = await getClientIp();
+  const rateKey = `login:${email}`;
+  const ipKey = `login-ip:${ip}`;
+  const pairKey = `login-pair:${email}|${ip}`;
   const lockedMs = Math.max(
-    await lockoutRemainingMs(rateKey),
+    await lockoutRemainingMs(pairKey),
     await lockoutRemainingMs(ipKey),
+    await lockoutRemainingMs(rateKey),
   );
   if (lockedMs > 0) {
     const minutes = Math.max(1, Math.ceil(lockedMs / 60000));
@@ -78,6 +88,7 @@ export async function loginAction(
       parsed.data.password,
     );
     await recordSuccess(rateKey);
+    await recordSuccess(pairKey);
     if (user.totpEnabled && user.totpSecret) {
       // Second factor first; no session exists until it checks out.
       await setTwoFactorChallenge(user.id);
@@ -88,8 +99,9 @@ export async function loginAction(
   } catch (error) {
     if (error instanceof AuthError) {
       if (error.code === "INVALID_CREDENTIALS") {
-        await recordFailure(rateKey);
+        await recordFailure(pairKey);
         await recordFailure(ipKey, 25);
+        await recordFailure(rateKey, 50);
       }
       return { error: error.message };
     }
@@ -112,21 +124,30 @@ export async function verifyTwoFactorAction(
     return { error: "This sign in attempt expired. Start again from the login page." };
   }
   const code = formValue(formData, "code").trim();
+  // Same pair-key shape as login (penetration test 2026-12-03): the
+  // tight lock binds the account to the attacker's network, so a
+  // stolen password alone cannot lock the owner out of the second
+  // factor step from somewhere else.
+  const ip = await getClientIp();
   const rateKey = `login2fa:${userId}`;
-  const ipKey = `login2fa-ip:${await getClientIp()}`;
+  const ipKey = `login2fa-ip:${ip}`;
+  const pairKey = `login2fa-pair:${userId}|${ip}`;
   if (
-    (await lockoutRemainingMs(rateKey)) > 0 ||
-    (await lockoutRemainingMs(ipKey)) > 0
+    (await lockoutRemainingMs(pairKey)) > 0 ||
+    (await lockoutRemainingMs(ipKey)) > 0 ||
+    (await lockoutRemainingMs(rateKey)) > 0
   ) {
     return { error: "Too many incorrect codes. Try again in a few minutes." };
   }
   const ok = await authService.verifySecondFactor(userId, code);
   if (!ok) {
-    await recordFailure(rateKey);
+    await recordFailure(pairKey);
     await recordFailure(ipKey, 25);
+    await recordFailure(rateKey, 50);
     return { error: "That code did not match. Try again, or use a recovery code." };
   }
   await recordSuccess(rateKey);
+  await recordSuccess(pairKey);
   await clearTwoFactorChallenge();
   await createSession(userId);
   const fresh = await authService.getUserById(userId);
@@ -166,10 +187,22 @@ export async function signupAction(
   try {
     await authService.signupCustomer(parsed.data);
   } catch (error) {
-    if (error instanceof AuthError) {
+    if (error instanceof AuthError && error.code === "EMAIL_TAKEN") {
+      // No account probing (penetration test 2026-12-03): signup used
+      // to answer "this email already exists", letting anyone check
+      // whether an address is registered. Now the response is the
+      // same as a successful signup, and the only person told about
+      // the existing account is its owner, by email.
+      try {
+        await mailer.sendAccountExistsNotice(parsed.data.email);
+      } catch {
+        // A mail failure must look identical from the outside too.
+      }
+    } else if (error instanceof AuthError) {
       return { error: error.message };
+    } else {
+      throw error;
     }
-    throw error;
   }
   redirect("/login?notice=verification-sent");
 }
@@ -192,6 +225,17 @@ export async function changePasswordAction(
     return { error: firstIssue(parsed.error) };
   }
 
+  // Guessing the current password was the one unlimited password
+  // check left (penetration test 2026-12-03): a hijacked or shared
+  // session could brute-force it at full speed. Same 5-in-15-minutes
+  // lock as the other credential checks, keyed to the account.
+  const changeKey = `changepw:${user.id}`;
+  if ((await lockoutRemainingMs(changeKey)) > 0) {
+    return {
+      error: "Too many incorrect attempts. Try again in a few minutes.",
+    };
+  }
+
   try {
     await authService.changePassword(
       user.id,
@@ -200,10 +244,14 @@ export async function changePasswordAction(
     );
   } catch (error) {
     if (error instanceof AuthError) {
+      if (error.code === "INVALID_CREDENTIALS") {
+        await recordFailure(changeKey);
+      }
       return { error: error.message };
     }
     throw error;
   }
+  await recordSuccess(changeKey);
   redirect(user.role === "customer" ? "/account" : "/admin");
 }
 
@@ -245,9 +293,25 @@ export async function forgotPasswordAction(
   if (!parsed.success) {
     return { error: firstIssue(parsed.error) };
   }
-  const resetKey = `reset:${parsed.data.email.toLowerCase()}`;
-  if ((await lockoutRemainingMs(resetKey)) === 0) {
-    await recordFailure(resetKey);
+  const email = parsed.data.email.toLowerCase();
+  const ip = await getClientIp();
+  const resetKey = `reset:${email}`;
+  const resetIpKey = `reset-ip:${ip}`;
+  const resetPairKey = `reset-pair:${email}|${ip}`;
+  // Same pair-key shape as login (penetration test 2026-12-03): the
+  // per-email key alone let anyone burn a victim's reset quota from
+  // anywhere. The tight limit (5) now binds the email to the
+  // requester's network; the email key survives only as a high
+  // backstop (25) against flooding one inbox from many networks,
+  // and the IP key (10) caps one network's total requests.
+  if (
+    (await lockoutRemainingMs(resetPairKey)) === 0 &&
+    (await lockoutRemainingMs(resetIpKey)) === 0 &&
+    (await lockoutRemainingMs(resetKey)) === 0
+  ) {
+    await recordFailure(resetPairKey);
+    await recordFailure(resetIpKey, 10);
+    await recordFailure(resetKey, 25);
     try {
       await authService.requestPasswordReset(parsed.data.email);
     } catch {

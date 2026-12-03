@@ -343,64 +343,44 @@ export async function updateVariantAction(formData: FormData): Promise<void> {
   if (!parsed.success) {
     backTo(path, { error: firstIssue(parsed.error) });
   }
+  // Stock (owner fix round 3, 2026-12-03): the variant form carries a
+  // Stock box, but Save variant used to ignore it — the owner typed a
+  // new level, pressed Save, saw "Variant saved." and the stock never
+  // changed; only the separate Set stock button applied it, which he
+  // reasonably never connected to the box. Save now saves the WHOLE
+  // row: when the typed level differs from the current one it is set
+  // through the inventory service (ledger entry included), which
+  // additionally needs inventory.manage. The separate Set stock
+  // button and its action are removed — one button, one meaning.
+  const stockParsed = stockSetSchema.safeParse({
+    variantId,
+    target: formValue(formData, "stock"),
+    note: "",
+  });
+  if (!stockParsed.success) {
+    backTo(path, { error: firstIssue(stockParsed.error) });
+  }
   try {
+    const product = await catalog.getProductAdmin(productId);
+    const variant = product?.variants.find((v) => v.id === variantId);
+    if (!variant) {
+      backTo(path, { error: "That variant no longer exists." });
+    }
+    const stockChanged = variant.stock !== stockParsed.data.target;
+    if (stockChanged) {
+      requirePermission(actor, "inventory.manage");
+    }
     await catalog.updateVariant(actor.id, variantId, parsed.data);
+    if (stockChanged) {
+      await setStock(variantId, stockParsed.data.target, actor.id);
+    }
   } catch (error) {
     handleError(path, error);
   }
   revalidatePath("/admin/products");
+  revalidatePath("/admin/inventory");
   revalidatePath("/shop");
   backTo(path, { notice: "Variant saved." });
-}
-
-/**
- * Set one variant's stock to an exact level from the product page
- * (owner request, 2026-12-03): the variant rows there showed stock
- * as a read-only box, and the Inventory page only accepted +/−
- * changes, so there was no way to type "there are 40 of these".
- * Guarded by `inventory.manage` — stock still moves only through
- * the inventory service, which records the set in the ledger.
- */
-export async function setVariantStockAction(
-  formData: FormData,
-): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
-  const productId = formValue(formData, "productId");
-  const path = `/admin/products/${productId}`;
-  try {
-    requirePermission(user, "inventory.manage");
-  } catch (error) {
-    if (error instanceof AuthError) {
-      backTo(path, {
-        error: "You do not have permission to change stock (inventory.manage).",
-      });
-    }
-    throw error;
-  }
-  const parsed = stockSetSchema.safeParse({
-    variantId: formValue(formData, "variantId"),
-    target: formValue(formData, "stock"),
-    note: "",
-  });
-  if (!parsed.success) {
-    backTo(path, { error: firstIssue(parsed.error) });
-  }
-  try {
-    const stock = await setStock(
-      parsed.data.variantId,
-      parsed.data.target,
-      user.id,
-    );
-    revalidatePath("/admin/products");
-    revalidatePath("/admin/inventory");
-    revalidatePath("/shop");
-    backTo(path, { notice: `Stock set. New level: ${stock}.` });
-  } catch (error) {
-    handleError(path, error);
-  }
 }
 
 const IMAGE_TYPES: Record<string, string> = {

@@ -22,6 +22,12 @@ export default function StoreHeader({
   categories: CatalogCategory[];
 }) {
   const roots = categories.filter((c) => c.parentId === null && c.isActive);
+  // Owner rule (2026-12-03): the domain must LAND on Coming Soon, so
+  // while the phase is coming_soon the Home link and the logo point
+  // to /home (the storefront home under its own address, reachable
+  // after logging in or with the preview cookie). Once the phase is
+  // live, `/` itself is the storefront home and they point there.
+  const homeHref = brand.phase === "live" ? "/" : "/home";
   const iconButtonClass =
     "relative flex h-9 w-9 items-center justify-center text-charcoal transition-colors duration-200 hover:text-black";
   return (
@@ -30,7 +36,7 @@ export default function StoreHeader({
       <div className="relative mx-auto flex w-full max-w-6xl items-center gap-3 px-5 py-2.5 sm:px-10">
         <nav aria-label="Shop" className="hidden flex-1 items-center gap-6 md:flex">
           <Link
-            href="/"
+            href={homeHref}
             className="nav-link text-[11px] font-semibold tracking-[0.18em] text-black uppercase"
           >
             Home
@@ -53,7 +59,7 @@ export default function StoreHeader({
         </nav>
 
         <Link
-          href="/"
+          href={homeHref}
           aria-label="GADE home"
           className="shrink-0 md:absolute md:left-1/2 md:-translate-x-1/2"
         >
@@ -76,7 +82,7 @@ export default function StoreHeader({
         <ul className="mx-auto flex w-full max-w-6xl items-center gap-6 overflow-x-auto px-5 py-2">
           <li>
             <Link
-              href="/"
+              href={homeHref}
               className="text-[11px] font-semibold tracking-[0.18em] text-black uppercase"
             >
               Home

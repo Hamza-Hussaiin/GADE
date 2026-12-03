@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { cookies } from "next/headers";
 import { getBrand } from "@/server/services/brand";
-import { getCurrentUser } from "@/server/auth/session";
 import { resolvePhase } from "@/lib/site";
 import BrandLogo from "@/components/brand/BrandLogo";
 import SocialIcons from "@/components/brand/SocialIcons";
@@ -41,22 +40,24 @@ const LOGO_IMAGE = {
 };
 
 /**
- * Which home this request gets (M3 + owner fix, 2026-12-03). When
- * the phase is `live`, `/` is the storefront home; while
- * `coming_soon`, the Phase 1 page below renders exactly as approved.
- * The database setting (brand.phase) is the source of truth; the
- * proxy's only transport — the `gade_phase` cookie (Brand Settings
- * mirror / `?preview=live`) — resolves the same way here so the home
- * page and the proxy can never disagree about the phase.
+ * Which home this request gets (M3; owner rule corrected 2026-12-03).
+ * When the phase is `live`, `/` is the storefront home; while
+ * `coming_soon`, the Phase 1 page below renders exactly as approved —
+ * for EVERYONE, signed in or not. The database setting (brand.phase)
+ * is the source of truth; the proxy's only transport — the
+ * `gade_phase` cookie (Brand Settings mirror / `?preview=live`) —
+ * resolves the same way here so the home page and the proxy can
+ * never disagree about the phase.
  *
- * A validated signed-in session also counts as store view: the proxy
- * lets any request carrying a session cookie through the Coming Soon
- * gate to the storefront (staff preview), but this page used to
- * believe only the phase cookie — so a signed-in owner browsing his
- * own shop was bounced to Coming Soon the moment he pressed Home or
- * the logo, while every other page showed him the store.
- * getCurrentUser validates the session properly (hash, expiry and
- * account status), so the page now agrees with the gate.
+ * The owner's rule, in his words: the domain "should land to coming
+ * soon, not the home, but pressing home after loging in should bring
+ * to home". So landing on gadepk.com always shows Coming Soon until
+ * launch, and the storefront home ALSO lives at `/home`, which is
+ * where the shop header's Home link and logo point while the phase
+ * is coming_soon (see StoreHeader and src/app/home/page.tsx). An
+ * earlier round briefly let a signed-in session flip `/` itself to
+ * the store; the owner rejected that because opening his own domain
+ * then showed him the shop instead of the Coming Soon landing.
  */
 async function homeShowsStore(): Promise<boolean> {
   const brand = await getBrand();
@@ -64,10 +65,7 @@ async function homeShowsStore(): Promise<boolean> {
   const transportPhase = resolvePhase({
     cookiePhase: cookieStore.get("gade_phase")?.value,
   });
-  if (brand.phase === "live" || transportPhase === "live") {
-    return true;
-  }
-  return (await getCurrentUser()) !== null;
+  return brand.phase === "live" || transportPhase === "live";
 }
 
 export async function generateMetadata(): Promise<Metadata> {

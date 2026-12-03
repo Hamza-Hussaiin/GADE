@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  effectiveColours,
+  galleryForColour,
   picturesForColour,
   productColours,
   variantsForColour,
@@ -112,5 +114,65 @@ describe("variantsForColour", () => {
   it("keeps one size (null) variants for bags and accessories", () => {
     const tote = [variant("TOTE-BLK", null, "Black")];
     expect(variantsForColour(tote, "Black")).toHaveLength(1);
+  });
+});
+
+describe("effectiveColours", () => {
+  it("puts the declared list first, in the admin's order", () => {
+    const product = { colours: ["White", "Black"], variants: VARIANTS };
+    expect(effectiveColours(product)).toEqual(["White", "Black"]);
+  });
+
+  it("adds variant colours that are not on the list", () => {
+    const product = { colours: ["Black"], variants: VARIANTS };
+    expect(effectiveColours(product)).toEqual(["Black", "White"]);
+  });
+
+  it("falls back to variant colours when nothing is declared", () => {
+    const product = { colours: [], variants: VARIANTS };
+    expect(effectiveColours(product)).toEqual(["Black", "White"]);
+  });
+
+  it("is empty for a colourless product", () => {
+    const product = { colours: [], variants: [variant("A", "M", null)] };
+    expect(effectiveColours(product)).toEqual([]);
+  });
+});
+
+describe("galleryForColour", () => {
+  const images = [
+    image("/shared.png", 0, null),
+    image("/black-front.png", 1, "Black"),
+    image("/white-front.png", 2, "White"),
+    image("/black-back.png", 3, "Black"),
+  ];
+
+  it("returns the colour's pictures first, then the shared ones", () => {
+    expect(galleryForColour(images, "Black").map((i) => i.url)).toEqual([
+      "/black-front.png",
+      "/black-back.png",
+      "/shared.png",
+    ]);
+  });
+
+  it("never borrows another colour's pictures", () => {
+    expect(galleryForColour(images, "White").map((i) => i.url)).toEqual([
+      "/white-front.png",
+      "/shared.png",
+    ]);
+  });
+
+  it("falls back to all pictures for a colour with none of its own", () => {
+    const only = [image("/a.png", 0, "Black"), image("/b.png", 1, "Black")];
+    expect(galleryForColour(only, "White").map((i) => i.url)).toEqual([
+      "/a.png",
+      "/b.png",
+    ]);
+  });
+
+  it("with no colour chosen, shared pictures lead", () => {
+    expect(galleryForColour(images, null).map((i) => i.url)).toEqual([
+      "/shared.png",
+    ]);
   });
 });

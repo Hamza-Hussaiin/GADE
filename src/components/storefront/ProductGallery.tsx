@@ -3,13 +3,16 @@
 import { useState } from "react";
 import Image from "next/image";
 import type { CatalogImage } from "@/server/services/catalog";
+import { ArrowLeftIcon, ArrowRightIcon } from "@/components/icons";
 
 /**
  * Product gallery (M3): first image is the main view; thumbnails swap
  * it. A product video (owner request, 2026-12-03) rides along as the
  * last slide: the main view becomes a player and the thumbnail is a
  * play button. With no media at all, a monochrome placeholder block
- * is shown.
+ * is shown. Previous/next arrows sit on the main picture (owner
+ * request, 2026-12-03) and cycle through every slide, wrapping
+ * around at both ends.
  */
 export default function ProductGallery({
   images,
@@ -24,6 +27,12 @@ export default function ProductGallery({
   const main = images[selected];
   const onVideo = Boolean(videoUrl) && selected >= images.length;
   const slideCount = images.length + (videoUrl ? 1 : 0);
+  const goPrevious = () =>
+    setSelected((current) => (current - 1 + slideCount) % slideCount);
+  const goNext = () =>
+    setSelected((current) => (current + 1) % slideCount);
+  const arrowClass =
+    "absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center border border-charcoal/25 bg-white text-black transition-colors duration-200 hover:bg-black hover:text-white";
 
   if (!main && !videoUrl) {
     return (
@@ -61,6 +70,26 @@ export default function ProductGallery({
             className="object-cover"
             sizes="(max-width: 1024px) 100vw, 50vw"
           />
+        ) : null}
+        {slideCount > 1 ? (
+          <>
+            <button
+              type="button"
+              onClick={goPrevious}
+              aria-label="Previous photo"
+              className={`${arrowClass} left-3`}
+            >
+              <ArrowLeftIcon className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Next photo"
+              className={`${arrowClass} right-3`}
+            >
+              <ArrowRightIcon className="h-5 w-5" />
+            </button>
+          </>
         ) : null}
       </div>
       {slideCount > 1 ? (

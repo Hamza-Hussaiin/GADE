@@ -76,7 +76,17 @@ const optionalUrlSchema = z
   .string()
   .trim()
   .refine(
-    (value) => value === "" || URL.canParse(value),
+    (value) => {
+      if (value === "") return true;
+      if (!URL.canParse(value)) return false;
+      // Scheme allow-list (penetration test 2026-12-03): these URLs
+      // are rendered verbatim into public <a href> links, and
+      // URL.canParse alone also accepts javascript: and data: URLs,
+      // which would turn a stored brand link into a click-triggered
+      // script. Only web links are legitimate here.
+      const protocol = new URL(value).protocol;
+      return protocol === "https:" || protocol === "http:";
+    },
     "Enter a valid URL, or leave it empty.",
   );
 

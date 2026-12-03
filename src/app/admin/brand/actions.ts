@@ -11,6 +11,8 @@ import {
   firstIssue,
 } from "@/server/auth/validation";
 import { prepareImage } from "@/server/image-data";
+import { sniffVideo } from "@/server/video-data";
+import { createDirectVideoUpload } from "@/server/storage";
 import * as brandService from "@/server/services/brand";
 
 /**
@@ -150,4 +152,83 @@ export async function rollbackLogoAction(formData: FormData): Promise<void> {
 
   revalidatePath("/", "layout");
   backTo({ notice: `Logo rolled back to version ${version}.` });
+}
+
+/* ------------------------------------------------------------------ */
+/* Home page video (owner request, 2026-12-03): the same two upload   */
+/* routes as the product video — a form post for local storage, and   */
+/* a signed direct-to-Cloudinary upload on the live site.             */
+/* ------------------------------------------------------------------ */
+
+const MAX_HOME_VIDEO_FORM_BYTES = 25 * 1024 * 1024;
+
+export async function uploadHomeVideoAction(
+  formData: FormData,
+): Promise<void> {
+  const actor = await requireBrandManager();
+
+  const file = formData.get("video");
+  if (!(file instanceof File) || file.size === 0) {
+    backTo({ error: "Choose a video file to upload." });
+  }
+  if (file.size > MAX_HOME_VIDEO_FORM_BYTES) {
+    backTo({ error: "Video file is too large (maximum 25 MB here)." });
+  }
+  const data = new Uint8Array(await file.arrayBuffer());
+  const sniffed = sniffVideo(data);
+  if (!sniffed) {
+    backTo({ error: "That file is not an MP4, WebM or MOV video." });
+  }
+
+  try {
+    await brandService.saveHomeVideo(actor.id, {
+      data,
+      extension: sniffed.extension,
+    });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      backTo({ error: error.message });
+    }
+    throw error;
+  }
+
+  revalidatePath("/", "layout");
+  backTo({ notice: "Home page video saved. It now shows on the home page." });
+}
+
+export async function getHomeVideoUploadSignatureAction(): Promise<ReturnType<
+  typeof createDirectVideoUpload
+>> {
+  await requireBrandManager();
+  return createDirectVideoUpload();
+}
+
+export async function saveHomeVideoUrlAction(
+  url: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const actor = await requireBrandManager();
+  try {
+    await brandService.setHomeVideoUrl(actor.id, url);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: false, error: "The video could not be saved." };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function deleteHomeVideoAction(): Promise<void> {
+  const actor = await requireBrandManager();
+  try {
+    await brandService.deleteHomeVideo(actor.id);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      backTo({ error: error.message });
+    }
+    throw error;
+  }
+  revalidatePath("/", "layout");
+  backTo({ notice: "Home page video removed. The home page is back to normal." });
 }

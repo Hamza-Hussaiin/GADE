@@ -438,6 +438,7 @@ export async function saveProductAction(formData: FormData): Promise<void> {
     };
   }
   const updates: ExistingUpdate[] = [];
+  const removals: string[] = [];
   const submittedSkus = new Set<string>();
   let anyStockChange = false;
   for (let i = 0; i < existingCount; i += 1) {
@@ -448,6 +449,13 @@ export async function saveProductAction(formData: FormData): Promise<void> {
         error:
           "One variant on this page no longer exists. Reload the page and save again.",
       });
+    }
+    // A row marked for removal (owner request, 2026-12-03) needs no
+    // field validation at all — it is deleted on apply, and its SKU
+    // becomes free for the other rows in this same save.
+    if (formData.get(`ev.${i}.removed`) === "on") {
+      removals.push(variantId);
+      continue;
     }
     const pricePaisa = parseRupeesToPaisa(formValue(formData, `ev.${i}.price`));
     if (pricePaisa === null) {
@@ -500,7 +508,9 @@ export async function saveProductAction(formData: FormData): Promise<void> {
   const newCount =
     Number.isInteger(newRaw) && newRaw > 0 ? Math.min(newRaw, 50) : 0;
   const takenSkus = new Set<string>([
-    ...product.variants.map((v) => v.sku),
+    ...product.variants
+      .filter((v) => !removals.includes(v.id))
+      .map((v) => v.sku),
     ...submittedSkus,
   ]);
   const newRows: VariantFormInput[] = [];
@@ -544,9 +554,13 @@ export async function saveProductAction(formData: FormData): Promise<void> {
     }
   }
 
-  // ---- Apply: details + colours, then variant rows, then new rows.
+  // ---- Apply: details + colours, then removals (they free their
+  // SKUs for the rows below), then variant rows, then new rows.
   try {
     await catalog.updateProduct(actor.id, id, parsed.data);
+    for (const variantId of removals) {
+      await catalog.removeVariant(actor.id, variantId);
+    }
     for (const update of updates) {
       await catalog.updateVariant(actor.id, update.variantId, update.data);
       if (update.target !== update.currentStock) {
@@ -562,7 +576,12 @@ export async function saveProductAction(formData: FormData): Promise<void> {
   revalidatePath("/admin/products");
   revalidatePath("/admin/inventory");
   revalidatePath("/shop");
-  backTo(path, { notice: "Product saved. All your changes are updated." });
+  backTo(path, {
+    notice:
+      removals.length > 0
+        ? `Product saved. All your changes are updated. ${removals.length} variant${removals.length === 1 ? "" : "s"} removed.`
+        : "Product saved. All your changes are updated.",
+  });
 }
 
 export async function setProductActiveAction(

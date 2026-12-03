@@ -69,22 +69,27 @@ export async function consumeAuthToken(
     return null;
   }
   try {
+    // Atomic claim (penetration test 2026-12-03): the previous
+    // find-check-update sequence let two concurrent requests with
+    // the same token both pass the unused check before either marked
+    // it used. A single conditional update means exactly one caller
+    // can ever claim a token.
+    const claimed = await db.authToken.updateMany({
+      where: {
+        tokenHash: hashToken(rawToken),
+        type,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count !== 1) {
+      return null;
+    }
     const token = await db.authToken.findUnique({
       where: { tokenHash: hashToken(rawToken) },
     });
-    if (
-      !token ||
-      token.type !== type ||
-      token.usedAt !== null ||
-      token.expiresAt.getTime() <= Date.now()
-    ) {
-      return null;
-    }
-    await db.authToken.update({
-      where: { id: token.id },
-      data: { usedAt: new Date() },
-    });
-    return token.userId;
+    return token?.userId ?? null;
   } catch {
     return null;
   }

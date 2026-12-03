@@ -393,6 +393,178 @@ export async function updateProductAction(formData: FormData): Promise<void> {
   backTo(path, { notice: "Product saved." });
 }
 
+/**
+ * The edit page's ONE save (owner request, 2026-12-03): the details,
+ * the colours and every variant row arrive in a single form and are
+ * applied together. Before this, the page was a stack of small forms
+ * (Save details, Save variant per row, Add variant), and the owner
+ * edited fields, scrolled to the end, found no Save there and lost
+ * the changes — "not able to change settings after initial settings".
+ * Every row is validated BEFORE anything is written, so a bad price
+ * or a doubled SKU refuses the whole save with a plain message
+ * instead of half-applying it. Stock still only moves through the
+ * inventory service, and only when the typed level actually changed
+ * (which additionally needs inventory.manage, as before).
+ */
+export async function saveProductAction(formData: FormData): Promise<void> {
+  const actor = await requireCatalogManager();
+  const id = formValue(formData, "id");
+  const path = `/admin/products/${id}`;
+  const parsed = parseProductForm(formData);
+  if (!parsed.success) {
+    backTo(path, { error: firstIssue(parsed.error) });
+  }
+  const product = await catalog.getProductAdmin(id);
+  if (!product) {
+    backTo("/admin/products", { error: "That product no longer exists." });
+  }
+
+  // ---- Validate the existing variant rows.
+  const existingRaw = Number(formValue(formData, "existingVariantCount"));
+  const existingCount =
+    Number.isInteger(existingRaw) && existingRaw > 0
+      ? Math.min(existingRaw, 200)
+      : 0;
+  interface ExistingUpdate {
+    variantId: string;
+    currentStock: number;
+    target: number;
+    data: {
+      sku: string;
+      size: string | null;
+      colour: string | null;
+      pricePaisa: number;
+      isActive: boolean;
+    };
+  }
+  const updates: ExistingUpdate[] = [];
+  const submittedSkus = new Set<string>();
+  let anyStockChange = false;
+  for (let i = 0; i < existingCount; i += 1) {
+    const variantId = formValue(formData, `ev.${i}.id`);
+    const variant = product.variants.find((v) => v.id === variantId);
+    if (!variant) {
+      backTo(path, {
+        error:
+          "One variant on this page no longer exists. Reload the page and save again.",
+      });
+    }
+    const pricePaisa = parseRupeesToPaisa(formValue(formData, `ev.${i}.price`));
+    if (pricePaisa === null) {
+      backTo(path, {
+        error: `Variant ${variant.sku}: enter a valid price in rupees.`,
+      });
+    }
+    const rowParsed = variantEditSchema.safeParse({
+      sku: formValue(formData, `ev.${i}.sku`),
+      size: formValue(formData, `ev.${i}.size`),
+      colour: formValue(formData, `ev.${i}.colour`),
+      pricePaisa,
+      isActive: formData.get(`ev.${i}.active`) === "on",
+    });
+    if (!rowParsed.success) {
+      backTo(path, {
+        error: `Variant ${variant.sku}: ${firstIssue(rowParsed.error)}`,
+      });
+    }
+    const stockParsed = stockSetSchema.safeParse({
+      variantId,
+      target: formValue(formData, `ev.${i}.stock`),
+      note: "",
+    });
+    if (!stockParsed.success) {
+      backTo(path, {
+        error: `Variant ${variant.sku}: ${firstIssue(stockParsed.error)}`,
+      });
+    }
+    if (submittedSkus.has(rowParsed.data.sku)) {
+      backTo(path, {
+        error: `Two variants on this page use the SKU ${rowParsed.data.sku}. Give each variant its own SKU and save again.`,
+      });
+    }
+    submittedSkus.add(rowParsed.data.sku);
+    if (stockParsed.data.target !== variant.stock) {
+      anyStockChange = true;
+    }
+    updates.push({
+      variantId,
+      currentStock: variant.stock,
+      target: stockParsed.data.target,
+      data: rowParsed.data,
+    });
+  }
+
+  // ---- Validate the new variant rows (blank SKUs are generated,
+  // exactly as the standalone add-variant form does).
+  const newRaw = Number(formValue(formData, "newVariantCount"));
+  const newCount =
+    Number.isInteger(newRaw) && newRaw > 0 ? Math.min(newRaw, 50) : 0;
+  const takenSkus = new Set<string>([
+    ...product.variants.map((v) => v.sku),
+    ...submittedSkus,
+  ]);
+  const newRows: VariantFormInput[] = [];
+  for (let i = 0; i < newCount; i += 1) {
+    const prefix = `nv.${i}.`;
+    const hasContent =
+      formValue(formData, `${prefix}size`).trim() !== "" ||
+      formValue(formData, `${prefix}colour`).trim() !== "" ||
+      formValue(formData, `${prefix}price`).trim() !== "";
+    if (formValue(formData, `${prefix}sku`).trim() === "" && hasContent) {
+      const base =
+        [formValue(formData, `${prefix}colour`), formValue(formData, `${prefix}size`)]
+          .map((part) => part.trim().toUpperCase().replace(/\s+/g, "-"))
+          .filter(Boolean)
+          .join("-") || "VARIANT";
+      let candidate = base;
+      for (let suffix = 2; takenSkus.has(candidate); suffix += 1) {
+        candidate = `${base}-${suffix}`;
+      }
+      formData.set(`${prefix}sku`, candidate);
+    }
+    const row = parseVariantRow(formData, prefix, path);
+    if (!row) {
+      continue;
+    }
+    if (submittedSkus.has(row.sku)) {
+      backTo(path, {
+        error: `Two variants on this page use the SKU ${row.sku}. Give each variant its own SKU and save again.`,
+      });
+    }
+    submittedSkus.add(row.sku);
+    takenSkus.add(row.sku);
+    newRows.push(row);
+  }
+
+  if (anyStockChange) {
+    try {
+      requirePermission(actor, "inventory.manage");
+    } catch (error) {
+      handleError(path, error);
+    }
+  }
+
+  // ---- Apply: details + colours, then variant rows, then new rows.
+  try {
+    await catalog.updateProduct(actor.id, id, parsed.data);
+    for (const update of updates) {
+      await catalog.updateVariant(actor.id, update.variantId, update.data);
+      if (update.target !== update.currentStock) {
+        await setStock(update.variantId, update.target, actor.id);
+      }
+    }
+    for (const row of newRows) {
+      await catalog.addVariant(actor.id, id, row);
+    }
+  } catch (error) {
+    handleError(path, error);
+  }
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/inventory");
+  revalidatePath("/shop");
+  backTo(path, { notice: "Product saved. All your changes are updated." });
+}
+
 export async function setProductActiveAction(
   formData: FormData,
 ): Promise<void> {

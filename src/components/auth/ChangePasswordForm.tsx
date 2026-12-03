@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import PasswordInput from "@/components/auth/PasswordInput";
 import {
   changePasswordAction,
   type AuthFormState,
@@ -29,10 +30,9 @@ export default function ChangePasswordForm() {
         <label htmlFor="cp-current" className={labelClass}>
           Current password
         </label>
-        <input
+        <PasswordInput
           id="cp-current"
           name="currentPassword"
-          type="password"
           autoComplete="current-password"
           required
           className={inputClass}
@@ -42,10 +42,9 @@ export default function ChangePasswordForm() {
         <label htmlFor="cp-new" className={labelClass}>
           New password
         </label>
-        <input
+        <PasswordInput
           id="cp-new"
           name="newPassword"
-          type="password"
           autoComplete="new-password"
           required
           minLength={10}
@@ -60,10 +59,9 @@ export default function ChangePasswordForm() {
         <label htmlFor="cp-confirm" className={labelClass}>
           Confirm new password
         </label>
-        <input
+        <PasswordInput
           id="cp-confirm"
           name="confirmPassword"
-          type="password"
           autoComplete="new-password"
           required
           className={inputClass}

@@ -10,8 +10,8 @@ import {
   type CatalogVariant,
 } from "@/server/services/catalog-types";
 import {
+  effectiveColours,
   picturesForColour,
-  productColours,
   variantsForColour,
 } from "@/lib/card-colours";
 import { formatPKR } from "@/lib/money";
@@ -32,7 +32,9 @@ import { BagIcon, CheckIcon } from "@/components/icons";
  */
 export default function ProductCard({ product }: { product: CatalogProduct }) {
   const { add } = useCart();
-  const colours = productColours(product.variants);
+  // The product's declared colours first (the admin's list), then any
+  // variant colours — the same list the product page shows.
+  const colours = effectiveColours(product);
   const [colour, setColour] = useState<string | null>(colours[0] ?? null);
   const [mode, setMode] = useState<"idle" | "sizes" | "added">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

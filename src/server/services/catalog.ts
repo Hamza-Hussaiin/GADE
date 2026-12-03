@@ -740,6 +740,45 @@ export async function updateVariant(
   });
 }
 
+/**
+ * Remove a variant completely (owner request, 2026-12-03): the
+ * variant disappears from everywhere it is connected to. The schema
+ * is built for exactly this — stock movements and stock
+ * reservations cascade with the row, carts hold only variant ids
+ * and re-resolve them on every view (so the line simply stops
+ * appearing), and order items keep their purchase-time snapshots
+ * with the variant link set to null, so past orders stay complete
+ * and correct. The removal itself is audit-logged with a snapshot
+ * of what was removed.
+ */
+export async function removeVariant(
+  actorId: string,
+  variantId: string,
+): Promise<void> {
+  const db = requireDb();
+  const before = await db.productVariant.findUnique({
+    where: { id: variantId },
+  });
+  if (!before) {
+    throw new AuthError("VALIDATION", "Variant not found.");
+  }
+  await db.productVariant.delete({ where: { id: variantId } });
+  await logAudit({
+    actorId,
+    action: "product.variant.remove",
+    entity: "product_variant",
+    entityId: variantId,
+    oldValue: {
+      productId: before.productId,
+      sku: before.sku,
+      size: before.size,
+      colour: before.colour,
+      pricePaisa: before.pricePaisa,
+      stock: before.stock,
+    },
+  });
+}
+
 export interface ProductImageUpload {
   data: Uint8Array;
   mime: string;

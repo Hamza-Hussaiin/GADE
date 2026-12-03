@@ -43,6 +43,8 @@ export interface CatalogProduct {
   fabric: string | null;
   careNotes: string | null;
   sizeGuide: string | null;
+  sizeChartUrl: string | null;
+  videoUrl: string | null;
   category: { id: string; name: string; slug: string };
   isActive: boolean;
   /** ISO 8601 — drives the "newest" sort. */

@@ -91,6 +91,11 @@ export default async function ProductPage({
   ]);
   const summary = reviewsService.summarizeRatings(reviews.map((r) => r.rating));
   const currentUser = await getCurrentUser();
+  // Exact stock counts are for admins and assigned staff only (owner
+  // request, 2026-12-04); everyone else sees plain availability.
+  const canSeeStock = Boolean(
+    currentUser && currentUser.role !== "customer",
+  );
   const [canReview, ownReview] = currentUser
     ? await Promise.all([
         reviewsService.canReviewProduct(currentUser.id, product.id),
@@ -171,6 +176,7 @@ export default async function ProductPage({
         variants={product.variants}
         colours={colours}
         initialColour={initialColour}
+        showStockCount={canSeeStock}
         header={
           <>
             <h1 className="text-3xl font-bold tracking-tight text-black">

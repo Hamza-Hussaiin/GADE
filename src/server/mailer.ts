@@ -13,6 +13,12 @@
  * delivers to the account owner's own email (test mode). Verify the
  * store domain in the Resend dashboard to email all customers.
  *
+ * Copy rule (owner, 2026-12-08): email prose carries NO dashes of
+ * any kind, because they read as machine generated. Subjects and
+ * body lines are written without hyphens or dash punctuation; only
+ * identifiers keep their characters (the order number, URLs, email
+ * addresses). A unit test renders every template and enforces this.
+ *
  * The raw token is a credential: it appears ONLY inside the email
  * itself, never in logs.
  */
@@ -29,6 +35,8 @@ export interface OrderEmailData {
   tracking?: string | null;
   /** The ordering customer's name (admin notifications). */
   customerName?: string | null;
+  /** Who canceled the order (admin cancellation notice only). */
+  canceledBy?: "customer" | "team";
 }
 
 export interface Mailer {
@@ -43,18 +51,33 @@ export interface Mailer {
    * person who learns the account exists is its owner.
    */
   sendAccountExistsNotice(to: string): Promise<void>;
-  /** Order lifecycle emails (FR-NTF-1, audit MAJ-19). */
-  sendOrderConfirmation(to: string, order: OrderEmailData): Promise<void>;
+  /**
+   * Order lifecycle emails to the customer (FR-NTF-1, audit MAJ-19;
+   * extended 2026-12-08 so EVERY status change emails the customer:
+   * received at placement, then confirmed, packed, shipped,
+   * delivered, canceled, return requested, refunded, and a dedicated
+   * notice when a return request is declined).
+   */
+  sendOrderReceived(to: string, order: OrderEmailData): Promise<void>;
+  sendOrderConfirmed(to: string, order: OrderEmailData): Promise<void>;
+  sendOrderPacked(to: string, order: OrderEmailData): Promise<void>;
   sendOrderShipped(to: string, order: OrderEmailData): Promise<void>;
   sendOrderDelivered(to: string, order: OrderEmailData): Promise<void>;
+  sendOrderCanceled(to: string, order: OrderEmailData): Promise<void>;
+  sendOrderReturnRequested(to: string, order: OrderEmailData): Promise<void>;
+  sendOrderRefunded(to: string, order: OrderEmailData): Promise<void>;
+  sendOrderReturnDeclined(to: string, order: OrderEmailData): Promise<void>;
   /**
-   * Admin notifications (owner request, 2026-12-03): the store is
-   * told about the order events it did not start itself — a new
-   * order, a customer cancellation, a return request.
+   * Team notifications (owner request, 2026-12-03; extended
+   * 2026-12-08): the store team hears about a new order, a
+   * cancellation (by the customer or by the team), a return request
+   * and a refund being issued. Recipients are resolved in the
+   * orders service: brand contact, Super Admins and related staff.
    */
   sendAdminNewOrder(to: string, order: OrderEmailData): Promise<void>;
   sendAdminOrderCanceled(to: string, order: OrderEmailData): Promise<void>;
   sendAdminReturnRequested(to: string, order: OrderEmailData): Promise<void>;
+  sendAdminRefundIssued(to: string, order: OrderEmailData): Promise<void>;
 }
 
 function appUrl(): string {
@@ -116,15 +139,41 @@ class ResendMailer implements Mailer {
     ].join("\n"));
   }
 
-  async sendOrderConfirmation(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Your GADE order ${order.number} is confirmed`, [
-      `Thank you for shopping with GADE. Your order ${order.number} is confirmed.`,
+  async sendOrderReceived(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Your GADE order ${order.number} has been received`, [
+      `Thank you for shopping with GADE. We have received your order ${order.number}.`,
       "",
       order.itemSummary,
       "",
       `Total: ${order.totalFormatted} (Cash on Delivery)`,
       "",
-      "We will email you again when your order ships.",
+      "We will email you when your order is confirmed and again when it ships.",
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
+  async sendOrderConfirmed(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Your GADE order ${order.number} is confirmed`, [
+      `Good news: your order ${order.number} is confirmed and we are preparing it now.`,
+      "",
+      order.itemSummary,
+      "",
+      `Total: ${order.totalFormatted} (Cash on Delivery)`,
+      "",
+      "We will email you again when your order is packed.",
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
+  async sendOrderPacked(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Your GADE order ${order.number} is packed`, [
+      `Your order ${order.number} is packed and getting ready to ship.`,
+      "",
+      order.itemSummary,
+      "",
+      "We will email you the courier and tracking details as soon as it leaves us.",
       "",
       "GADE · MORE FOR LESS.",
     ].join("\n"));
@@ -158,6 +207,59 @@ class ResendMailer implements Mailer {
     ].join("\n"));
   }
 
+  async sendOrderCanceled(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Your GADE order ${order.number} has been canceled`, [
+      `Your order ${order.number} has been canceled.`,
+      "",
+      order.itemSummary,
+      "",
+      `Total was: ${order.totalFormatted}`,
+      "",
+      "This order was Cash on Delivery, so no payment was taken and nothing is owed.",
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
+  async sendOrderReturnRequested(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `We received your return request for order ${order.number}`, [
+      `We have received your return request for order ${order.number}.`,
+      "",
+      order.itemSummary,
+      "",
+      "Our team will review it and email you the decision. If the return",
+      "is accepted, we will complete your refund and let you know.",
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
+  async sendOrderRefunded(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Your refund for order ${order.number} is complete`, [
+      `Your refund for order ${order.number} is complete.`,
+      "",
+      order.itemSummary,
+      "",
+      "Our team has processed the refund for the returned items.",
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
+  async sendOrderReturnDeclined(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Your return request for order ${order.number} was not accepted`, [
+      `We reviewed your return request for order ${order.number} and we could not accept it.`,
+      "",
+      order.itemSummary,
+      "",
+      "Your order stays delivered and complete. If you think we missed",
+      "something, message us on WhatsApp from the store site and we",
+      "will look again.",
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
   async sendAdminNewOrder(to: string, order: OrderEmailData): Promise<void> {
     await sendViaResend(to, `New GADE order ${order.number}`, [
       `A new order was placed on GADE: ${order.number}.`,
@@ -174,18 +276,27 @@ class ResendMailer implements Mailer {
   }
 
   async sendAdminOrderCanceled(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Order ${order.number} canceled by the customer`, [
-      `The customer canceled order ${order.number}.`,
-      "",
-      order.itemSummary,
-      "",
-      `Total was: ${order.totalFormatted}`,
-      order.customerName ? `Customer: ${order.customerName}` : "",
-      "",
-      "The reserved stock has been released. No action is needed.",
-      "",
-      "GADE · MORE FOR LESS.",
-    ].join("\n"));
+    const byTeam = order.canceledBy === "team";
+    await sendViaResend(
+      to,
+      byTeam
+        ? `Order ${order.number} canceled by the store team`
+        : `Order ${order.number} canceled by the customer`,
+      [
+        byTeam
+          ? `A member of the store team canceled order ${order.number}.`
+          : `The customer canceled order ${order.number}.`,
+        "",
+        order.itemSummary,
+        "",
+        `Total was: ${order.totalFormatted}`,
+        order.customerName ? `Customer: ${order.customerName}` : "",
+        "",
+        "The reserved stock has been released. No action is needed.",
+        "",
+        "GADE · MORE FOR LESS.",
+      ].join("\n"),
+    );
   }
 
   async sendAccountExistsNotice(to: string): Promise<void> {
@@ -196,7 +307,7 @@ class ResendMailer implements Mailer {
       `${appUrl()}/login`,
       "",
       "If you forgot your password, you can reset it from the login page.",
-      "If this was not you, you can ignore this email — nothing has changed.",
+      "If this was not you, you can ignore this email. Nothing has changed.",
       "",
       "GADE · MORE FOR LESS.",
     ].join("\n"));
@@ -212,6 +323,23 @@ class ResendMailer implements Mailer {
       order.customerName ? `Customer: ${order.customerName}` : "",
       "",
       `Review it in the admin: ${appUrl()}/admin/orders`,
+      "",
+      "GADE · MORE FOR LESS.",
+    ].join("\n"));
+  }
+
+  async sendAdminRefundIssued(to: string, order: OrderEmailData): Promise<void> {
+    await sendViaResend(to, `Refund issued for order ${order.number}`, [
+      `A refund was issued for order ${order.number}.`,
+      "",
+      order.itemSummary,
+      "",
+      `Total: ${order.totalFormatted}`,
+      order.customerName ? `Customer: ${order.customerName}` : "",
+      "",
+      "The returned items have been restocked.",
+      "",
+      `See it in the admin: ${appUrl()}/admin/orders`,
       "",
       "GADE · MORE FOR LESS.",
     ].join("\n"));
@@ -240,8 +368,16 @@ class LogMailer implements Mailer {
     this.log("account-exists", to);
   }
 
-  async sendOrderConfirmation(to: string): Promise<void> {
-    this.log("order-confirmation", to);
+  async sendOrderReceived(to: string): Promise<void> {
+    this.log("order-received", to);
+  }
+
+  async sendOrderConfirmed(to: string): Promise<void> {
+    this.log("order-confirmed", to);
+  }
+
+  async sendOrderPacked(to: string): Promise<void> {
+    this.log("order-packed", to);
   }
 
   async sendOrderShipped(to: string): Promise<void> {
@@ -250,6 +386,22 @@ class LogMailer implements Mailer {
 
   async sendOrderDelivered(to: string): Promise<void> {
     this.log("order-delivered", to);
+  }
+
+  async sendOrderCanceled(to: string): Promise<void> {
+    this.log("order-canceled", to);
+  }
+
+  async sendOrderReturnRequested(to: string): Promise<void> {
+    this.log("order-return-requested", to);
+  }
+
+  async sendOrderRefunded(to: string): Promise<void> {
+    this.log("order-refunded", to);
+  }
+
+  async sendOrderReturnDeclined(to: string): Promise<void> {
+    this.log("order-return-declined", to);
   }
 
   async sendAdminNewOrder(to: string): Promise<void> {
@@ -262,6 +414,10 @@ class LogMailer implements Mailer {
 
   async sendAdminReturnRequested(to: string): Promise<void> {
     this.log("admin-return-requested", to);
+  }
+
+  async sendAdminRefundIssued(to: string): Promise<void> {
+    this.log("admin-refund-issued", to);
   }
 }
 

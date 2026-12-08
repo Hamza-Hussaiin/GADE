@@ -9,12 +9,16 @@ import {
 } from "@/server/services/orders";
 
 /**
- * Admin order notifications (owner request, 2026-12-03). The store
- * must hear about the order events it did not start itself: a new
- * order, a customer cancellation, a return request. Recipients are
- * the Brand Settings contact email plus every active Super Admin,
- * de-duplicated. With no RESEND_API_KEY the mailer is the log
- * implementation, so the notifications are observed on console.info.
+ * Team order notifications (owner request, 2026-12-03; extended
+ * 2026-12-08). The store team hears about a new order, a
+ * cancellation (whoever canceled it), a return request and a
+ * refund. Recipients are the Brand Settings contact email, every
+ * active Super Admin and every active staff account with the
+ * orders.view or orders.process permission, de-duplicated; the
+ * recipient matrix and the per status customer emails are covered
+ * in depth by order-emails.itest.ts. With no RESEND_API_KEY the
+ * mailer is the log implementation, so the notifications are
+ * observed on console.info.
  */
 
 function db() {
@@ -114,8 +118,8 @@ describe("admin order notifications", () => {
     ADMIN_RECIPIENTS.forEach((to, i) => {
       expect(mailCount("admin-new-order", to)).toBe(before[i]! + 1);
     });
-    // The customer confirmation still goes out as before.
-    expect(mailCount("order-confirmation", "customer@gade.test")).toBe(1);
+    // The customer received email still goes out as before.
+    expect(mailCount("order-received", "customer@gade.test")).toBe(1);
   });
 
   it("emails the store when the customer cancels", async () => {
@@ -130,7 +134,7 @@ describe("admin order notifications", () => {
     });
   });
 
-  it("does NOT email the store when staff cancel an order", async () => {
+  it("emails the store when staff cancel an order too", async () => {
     const variant = await freshVariant(5);
     const order = await placeCodOrder(variant.id);
     const before = ADMIN_RECIPIENTS.map((to) =>
@@ -141,7 +145,7 @@ describe("admin order notifications", () => {
       actorKind: "staff",
     });
     ADMIN_RECIPIENTS.forEach((to, i) => {
-      expect(mailCount("admin-order-canceled", to)).toBe(before[i]);
+      expect(mailCount("admin-order-canceled", to)).toBe(before[i]! + 1);
     });
   });
 

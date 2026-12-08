@@ -12,11 +12,11 @@ import type { StaffCreateInput } from "@/server/auth/validation";
 /**
  * Staff management service (M1, TRACK.md Super Admin flow step 4).
  *
- * Used only by the /admin/staff Server Actions, which guard every call
- * with `requirePermission(actor, "staff.manage")`. Every mutation is
- * audit-logged here. Suspending or deactivating takes effect on the
- * target's next request because session validation checks user status
- * every time (see session.ts).
+ * Used by the /admin/staff and /admin/customers Server Actions, which
+ * guard every call with `requirePermission(actor, "staff.manage")`.
+ * Every mutation is audit-logged here. Suspending or deactivating
+ * takes effect on the target's next request because session
+ * validation checks user status every time (see session.ts).
  */
 
 function requireDb() {
@@ -160,6 +160,92 @@ export async function setStaffStatus(
     newValue: { status },
   });
   return user;
+}
+
+/** Customer accounts for the admin Customers page. [] without a DB. */
+export async function listCustomers(): Promise<User[]> {
+  const db = getDb();
+  if (!db) {
+    return [];
+  }
+  try {
+    return await db.user.findMany({
+      where: { role: "customer" },
+      orderBy: { createdAt: "asc" },
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Permanently delete an account, staff or customer (owner request,
+ * 2026-12-08): the row is removed, so the email is free to register
+ * again as a brand new customer and a login attempt with it reads as
+ * "no account", exactly like an address that was never registered.
+ *
+ * Hard deletion is a Super Admin power only: holding `staff.manage`
+ * can create, suspend and re-permission accounts, but erasing one is
+ * irreversible, so the bar is higher. A Super Admin account can never
+ * be deleted this way, nobody can delete themself, and an account
+ * with orders is refused — order history must keep its owner (staff
+ * accounts are deactivated instead; customers simply cannot be
+ * deleted while orders exist). The deletion is audit-logged BEFORE
+ * the row goes (the entry survives: its actor reference is the
+ * deleting admin, and the target is kept as a plain snapshot);
+ * sessions, auth tokens and addresses cascade away with the row.
+ */
+export async function deleteAccount(
+  actorId: string,
+  userId: string,
+): Promise<User> {
+  const db = requireDb();
+  const actor = await db.user.findUnique({ where: { id: actorId } });
+  if (!actor || actor.role !== "super_admin") {
+    throw new AuthError(
+      "FORBIDDEN",
+      "Only a Super Admin can delete an account.",
+    );
+  }
+  if (userId === actorId) {
+    throw new AuthError(
+      "VALIDATION",
+      "You cannot delete your own account.",
+    );
+  }
+  const target = await db.user.findUnique({ where: { id: userId } });
+  if (!target) {
+    throw new AuthError("VALIDATION", "Account not found.");
+  }
+  if (target.role === "super_admin") {
+    throw new AuthError(
+      "FORBIDDEN",
+      "A Super Admin account cannot be deleted.",
+    );
+  }
+  const orderCount = await db.order.count({ where: { userId } });
+  if (orderCount > 0) {
+    throw new AuthError(
+      "VALIDATION",
+      target.role === "customer"
+        ? "This account has orders and cannot be deleted."
+        : "This account has orders and cannot be deleted. Deactivate it instead.",
+    );
+  }
+  await logAudit({
+    actorId,
+    action: "user.delete",
+    entity: "user",
+    entityId: userId,
+    oldValue: {
+      email: target.email,
+      name: target.name,
+      role: target.role,
+      status: target.status,
+    },
+  });
+  await db.user.delete({ where: { id: userId } });
+  return target;
 }
 
 /** Replace a staff account's permission flags. Audit-logged. */

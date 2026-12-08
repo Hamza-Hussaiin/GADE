@@ -19,8 +19,10 @@ import {
 } from "@/components/forms";
 import SavedNotice from "@/components/SavedNotice";
 import PasswordInput from "@/components/auth/PasswordInput";
+import DeleteAccountButton from "@/components/admin/DeleteAccountButton";
 import {
   createStaffAction,
+  staffDeleteAction,
   staffPermissionsAction,
   staffStatusAction,
 } from "./actions";
@@ -69,7 +71,15 @@ function PermissionCheckboxes({
   );
 }
 
-function StaffRow({ member, actorId }: { member: User; actorId: string }) {
+function StaffRow({
+  member,
+  actorId,
+  canDelete,
+}: {
+  member: User;
+  actorId: string;
+  canDelete: boolean;
+}) {
   const effective = resolvePermissions(member);
   const granted = PERMISSIONS.filter((permission) => effective[permission]);
   const isSelf = member.id === actorId;
@@ -115,46 +125,55 @@ function StaffRow({ member, actorId }: { member: User; actorId: string }) {
           </form>
 
           {!isSelf ? (
-            <form action={staffStatusAction} className="shrink-0">
-              <input type="hidden" name="userId" value={member.id} />
-              <p className={labelClass}>Account status</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {member.status !== "active" ? (
-                  <button
-                    type="submit"
-                    name="status"
-                    value="active"
-                    className={secondaryButtonClass}
-                  >
-                    Activate
-                  </button>
-                ) : null}
-                {member.status !== "suspended" ? (
-                  <button
-                    type="submit"
-                    name="status"
-                    value="suspended"
-                    className={secondaryButtonClass}
-                  >
-                    Suspend
-                  </button>
-                ) : null}
-                {member.status !== "deactivated" ? (
-                  <button
-                    type="submit"
-                    name="status"
-                    value="deactivated"
-                    className={secondaryButtonClass}
-                  >
-                    Deactivate
-                  </button>
-                ) : null}
-              </div>
-              <p className="mt-2 max-w-56 text-xs text-medium-grey">
-                Suspending or deactivating signs the account out on its
-                next request.
-              </p>
-            </form>
+            <div className="shrink-0">
+              <form action={staffStatusAction}>
+                <input type="hidden" name="userId" value={member.id} />
+                <p className={labelClass}>Account status</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {member.status !== "active" ? (
+                    <button
+                      type="submit"
+                      name="status"
+                      value="active"
+                      className={secondaryButtonClass}
+                    >
+                      Activate
+                    </button>
+                  ) : null}
+                  {member.status !== "suspended" ? (
+                    <button
+                      type="submit"
+                      name="status"
+                      value="suspended"
+                      className={secondaryButtonClass}
+                    >
+                      Suspend
+                    </button>
+                  ) : null}
+                  {member.status !== "deactivated" ? (
+                    <button
+                      type="submit"
+                      name="status"
+                      value="deactivated"
+                      className={secondaryButtonClass}
+                    >
+                      Deactivate
+                    </button>
+                  ) : null}
+                </div>
+                <p className="mt-2 max-w-56 text-xs text-medium-grey">
+                  Suspending or deactivating signs the account out on its
+                  next request.
+                </p>
+              </form>
+              {canDelete ? (
+                <DeleteAccountButton
+                  userId={member.id}
+                  email={member.email}
+                  action={staffDeleteAction}
+                />
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -195,8 +214,9 @@ export default async function AdminStaffPage({
     <div>
       <h1 className={headingClass}>Staff</h1>
       <p className="mt-2 text-sm text-medium-grey">
-        Create staff accounts, set their permission flags, and suspend or
-        reactivate accounts. Every change is written to the audit log.
+        Create staff accounts, set their permission flags, suspend or
+        reactivate accounts, and permanently delete accounts. Every
+        change is written to the audit log.
       </p>
 
       {notice ? <SavedNotice text={notice} className="mt-6" /> : null}
@@ -266,7 +286,12 @@ export default async function AdminStaffPage({
           </p>
         ) : (
           members.map((member) => (
-            <StaffRow key={member.id} member={member} actorId={user.id} />
+            <StaffRow
+              key={member.id}
+              member={member}
+              actorId={user.id}
+              canDelete={user.role === "super_admin"}
+            />
           ))
         )}
       </section>

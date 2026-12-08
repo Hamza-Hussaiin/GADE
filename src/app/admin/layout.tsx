@@ -57,6 +57,7 @@ export default async function AdminLayout({
     { href: "/admin/analytics", label: "Analytics", icon: "analytics", show: user.role === "super_admin" && permissions["analytics.view"] },
     { href: "/admin/brand", label: "Brand settings", icon: "brand", show: permissions["brand.manage"] },
     { href: "/admin/staff", label: "Staff", icon: "staff", show: permissions["staff.manage"] },
+    { href: "/admin/customers", label: "Customers", icon: "customers", show: permissions["staff.manage"] },
     {
       href: "/admin/audit",
       label: "Audit log",

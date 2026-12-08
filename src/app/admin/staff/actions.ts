@@ -109,6 +109,39 @@ export async function staffStatusAction(formData: FormData): Promise<void> {
   backTo({ notice: "Account status updated." });
 }
 
+/**
+ * Permanently delete an account (owner request, 2026-12-08). The
+ * staff.manage check here is only the door: the service itself
+ * refuses anyone who is not a Super Admin, refuses Super Admin
+ * targets and self-deletion, and refuses accounts with orders — and
+ * every refusal lands back on the page as a visible error.
+ */
+export async function staffDeleteAction(formData: FormData): Promise<void> {
+  const actor = await requireStaffManager();
+  const userId = formValue(formData, "userId");
+  if (!userId) {
+    backTo({ error: "Missing account." });
+  }
+  if (userId === actor.id) {
+    backTo({ error: "You cannot delete your own account." });
+  }
+
+  let deletedEmail = "";
+  try {
+    const deleted = await staffService.deleteAccount(actor.id, userId);
+    deletedEmail = deleted.email;
+  } catch (error) {
+    if (error instanceof AuthError) {
+      backTo({ error: error.message });
+    }
+    throw error;
+  }
+  revalidatePath("/admin/staff");
+  backTo({
+    notice: `Account deleted for ${deletedEmail}. The email is free to register again.`,
+  });
+}
+
 export async function staffPermissionsAction(
   formData: FormData,
 ): Promise<void> {

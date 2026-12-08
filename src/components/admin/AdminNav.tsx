@@ -14,6 +14,7 @@ import {
   StarIcon,
   TagIcon,
   TruckIcon,
+  UserIcon,
   UsersIcon,
 } from "@/components/icons";
 
@@ -26,6 +27,7 @@ export type AdminNavIcon =
   | "orders"
   | "shipping"
   | "staff"
+  | "customers"
   | "audit"
   | "reviews"
   | "pages"
@@ -40,6 +42,7 @@ const ICONS: Record<AdminNavIcon, typeof GridIcon> = {
   orders: PackageIcon,
   shipping: TruckIcon,
   staff: UsersIcon,
+  customers: UserIcon,
   audit: ClipboardIcon,
   reviews: StarIcon,
   pages: FileIcon,

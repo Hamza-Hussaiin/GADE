@@ -184,15 +184,28 @@ export async function signupAction(
   await recordFailure(signupEmailKey, 5);
   await recordFailure(signupIpKey, 10);
 
+  let destination: string | null = null;
   try {
-    await authService.signupCustomer(parsed.data);
+    const { user } = await authService.signupCustomer(parsed.data);
+    // Owner request (2026-12-08): a successful signup signs the
+    // customer in straight away, with the same session a manual login
+    // creates, instead of sending them to the login page to type the
+    // password they just chose. This supersedes the no-auto-login
+    // half of FR-AUTH-3; the other half is unchanged (ordering is not
+    // blocked by an unverified email). The service has already sent
+    // the verification email, and the account page shows the "not
+    // verified yet" state with a resend button, so verification
+    // stays visible without blocking the customer.
+    await createSession(user.id);
+    destination = postLoginPath(user);
   } catch (error) {
     if (error instanceof AuthError && error.code === "EMAIL_TAKEN") {
       // No account probing (penetration test 2026-12-03): signup used
       // to answer "this email already exists", letting anyone check
-      // whether an address is registered. Now the response is the
-      // same as a successful signup, and the only person told about
-      // the existing account is its owner, by email.
+      // whether an address is registered. The only person told about
+      // the existing account is its owner, by email. This path
+      // deliberately never creates a session: nobody may be signed
+      // into an account they did not just create with its password.
       try {
         await mailer.sendAccountExistsNotice(parsed.data.email);
       } catch {
@@ -203,6 +216,9 @@ export async function signupAction(
     } else {
       throw error;
     }
+  }
+  if (destination) {
+    redirect(destination);
   }
   redirect("/login?notice=verification-sent");
 }

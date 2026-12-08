@@ -9,7 +9,7 @@ import type {
   ShippingZone,
 } from "@prisma/client";
 import { getDb } from "@/server/db";
-import { AuthError } from "@/server/auth/permissions";
+import { AuthError, hasPermission } from "@/server/auth/permissions";
 import { logAudit } from "@/server/auth/audit";
 import { adjustStockTx } from "@/server/services/inventory";
 import { getVariantDetails, type VariantDetail } from "@/server/services/catalog";
@@ -128,12 +128,15 @@ export async function updateCheckoutSettings(
 /* ----------------------------- shipping zones -------------------------- */
 
 /**
- * Admin order notifications (owner request, 2026-12-03). Recipients
- * are the store contact email from Brand Settings plus every active
- * Super Admin account, de-duplicated — the owner hears about the
- * order events he did not start himself: a new order, a customer
- * cancellation, a return request. Best effort like every order
- * email: a failure is logged and never fails the order.
+ * Team order notifications (owner request, 2026-12-03; recipients
+ * extended 2026-12-08). Recipients are the store contact email from
+ * Brand Settings, every active Super Admin account, and every
+ * active staff account whose work touches orders (the orders.view
+ * or orders.process permission), de-duplicated by email. Suspended
+ * or deactivated accounts receive nothing. The events are a new
+ * order, a cancellation (whoever canceled it), a return request and
+ * a refund being issued. Best effort like every order email: a
+ * failure is logged and never fails the order.
  */
 async function adminNotificationRecipients(): Promise<string[]> {
   const db = requireDb();
@@ -149,13 +152,26 @@ async function adminNotificationRecipients(): Promise<string[]> {
   for (const admin of admins) {
     recipients.add(admin.email.toLowerCase());
   }
+  const staff = await db.user.findMany({
+    where: { role: "staff", status: "active" },
+    select: { email: true, role: true, status: true, permissions: true },
+  });
+  for (const member of staff) {
+    if (
+      hasPermission(member, "orders.view") ||
+      hasPermission(member, "orders.process")
+    ) {
+      recipients.add(member.email.toLowerCase());
+    }
+  }
   return [...recipients];
 }
 
 type AdminMailMethod =
   | "sendAdminNewOrder"
   | "sendAdminOrderCanceled"
-  | "sendAdminReturnRequested";
+  | "sendAdminReturnRequested"
+  | "sendAdminRefundIssued";
 
 async function notifyAdmins(
   method: AdminMailMethod,
@@ -515,10 +531,10 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
     throw error;
   }
 
-  // Order confirmation email (FR-NTF-1, audit MAJ-19). A mail failure
+  // Order received email (FR-NTF-1, audit MAJ-19). A mail failure
   // never fails the order; it is logged and checkout completes. The
   // idempotent replay paths above return before this point, so a
-  // retried submit never sends a second confirmation.
+  // retried submit never sends a second copy.
   const itemSummary = lines
     .map(
       ({ line, detail }) =>
@@ -527,14 +543,14 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
     .join("\n");
   if (order.customerEmail) {
     try {
-      await mailer.sendOrderConfirmation(order.customerEmail, {
+      await mailer.sendOrderReceived(order.customerEmail, {
         number: formatOrderNumber(order.number),
         totalFormatted: formatPKR(order.totalPaisa),
         itemSummary,
       });
     } catch (error) {
       console.error(
-        `[orders] confirmation email for order ${order.id} failed`,
+        `[orders] received email for order ${order.id} failed`,
         error,
       );
     }
@@ -563,6 +579,13 @@ export interface TransitionOptions {
   courier?: string | null;
   tracking?: string | null;
   note?: string | null;
+  /**
+   * Customer notice override for the return decision: resolving a
+   * return request as declined moves the order back to delivered,
+   * but the customer must get the dedicated declined notice, never
+   * the ordinary delivered email. Set by resolveReturnRequest only.
+   */
+  customerNotice?: "return-declined";
 }
 
 /**
@@ -714,40 +737,68 @@ export async function transitionOrder(
     oldValue: { status: from },
     newValue: { status: to },
   });
-  // Customer-driven events the store did not start (owner request,
-  // 2026-12-03): a customer cancellation or a return request also
-  // notifies the admins. Staff-driven transitions do not — the
-  // admin who clicked it already knows.
-  if (
-    opts.actorKind === "customer" &&
-    (to === "canceled" || to === "return_requested")
-  ) {
-    await notifyAdmins(
-      to === "canceled" ? "sendAdminOrderCanceled" : "sendAdminReturnRequested",
-      {
-        number: formatOrderNumber(updated.number),
-        totalFormatted: formatPKR(updated.totalPaisa),
-        itemSummary,
-        customerName: updated.customerName,
-      },
-    );
+  // Notification emails (FR-NTF-1, audit MAJ-19; matrix extended by
+  // the owner, 2026-12-08). Everything below is sent AFTER the
+  // transition commits; a mail failure is logged and never rolls
+  // the transition back.
+  const emailData: OrderEmailData = {
+    number: formatOrderNumber(updated.number),
+    totalFormatted: formatPKR(updated.totalPaisa),
+    itemSummary,
+    customerName: updated.customerName,
+    courier: updated.courier,
+    tracking: updated.tracking,
+  };
+  // Team notifications: a new order (at placement, above), a
+  // cancellation whoever canceled it (the copy says truthfully who
+  // did), a customer return request, and a refund being issued.
+  // Routine processing steps (confirmed, packed, shipped, delivered)
+  // do not notify the team.
+  if (to === "canceled") {
+    await notifyAdmins("sendAdminOrderCanceled", {
+      ...emailData,
+      canceledBy: opts.actorKind === "customer" ? "customer" : "team",
+    });
+  } else if (to === "return_requested" && opts.actorKind === "customer") {
+    await notifyAdmins("sendAdminReturnRequested", emailData);
+  } else if (to === "refunded") {
+    await notifyAdmins("sendAdminRefundIssued", emailData);
   }
-  // Lifecycle emails (FR-NTF-1, audit MAJ-19): shipped and delivered
-  // notify the customer. Sent after the transition commits; a mail
-  // failure is logged and never rolls the transition back.
-  if ((to === "shipped" || to === "delivered") && updated.customerEmail) {
-    const data: OrderEmailData = {
-      number: formatOrderNumber(updated.number),
-      totalFormatted: formatPKR(updated.totalPaisa),
-      itemSummary,
-      courier: updated.courier,
-      tracking: updated.tracking,
-    };
+  // The customer hears about EVERY status change, exactly one email
+  // per change. A declined return moves the order back to delivered
+  // but sends the dedicated declined notice instead (the override is
+  // set by resolveReturnRequest).
+  const customerEmail = updated.customerEmail;
+  if (customerEmail) {
     try {
-      if (to === "shipped") {
-        await mailer.sendOrderShipped(updated.customerEmail, data);
-      } else {
-        await mailer.sendOrderDelivered(updated.customerEmail, data);
+      switch (to) {
+        case "confirmed":
+          await mailer.sendOrderConfirmed(customerEmail, emailData);
+          break;
+        case "packed":
+          await mailer.sendOrderPacked(customerEmail, emailData);
+          break;
+        case "shipped":
+          await mailer.sendOrderShipped(customerEmail, emailData);
+          break;
+        case "delivered":
+          if (opts.customerNotice === "return-declined") {
+            await mailer.sendOrderReturnDeclined(customerEmail, emailData);
+          } else {
+            await mailer.sendOrderDelivered(customerEmail, emailData);
+          }
+          break;
+        case "canceled":
+          await mailer.sendOrderCanceled(customerEmail, emailData);
+          break;
+        case "return_requested":
+          await mailer.sendOrderReturnRequested(customerEmail, emailData);
+          break;
+        case "refunded":
+          await mailer.sendOrderRefunded(customerEmail, emailData);
+          break;
+        default:
+          break;
       }
     } catch (error) {
       console.error(
@@ -898,6 +949,9 @@ export async function resolveReturnRequest(
     actorId,
     actorKind: "staff",
     note: note?.trim() || (decision === "refunded" ? "Return approved and refunded." : "Return declined."),
+    // A decline moves the order back to delivered, but the customer
+    // gets the dedicated declined notice, not the delivered email.
+    customerNotice: decision === "declined" ? "return-declined" : undefined,
   });
   const updated = await db.returnRequest.update({
     where: { id: requestId },

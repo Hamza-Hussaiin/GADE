@@ -200,17 +200,21 @@ export async function signupAction(
     destination = postLoginPath(user);
   } catch (error) {
     if (error instanceof AuthError && error.code === "EMAIL_TAKEN") {
-      // No account probing (penetration test 2026-12-03): signup used
-      // to answer "this email already exists", letting anyone check
-      // whether an address is registered. The only person told about
-      // the existing account is its owner, by email. This path
-      // deliberately never creates a session: nobody may be signed
-      // into an account they did not just create with its password.
+      // Owner decision (2026-12-08): say so openly on the form. The
+      // 2026-12-03 penetration test had replaced this message with a
+      // disguised "success" landing so strangers could not probe
+      // which emails are registered, but the disguise confused
+      // genuine customers into trying to log in with a password the
+      // account never had. The owner accepts the probing trade-off.
+      // The account owner is still emailed a notice, and this path
+      // still never creates a session: nobody may be signed into an
+      // account they did not just create with its password.
       try {
         await mailer.sendAccountExistsNotice(parsed.data.email);
       } catch {
-        // A mail failure must look identical from the outside too.
+        // The notice is a courtesy; its failure changes nothing here.
       }
+      return { error: error.message };
     } else if (error instanceof AuthError) {
       return { error: error.message };
     } else {
@@ -220,7 +224,7 @@ export async function signupAction(
   if (destination) {
     redirect(destination);
   }
-  redirect("/login?notice=verification-sent");
+  return { error: "Something went wrong. Please try again." };
 }
 
 export async function changePasswordAction(

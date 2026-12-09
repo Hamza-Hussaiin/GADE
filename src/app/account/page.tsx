@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/session";
 import LogoutButton from "@/components/auth/LogoutButton";
 import {
-  ChevronRightIcon,
   LockIcon,
   MailIcon,
   PackageIcon,
@@ -122,7 +121,6 @@ export default async function AccountPage({
                 {text}
               </span>
             </span>
-            <ChevronRightIcon className="h-4 w-4 shrink-0 text-medium-grey transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-black" />
           </Link>
         ))}
       </div>

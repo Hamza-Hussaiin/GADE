@@ -31,7 +31,7 @@ export default async function ChangePasswordPage() {
   return (
     <div className="fade-in flex min-h-screen flex-col bg-light-grey text-charcoal">
       <header className="border-b border-charcoal/40">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:h-20 sm:px-10">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-5 sm:h-20 sm:px-10">
           <Link href="/" aria-label="GADE home">
             <BrandLogo logoSrc={brand.logoSrc} tone="dark" priority className="h-8 sm:h-10" />
           </Link>
@@ -39,7 +39,7 @@ export default async function ChangePasswordPage() {
         </div>
       </header>
 
-      <main className="rise mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12">
+      <main className="rise mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8 sm:px-5 sm:py-12">
         <div className={cardClass}>
           <h1 className={headingClass}>Change password</h1>
           {user.mustChangePassword ? (

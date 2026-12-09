@@ -18,6 +18,9 @@ body {
   line-height: 1.5;
   background-color: var(--gade-light-grey);
   color: var(--gade-charcoal);
+  /* Safety net: no page may scroll sideways on a phone. `clip` (not
+     `hidden`) keeps the sticky header working. */
+  overflow-x: clip;
 }
 
 img,

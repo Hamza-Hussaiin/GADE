@@ -24,7 +24,7 @@ export default async function StorefrontShell({
         Skip to content
       </a>
       <StoreHeader brand={brand} categories={categories} />
-      <main id="content" className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-10">
+      <main id="content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-10 sm:py-8">
         {children}
       </main>
       <StoreFooter brand={brand} />

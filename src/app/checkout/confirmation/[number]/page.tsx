@@ -23,13 +23,13 @@ export default async function ConfirmationPage({
       </p>
       <p className="mt-3 text-sm leading-6 text-medium-grey">
         Keep your order number handy. You can quote it on WhatsApp any time.
-        Signed-in customers can follow the order under Account → My orders.
+        Signed-in customers can follow the order in My orders, under Account.
       </p>
-      <div className="mt-8 flex gap-3">
-        <Link href="/shop" className="border border-black px-5 py-2 text-sm text-black">
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link href="/shop" className="inline-flex min-h-11 items-center border border-black px-5 py-2 text-sm text-black">
           Continue shopping
         </Link>
-        <Link href="/account/orders" className="bg-black px-5 py-2 text-sm text-white">
+        <Link href="/account/orders" className="inline-flex min-h-11 items-center bg-black px-5 py-2 text-sm text-white">
           View my orders
         </Link>
       </div>

@@ -5,7 +5,11 @@ import type { OrderStatus } from "@prisma/client";
 import { requireUser } from "@/server/auth/session";
 import { AuthError, requirePermission, type Permission } from "@/server/auth/permissions";
 import * as orders from "@/server/services/orders";
-import { findTransition, type OrderStatusValue } from "@/lib/order-machine";
+import {
+  findStepBackTransition,
+  findTransition,
+  type OrderStatusValue,
+} from "@/lib/order-machine";
 
 /**
  * Admin order transitions (FR-ORD-5). The permission for the specific
@@ -18,11 +22,35 @@ export async function transitionAction(input: {
   courier?: string;
   tracking?: string;
   note?: string;
+  /** Step-back correction: one step back along the forward chain, no customer email. */
+  correction?: boolean;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const user = await requireUser();
     const current = await orders.getOrderAdmin(input.orderId);
     if (!current) throw new AuthError("VALIDATION", "Order not found.");
+    if (input.correction) {
+      const rule = findStepBackTransition(
+        current.status as OrderStatusValue,
+        input.to as OrderStatusValue,
+      );
+      if (!rule) {
+        throw new AuthError(
+          "VALIDATION",
+          `An order cannot step back from ${current.status} to ${input.to}.`,
+        );
+      }
+      requirePermission(user, "orders.process");
+      await orders.transitionOrder(input.orderId, input.to, {
+        actorId: user.id,
+        actorKind: "staff",
+        note: input.note,
+        isCorrection: true,
+      });
+      revalidatePath(`/admin/orders/${input.orderId}`);
+      revalidatePath("/admin/orders");
+      return { ok: true };
+    }
     const rule = findTransition(
       current.status as OrderStatusValue,
       input.to as OrderStatusValue,

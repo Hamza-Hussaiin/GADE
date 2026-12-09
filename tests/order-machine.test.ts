@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   canTransition,
   customerCanCancel,
+  findStepBackTransition,
   findTransition,
   formatOrderNumber,
   nextStatuses,
+  stepBackStatuses,
 } from "@/lib/order-machine";
 
 describe("order state machine (PRD section 6)", () => {
@@ -50,5 +52,27 @@ describe("order state machine (PRD section 6)", () => {
   it("formats human-readable numbers (FR-ORD-1)", () => {
     expect(formatOrderNumber(1)).toBe("GADE-000001");
     expect(formatOrderNumber(123)).toBe("GADE-000123");
+  });
+
+  it("allows one step back along the forward chain (order status safety slice)", () => {
+    expect(findStepBackTransition("confirmed", "pending")?.permission).toBe("orders.process");
+    expect(findStepBackTransition("packed", "confirmed")?.permission).toBe("orders.process");
+    expect(findStepBackTransition("shipped", "packed")?.permission).toBe("orders.process");
+    expect(stepBackStatuses("packed")).toEqual(["confirmed"]);
+    expect(stepBackStatuses("pending")).toEqual([]);
+  });
+
+  it("never steps back from a final state", () => {
+    expect(findStepBackTransition("delivered", "shipped")).toBeNull();
+    expect(findStepBackTransition("canceled", "confirmed")).toBeNull();
+    expect(findStepBackTransition("refunded", "delivered")).toBeNull();
+    expect(findStepBackTransition("pending", "canceled")).toBeNull();
+    expect(stepBackStatuses("delivered")).toEqual([]);
+    expect(stepBackStatuses("canceled")).toEqual([]);
+    expect(stepBackStatuses("refunded")).toEqual([]);
+    // A step back is not a forward move and never appears in the
+    // forward options, so the confirm panel cannot offer it as one.
+    expect(canTransition("packed", "confirmed", "staff")).toBe(false);
+    expect(nextStatuses("packed", "staff")).toEqual(["canceled", "shipped"]);
   });
 });

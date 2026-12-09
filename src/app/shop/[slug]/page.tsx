@@ -179,7 +179,7 @@ export default async function ProductPage({
         showStockCount={canSeeStock}
         header={
           <>
-            <h1 className="text-3xl font-bold tracking-tight text-black">
+            <h1 className="text-2xl font-bold tracking-tight text-black sm:text-3xl">
               {product.name}
             </h1>
             <p className="mt-1 text-xs tracking-wide text-medium-grey uppercase">
@@ -239,7 +239,7 @@ export default async function ProductPage({
         }
       />
 
-      <section id="reviews" aria-label="Reviews" className="mt-14">
+      <section id="reviews" aria-label="Reviews" className="mt-10 sm:mt-14">
         <h2 className="text-xl font-bold tracking-tight text-black">
           Reviews
         </h2>
@@ -400,11 +400,11 @@ export default async function ProductPage({
       </section>
 
       {related.length > 0 ? (
-        <section aria-label="Related products" className="mt-14">
+        <section aria-label="Related products" className="mt-10 sm:mt-14">
           <h2 className="text-xl font-bold tracking-tight text-black">
             You may also like
           </h2>
-          <ul className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-4 lg:grid-cols-4">
             {related.map((item) => (
               <li key={item.id}>
                 <ProductCard product={item} />

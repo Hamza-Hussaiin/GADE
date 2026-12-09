@@ -48,7 +48,7 @@ export default function ProductView({
   );
 
   return (
-    <div className="mt-6 grid gap-10 lg:grid-cols-2">
+    <div className="mt-4 grid gap-6 sm:mt-6 lg:grid-cols-2 lg:gap-10">
       <ProductGallery
         key={colour ?? "all"}
         images={galleryImages}

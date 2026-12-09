@@ -202,7 +202,7 @@ export default async function MyOrderPage({
               </ul>
             </section>
           ) : null}
-          <Link href="/account/orders" className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.15em] text-charcoal uppercase transition-colors duration-200 hover:text-black">← All orders</Link>
+          <Link href="/account/orders" className="inline-flex min-h-11 items-center text-xs font-semibold tracking-[0.15em] text-charcoal uppercase underline decoration-charcoal/40 underline-offset-8 transition-colors duration-200 hover:text-black">All orders</Link>
         </aside>
       </div>
     </div>

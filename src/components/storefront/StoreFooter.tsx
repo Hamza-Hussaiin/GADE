@@ -5,25 +5,27 @@ import SocialIcons from "@/components/brand/SocialIcons";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 /**
- * Storefront footer (M3, redesigned 2026-11-29): three quiet columns —
- * brand + socials, shop links, and help/contact — over a hairline, with
- * the copyright row last. Policy pages arrive with M6; until then help
- * links go to the real contact channels instead of dead pages.
+ * Storefront footer: brand + socials, shop links, and help/contact
+ * over a hairline, with the payment note and copyright row last.
+ * On mobile (owner request, 2026-12-10) the footer is compact: the
+ * brand block spans the top, Shop and Help sit side by side in two
+ * short columns instead of one giant stacked block, padding and
+ * type are smaller, and every link row is a proper tap target.
  */
 export default function StoreFooter({ brand }: { brand: BrandData }) {
   const whatsapp = buildWhatsAppUrl(brand.whatsappNumber, brand.whatsappPrefill);
   const linkClass =
-    "text-sm text-light-grey transition-colors duration-200 hover:text-white";
+    "block py-1.5 text-sm text-light-grey transition-colors duration-200 hover:text-white";
   return (
     <footer className="bg-black text-white">
-      <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:grid-cols-3 sm:px-10">
-        <div>
-          <BrandLogo logoSrc={brand.logoSrc} tone="light" className="h-9 sm:h-10" />
-          <p className="mt-4 max-w-xs text-sm leading-6 text-light-grey">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-x-6 gap-y-8 px-4 py-8 sm:grid-cols-3 sm:px-10 sm:py-12">
+        <div className="col-span-2 sm:col-span-1">
+          <BrandLogo logoSrc={brand.logoSrc} tone="light" className="h-8 sm:h-10" />
+          <p className="mt-3 max-w-xs text-[13px] leading-5 text-light-grey sm:mt-4 sm:text-sm sm:leading-6">
             Minimalist clothing and accessories. Quality you&apos;d expect.
             Prices you&apos;ll appreciate.
           </p>
-          <div className="mt-4">
+          <div className="mt-3 sm:mt-4">
             <SocialIcons brand={brand} tone="light" />
           </div>
         </div>
@@ -31,7 +33,7 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
           <h2 className="text-[11px] font-semibold tracking-[0.25em] text-white uppercase">
             Shop
           </h2>
-          <ul className="mt-4 space-y-2.5">
+          <ul className="mt-2 sm:mt-3">
             <li><Link href="/shop" className={linkClass}>All products</Link></li>
             <li><Link href="/shop?category=clothing" className={linkClass}>Clothing</Link></li>
             <li><Link href="/shop?category=accessories" className={linkClass}>Accessories</Link></li>
@@ -43,7 +45,7 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
           <h2 className="text-[11px] font-semibold tracking-[0.25em] text-white uppercase">
             Help
           </h2>
-          <ul className="mt-4 space-y-2.5">
+          <ul className="mt-2 sm:mt-3">
             {whatsapp ? (
               <li>
                 <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={linkClass}>
@@ -53,7 +55,7 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
             ) : null}
             {brand.email ? (
               <li>
-                <a href={`mailto:${brand.email}`} className={linkClass}>
+                <a href={`mailto:${brand.email}`} className={`${linkClass} text-[13px] break-all`}>
                   {brand.email}
                 </a>
               </li>
@@ -65,16 +67,14 @@ export default function StoreFooter({ brand }: { brand: BrandData }) {
             <li><Link href="/pages/contact" className={linkClass}>Contact us</Link></li>
             <li><Link href="/pages/privacy" className={linkClass}>Privacy policy</Link></li>
             <li><Link href="/pages/terms" className={linkClass}>Terms of service</Link></li>
-            <li>
-              <span className="text-sm text-light-grey">
-                Cash on Delivery · Nationwide shipping · 7-day returns
-              </span>
-            </li>
           </ul>
         </div>
       </div>
       <div className="border-t border-white/15">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-1 px-5 py-5 sm:px-10">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-1.5 px-4 py-4 text-center sm:px-10 sm:py-5">
+          <p className="text-xs text-light-grey">
+            Cash on Delivery · Nationwide shipping · 7-day returns
+          </p>
           <p className="text-xs text-medium-grey">© 2026 GADE. All rights reserved.</p>
           {brand.phase === "coming_soon" ? (
             <p className="text-xs text-medium-grey">

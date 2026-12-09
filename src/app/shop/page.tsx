@@ -165,17 +165,18 @@ function FilterFields({ p, filters, categories, facets, minRaw, maxRaw, topBar }
                   ))}
                 </select>
               </div>
-              <div className="flex flex-wrap items-end gap-4">
-                <label className="flex items-center gap-2 text-sm text-charcoal">
+              <div className="flex flex-wrap items-end gap-4 max-sm:col-span-2">
+                <label className="flex min-h-11 items-center gap-2 text-sm text-charcoal">
                   <input
                     type="checkbox"
                     name="availability"
                     value="in-stock"
                     defaultChecked={filters.inStockOnly}
+                    className="h-4 w-4"
                   />
                   In stock only
                 </label>
-                <button type="submit" className={secondaryButtonClass}>
+                <button type="submit" className={`${secondaryButtonClass} max-sm:flex-1 max-sm:text-center`}>
                   Apply filters
                 </button>
               </div>
@@ -257,7 +258,7 @@ export default async function ShopPage({
       <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">
         GADE · Collection
       </p>
-      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">
+      <h1 className="mt-1 text-[26px] font-extrabold tracking-tight text-black sm:text-4xl">
         Shop
       </h1>
       <p className="mt-1 text-sm text-medium-grey">
@@ -276,7 +277,7 @@ export default async function ShopPage({
           2026-11-29): category chips first, then one filter bar with
           search, size, colour, fabric, price, sort and availability,
           then the products below at full width. */}
-      <nav aria-label="Categories" className="mt-6 flex flex-wrap gap-2">
+      <nav aria-label="Categories" className="mt-4 flex flex-wrap gap-2 sm:mt-6">
         {chipLinks.map((chip) => (
           <Link
             key={chip.label}
@@ -284,8 +285,8 @@ export default async function ShopPage({
             aria-current={chip.active ? "page" : undefined}
             className={
               chip.active
-                ? "bg-black px-4 py-2 text-[11px] font-semibold tracking-[0.15em] text-white uppercase"
-                : "border border-charcoal/25 bg-white px-4 py-2 text-[11px] font-semibold tracking-[0.15em] text-charcoal uppercase transition-colors duration-200 hover:border-black hover:text-black"
+                ? "inline-flex min-h-10 items-center bg-black px-4 py-2 text-[11px] font-semibold tracking-[0.15em] text-white uppercase"
+                : "inline-flex min-h-10 items-center border border-charcoal/25 bg-white px-4 py-2 text-[11px] font-semibold tracking-[0.15em] text-charcoal uppercase transition-colors duration-200 hover:border-black hover:text-black"
             }
           >
             {chip.label}
@@ -335,7 +336,7 @@ export default async function ShopPage({
         </div>
       </form>
 
-      <div className="mt-8">
+      <div className="mt-6 sm:mt-8">
       {products.length === 0 ? (
         <p className="border border-charcoal/15 bg-white px-4 py-8 text-center text-sm text-charcoal">
           No products match those filters yet.{" "}
@@ -345,7 +346,7 @@ export default async function ShopPage({
           .
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-4 sm:gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
           {products.map((product) => (
             <li key={product.id}>
               <ProductCard product={product} />

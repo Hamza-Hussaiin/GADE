@@ -41,7 +41,7 @@ export default async function TwoFactorPage() {
           </Link>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8 sm:px-5 sm:py-12">
         <div className={`${cardClass} rise`}>
           <h1 className={headingClass}>Two factor check</h1>
           <p className="mt-2 mb-6 text-sm text-medium-grey">

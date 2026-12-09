@@ -100,7 +100,7 @@ export default function ProductPurchase({
               type="button"
               onClick={() => onColourChange(option)}
               aria-pressed={colour === option}
-              className={`border px-4 py-2 text-sm ${
+              className={`min-h-11 border px-4 py-2 text-sm ${
                 colour === option
                   ? "border-black bg-black text-white"
                   : "border-charcoal/40 bg-white text-charcoal hover:border-black"
@@ -157,7 +157,7 @@ export default function ProductPurchase({
                   disabled={soldOut}
                   onClick={() => pickSize(option)}
                   aria-pressed={size === option}
-                  className={`border px-4 py-2 text-sm ${
+                  className={`min-h-11 border px-4 py-2 text-sm ${
                     soldOut
                       ? "cursor-not-allowed border-charcoal/20 text-medium-grey line-through"
                       : size === option
@@ -190,7 +190,7 @@ export default function ProductPurchase({
             onChange={(event) =>
               setQty(Math.max(1, Math.floor(Number(event.target.value) || 1)))
             }
-            className="mt-1 w-24 border border-charcoal/30 bg-white px-3 py-2 text-sm text-charcoal"
+            className="mt-1 w-20 border border-charcoal/30 bg-white px-3 py-2.5 text-base text-charcoal sm:text-sm"
           />
         </div>
         <button
@@ -201,7 +201,7 @@ export default function ProductPurchase({
             cart.add(selected.id, qty, selected.stock);
             setAddedId(selected.id);
           }}
-          className={buttonClass}
+          className={`${buttonClass} flex-1 text-center sm:flex-none`}
         >
           Add to cart
         </button>

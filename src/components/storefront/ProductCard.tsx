@@ -146,7 +146,7 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
                 type="button"
                 onClick={openQuickAdd}
                 aria-label={`Add ${product.name} to basket`}
-                className="absolute right-2 bottom-2 z-10 flex h-11 w-11 items-center justify-center bg-white text-black transition-transform duration-200 active:scale-95 sm:hidden"
+                className="absolute right-2 bottom-2 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-charcoal/15 bg-white text-black transition-transform duration-200 active:scale-95 sm:hidden"
               >
                 <BagIcon className="h-5 w-5" />
               </button>
@@ -165,7 +165,7 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
         ) : null}
       </div>
 
-      <div className="flex flex-1 flex-col gap-0.5 pt-4">
+      <div className="flex flex-1 flex-col gap-0.5 pt-3 sm:pt-4">
         <p className="text-[10px] font-semibold tracking-[0.22em] text-medium-grey uppercase">
           {product.category.name}
         </p>
@@ -201,7 +201,7 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
                       setColour(option);
                       setMode("idle");
                     }}
-                    className={`relative h-7 w-7 overflow-hidden bg-light-grey transition-shadow duration-200 ${
+                    className={`relative h-8 w-8 overflow-hidden bg-light-grey transition-shadow duration-200 ${
                       selected
                         ? "ring-2 ring-black ring-offset-2 ring-offset-white"
                         : "ring-1 ring-charcoal/25 hover:ring-black"
@@ -285,8 +285,8 @@ function QuickAddBar({
                 aria-label={`Add size ${variant.size ?? "One size"} to basket`}
                 className={
                   out
-                    ? "min-w-10 px-2 py-1.5 text-center text-sm text-medium-grey line-through"
-                    : "min-w-10 px-2 py-1.5 text-center text-sm font-semibold text-black transition-colors duration-200 hover:bg-black hover:text-white"
+                    ? "min-h-10 min-w-10 px-2 py-2 text-center text-sm text-medium-grey line-through"
+                    : "min-h-10 min-w-10 px-2 py-2 text-center text-sm font-semibold text-black transition-colors duration-200 hover:bg-black hover:text-white"
                 }
               >
                 {variant.size ?? "One size"}

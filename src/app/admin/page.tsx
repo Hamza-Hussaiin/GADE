@@ -15,7 +15,6 @@ import { formatPKR } from "@/lib/money";
 import {
   BagIcon,
   BanknoteIcon,
-  ChevronRightIcon,
   ClipboardIcon,
   LayersIcon,
   PackageIcon,
@@ -205,7 +204,7 @@ export default async function AdminDashboardPage() {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         {permissions["orders.view"] ? (
-          <section className={cardClass} aria-label="Recent orders">
+          <section className={`${cardClass} min-w-0`} aria-label="Recent orders">
             <div className="flex items-center justify-between">
               <h2 className="text-[11px] font-semibold tracking-[0.25em] text-black uppercase">
                 Recent orders
@@ -215,7 +214,6 @@ export default async function AdminDashboardPage() {
                 className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.12em] text-charcoal uppercase transition-colors duration-200 hover:text-black"
               >
                 All orders
-                <ChevronRightIcon className="h-3.5 w-3.5" />
               </Link>
             </div>
             {recentOrders.length === 0 ? (
@@ -257,7 +255,7 @@ export default async function AdminDashboardPage() {
         ) : null}
 
         {permissions["inventory.manage"] ? (
-          <section className={cardClass} aria-label="Low stock">
+          <section className={`${cardClass} min-w-0`} aria-label="Low stock">
             <div className="flex items-center justify-between">
               <h2 className="text-[11px] font-semibold tracking-[0.25em] text-black uppercase">
                 Low stock
@@ -267,7 +265,6 @@ export default async function AdminDashboardPage() {
                 className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.12em] text-charcoal uppercase transition-colors duration-200 hover:text-black"
               >
                 Inventory
-                <ChevronRightIcon className="h-3.5 w-3.5" />
               </Link>
             </div>
             {lowStock.length === 0 ? (
@@ -327,7 +324,6 @@ export default async function AdminDashboardPage() {
                   <span className="flex h-10 w-10 items-center justify-center bg-light-grey text-black">
                     <Icon className="h-5 w-5" />
                   </span>
-                  <ChevronRightIcon className="h-4 w-4 text-medium-grey transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-black" />
                 </span>
                 <span className="mt-4 block text-base font-bold text-black">{title}</span>
                 <span className="mt-1 block text-sm leading-6 text-medium-grey">

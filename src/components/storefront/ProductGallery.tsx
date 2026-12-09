@@ -32,11 +32,11 @@ export default function ProductGallery({
   const goNext = () =>
     setSelected((current) => (current + 1) % slideCount);
   const arrowClass =
-    "absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center border border-charcoal/25 bg-white text-black transition-colors duration-200 hover:bg-black hover:text-white";
+    "absolute top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-charcoal/15 bg-white/90 text-black backdrop-blur-[2px] transition-colors duration-200 hover:bg-black hover:text-white sm:h-10 sm:w-10";
 
   if (!main && !videoUrl) {
     return (
-      <div className="flex aspect-[4/5] items-center justify-center bg-light-grey">
+      <div className="flex aspect-square items-center justify-center bg-light-grey sm:aspect-[4/5]">
         <span
           aria-hidden="true"
           className="text-8xl font-extrabold tracking-tight text-charcoal/30 uppercase"
@@ -50,7 +50,7 @@ export default function ProductGallery({
 
   return (
     <div>
-      <div className="relative aspect-[4/5] overflow-hidden bg-light-grey">
+      <div className="relative aspect-square overflow-hidden bg-light-grey sm:aspect-[4/5]">
         {onVideo ? (
           <video
             key={videoUrl}
@@ -63,11 +63,12 @@ export default function ProductGallery({
           />
         ) : main ? (
           <Image
+            key={main.url}
             src={main.url}
             alt={main.alt}
             fill
             priority
-            className="object-cover"
+            className="fade-in object-cover"
             sizes="(max-width: 1024px) 100vw, 50vw"
           />
         ) : null}
@@ -79,7 +80,7 @@ export default function ProductGallery({
               aria-label="Previous photo"
               className={`${arrowClass} left-3`}
             >
-              <ArrowLeftIcon className="h-5 w-5" />
+              <ArrowLeftIcon className="h-4 w-4" />
             </button>
             <button
               type="button"
@@ -87,13 +88,13 @@ export default function ProductGallery({
               aria-label="Next photo"
               className={`${arrowClass} right-3`}
             >
-              <ArrowRightIcon className="h-5 w-5" />
+              <ArrowRightIcon className="h-4 w-4" />
             </button>
           </>
         ) : null}
       </div>
       {slideCount > 1 ? (
-        <ul className="mt-3 flex gap-3" aria-label="Product photos">
+        <ul className="mt-3 flex gap-2.5 sm:gap-3" aria-label="Product photos">
           {images.map((image, index) => (
             <li key={image.id}>
               <button
@@ -101,7 +102,7 @@ export default function ProductGallery({
                 onClick={() => setSelected(index)}
                 aria-label={`Show photo ${index + 1}: ${image.alt}`}
                 aria-pressed={index === selected}
-                className={`relative block h-20 w-20 bg-light-grey ${
+                className={`relative block h-16 w-16 bg-light-grey sm:h-20 sm:w-20 ${
                   index === selected
                     ? "outline-2 outline-black"
                     : "opacity-70 hover:opacity-100"
@@ -124,7 +125,7 @@ export default function ProductGallery({
                 onClick={() => setSelected(images.length)}
                 aria-label="Play the product video"
                 aria-pressed={onVideo}
-                className={`flex h-20 w-20 items-center justify-center bg-black ${
+                className={`flex h-16 w-16 items-center justify-center bg-black sm:h-20 sm:w-20 ${
                   onVideo
                     ? "outline-2 outline-black"
                     : "opacity-70 hover:opacity-100"

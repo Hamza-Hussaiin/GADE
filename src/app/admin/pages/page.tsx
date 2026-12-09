@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/session";
 import { PAGE_DEFINITIONS } from "@/lib/page-defaults";
 import * as pagesService from "@/server/services/pages";
-import { ChevronRightIcon, FileIcon } from "@/components/icons";
+import { FileIcon } from "@/components/icons";
 import { formErrorClass, headingClass } from "@/components/forms";
 
 export const metadata: Metadata = {
@@ -58,7 +58,6 @@ export default async function AdminPagesPage() {
                   <span className="flex h-10 w-10 items-center justify-center bg-light-grey text-black">
                     <FileIcon className="h-5 w-5" />
                   </span>
-                  <ChevronRightIcon className="h-4 w-4 text-medium-grey transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-black" />
                 </span>
                 <span className="mt-4 text-base font-bold text-black">{page.title}</span>
                 <span className="mt-1 text-xs tracking-[0.12em] text-medium-grey uppercase">

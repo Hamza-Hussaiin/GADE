@@ -5,11 +5,7 @@ import { getCurrentUser } from "@/server/auth/session";
 import * as orders from "@/server/services/orders";
 import { formatOrderNumber, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/order-machine";
 import { formatPKR } from "@/lib/money";
-import {
-  ArrowLeftIcon,
-  ChevronRightIcon,
-  PackageIcon,
-} from "@/components/icons";
+import { PackageIcon } from "@/components/icons";
 import { buttonClass, eyebrowClass } from "@/components/forms";
 
 export const metadata: Metadata = { title: "My orders · GADE" };
@@ -25,13 +21,12 @@ export default async function MyOrdersPage() {
     <div className="rise mx-auto w-full max-w-4xl py-2">
       <Link
         href="/account"
-        className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.15em] text-charcoal uppercase transition-colors duration-200 hover:text-black"
+        className="inline-flex min-h-11 items-center text-xs font-semibold tracking-[0.15em] text-charcoal uppercase underline decoration-charcoal/40 underline-offset-8 transition-colors duration-200 hover:text-black"
       >
-        <ArrowLeftIcon className="h-4 w-4" />
         Account
       </Link>
-      <p className={`${eyebrowClass} mt-6`}>GADE · Orders</p>
-      <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">
+      <p className={`${eyebrowClass} mt-4 sm:mt-6`}>GADE · Orders</p>
+      <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-black sm:text-4xl">
         My orders
       </h1>
 
@@ -88,7 +83,6 @@ export default async function MyOrdersPage() {
                   <span className="hidden shrink-0 text-sm font-semibold text-black sm:block">
                     {formatPKR(order.totalPaisa)}
                   </span>
-                  <ChevronRightIcon className="h-4 w-4 shrink-0 text-medium-grey transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-black" />
                 </Link>
               </li>
             );

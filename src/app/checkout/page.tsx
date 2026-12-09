@@ -32,7 +32,7 @@ const PROVINCES = [
 ] as const;
 
 const inputClass =
-  "w-full border border-charcoal/40 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-medium-grey focus:border-black";
+  "w-full border border-charcoal/40 bg-white px-3.5 py-2.5 text-base text-charcoal placeholder:text-medium-grey focus:border-black sm:text-sm";
 const labelClass = "block text-xs font-medium tracking-wide text-charcoal uppercase";
 
 function checkoutId(): string {
@@ -134,9 +134,9 @@ export default function CheckoutPage() {
     return (
       <div className="rise mx-auto w-full max-w-3xl py-8">
         <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">GADE · Almost there</p>
-      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">Checkout</h1>
+      <h1 className="mt-1 text-[26px] font-extrabold tracking-tight text-black sm:text-4xl">Checkout</h1>
         <p className="mt-4 text-sm text-medium-grey">Your cart is empty.</p>
-        <Link href="/shop" className="mt-6 inline-block border border-black px-5 py-2 text-sm text-black">
+        <Link href="/shop" className="mt-6 inline-flex min-h-11 items-center border border-black px-5 py-2 text-sm text-black">
           Continue shopping
         </Link>
       </div>
@@ -153,9 +153,9 @@ export default function CheckoutPage() {
   return (
     <div className="rise mx-auto w-full max-w-5xl py-2">
       <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">GADE · Almost there</p>
-      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-black sm:text-4xl">Checkout</h1>
-      <form onSubmit={place} className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-8">
+      <h1 className="mt-1 text-[26px] font-extrabold tracking-tight text-black sm:text-4xl">Checkout</h1>
+      <form onSubmit={place} className="mt-6 grid gap-8 sm:mt-8 lg:grid-cols-[1fr_360px] lg:gap-10">
+        <div className="space-y-7 sm:space-y-8">
           <section>
             <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Delivery details</h2>
             {data.addresses.length > 0 && (
@@ -167,7 +167,7 @@ export default function CheckoutPage() {
                     onClick={() =>
                       setForm((f) => ({ ...f, name: a.name, mobile: a.mobile, line: a.line, city: a.city, province: a.province, note: a.note ?? "" }))
                     }
-                    className="border border-charcoal/40 px-3 py-1 text-xs text-charcoal"
+                    className="inline-flex min-h-10 items-center border border-charcoal/40 px-3 py-2 text-xs text-charcoal"
                   >
                     {a.label ?? `${a.city} address`}
                   </button>
@@ -210,8 +210,8 @@ export default function CheckoutPage() {
                 <textarea id="co-note" value={form.note} onChange={set("note")} className={inputClass} rows={2} />
               </div>
               {data.user && (
-                <label className="flex items-center gap-2 text-sm text-charcoal sm:col-span-2">
-                  <input type="checkbox" checked={form.saveAddress} onChange={(e) => setForm((f) => ({ ...f, saveAddress: e.target.checked }))} />
+                <label className="flex min-h-11 items-center gap-2 text-sm text-charcoal sm:col-span-2">
+                  <input type="checkbox" checked={form.saveAddress} onChange={(e) => setForm((f) => ({ ...f, saveAddress: e.target.checked }))} className="h-4 w-4" />
                   Save this address for next time
                 </label>
               )}
@@ -222,10 +222,10 @@ export default function CheckoutPage() {
             <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Payment</h2>
             <div className="mt-3 space-y-2">
               {data.methods.map((m) => (
-                <label key={m.method} className="flex cursor-pointer items-center gap-3 border border-charcoal/40 px-4 py-3 text-sm text-charcoal">
-                  <input type="radio" name="pay" checked={method === m.method} onChange={() => setMethod(m.method)} />
-                  <span>{m.label}</span>
-                  {m.method === "cod" && <span className="text-xs text-medium-grey">Pay the courier when your order arrives.</span>}
+                <label key={m.method} className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 border border-charcoal/40 px-4 py-3 text-sm text-charcoal">
+                  <input type="radio" name="pay" checked={method === m.method} onChange={() => setMethod(m.method)} className="h-4 w-4" />
+                  <span className="font-medium">{m.label}</span>
+                  {m.method === "cod" && <span className="w-full pl-7 text-xs text-medium-grey">Pay the courier when your order arrives.</span>}
                 </label>
               ))}
               <p className="text-xs text-medium-grey">Easypaisa, JazzCash and card payments are coming soon.</p>
@@ -233,7 +233,7 @@ export default function CheckoutPage() {
           </section>
         </div>
 
-        <aside className="h-fit border border-charcoal/15 bg-white p-6">
+        <aside className="h-fit border border-charcoal/15 bg-white p-4 sm:p-6">
           <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Order summary</h2>
           <ul className="mt-4 space-y-3 text-sm text-charcoal">
             {data.lines.map((l) => (
@@ -263,7 +263,7 @@ export default function CheckoutPage() {
           <button
             type="submit"
             disabled={placing || !quote || Boolean(blockedLine)}
-            className="mt-5 w-full bg-black px-5 py-3 text-sm font-medium text-white disabled:opacity-50"
+            className="mt-5 min-h-12 w-full bg-black px-5 py-3 text-sm font-medium text-white disabled:opacity-50"
           >
             {placing ? "Placing order…" : "Place order"}
           </button>

@@ -29,11 +29,14 @@ export default function StoreHeader({
   // live, `/` itself is the storefront home and they point there.
   const homeHref = brand.phase === "live" ? "/" : "/home";
   const iconButtonClass =
-    "relative flex h-9 w-9 items-center justify-center text-charcoal transition-colors duration-200 hover:text-black";
+    "relative flex h-11 w-11 items-center justify-center text-charcoal transition-colors duration-200 hover:text-black";
   return (
-    <header className="sticky top-0 z-40">
-      <div className="border-b border-charcoal/15 bg-white/95 backdrop-blur-sm">
-      <div className="relative mx-auto flex w-full max-w-6xl items-center gap-3 px-5 py-2.5 sm:px-10">
+    <header>
+      {/* Only the top bar sticks (owner mobile pass, 2026-12-10): the
+          mobile nav row scrolls away instead of eating a second
+          sticky strip of the phone screen. */}
+      <div className="sticky top-0 z-40 border-b border-charcoal/15 bg-white/95 backdrop-blur-sm">
+      <div className="relative mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-2 sm:gap-3 sm:px-10 sm:py-2.5">
         <nav aria-label="Shop" className="hidden flex-1 items-center gap-6 md:flex">
           <Link
             href={homeHref}
@@ -79,28 +82,28 @@ export default function StoreHeader({
 
       </div>
       <nav aria-label="Shop (mobile)" className="border-b border-charcoal/15 bg-white md:hidden">
-        <ul className="mx-auto flex w-full max-w-6xl items-center gap-6 overflow-x-auto px-5 py-2">
-          <li>
+        <ul className="mx-auto flex w-full max-w-6xl items-center gap-1 overflow-x-auto px-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <li className="shrink-0">
             <Link
               href={homeHref}
-              className="text-[11px] font-semibold tracking-[0.18em] text-black uppercase"
+              className="block px-2 py-3 text-[11px] font-semibold tracking-[0.18em] whitespace-nowrap text-black uppercase"
             >
               Home
             </Link>
           </li>
-          <li>
+          <li className="shrink-0">
             <Link
               href="/shop"
-              className="text-[11px] font-semibold tracking-[0.18em] text-black uppercase"
+              className="block px-2 py-3 text-[11px] font-semibold tracking-[0.18em] whitespace-nowrap text-black uppercase"
             >
               Shop
             </Link>
           </li>
           {roots.map((category) => (
-            <li key={category.id}>
+            <li key={category.id} className="shrink-0">
               <Link
                 href={`/shop?category=${category.slug}`}
-                className="text-[11px] font-semibold tracking-[0.18em] text-charcoal uppercase"
+                className="block px-2 py-3 text-[11px] font-semibold tracking-[0.18em] whitespace-nowrap text-charcoal uppercase"
               >
                 {category.name}
               </Link>

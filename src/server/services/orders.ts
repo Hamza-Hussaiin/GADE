@@ -17,8 +17,10 @@ import { enabledMethods } from "@/server/services/payments";
 import { getBrand } from "@/server/services/brand";
 import {
   canTransition,
+  findStepBackTransition,
   findTransition,
   formatOrderNumber,
+  ORDER_STATUS_LABELS,
   type OrderStatusValue,
   type TransitionActor,
 } from "@/lib/order-machine";
@@ -586,6 +588,13 @@ export interface TransitionOptions {
    * the ordinary delivered email. Set by resolveReturnRequest only.
    */
   customerNotice?: "return-declined";
+  /**
+   * Step-back correction (order status safety slice): the move is
+   * one of STEP_BACK_TRANSITIONS, recorded as a correction, and
+   * sends NO customer or team email. Set by transitionAction only,
+   * after the staff orders.process check.
+   */
+  isCorrection?: boolean;
 }
 
 /**
@@ -605,7 +614,15 @@ export async function transitionOrder(
   const order = await db.order.findUnique({ where: { id: orderId }, include: { items: true } });
   if (!order) throw new AuthError("VALIDATION", "Order not found.");
   const from = order.status as OrderStatusValue;
-  const rule = findTransition(from, to as OrderStatusValue, opts.actorKind);
+  if (opts.isCorrection && opts.actorKind !== "staff") {
+    throw new AuthError("VALIDATION", "Only staff can correct an order status.");
+  }
+  // A correction is validated against the step-back table, not the
+  // forward state machine, so a forward rule can never be smuggled
+  // in as a silent correction (and vice versa).
+  const rule = opts.isCorrection
+    ? findStepBackTransition(from, to as OrderStatusValue)
+    : findTransition(from, to as OrderStatusValue, opts.actorKind);
   if (!rule) {
     await logAudit({
       actorId: opts.actorId,
@@ -655,7 +672,10 @@ export async function transitionOrder(
       .map((item) => `${item.qty} × ${item.productName} (${item.variantLabel})`)
       .join("\n");
     const freshFrom = fresh.status as OrderStatusValue;
-    if (!findTransition(freshFrom, to as OrderStatusValue, opts.actorKind)) {
+    const freshRule = opts.isCorrection
+      ? findStepBackTransition(freshFrom, to as OrderStatusValue)
+      : findTransition(freshFrom, to as OrderStatusValue, opts.actorKind);
+    if (!freshRule) {
       throw new AuthError(
         "VALIDATION",
         `An order cannot move from ${freshFrom} to ${to}.`,
@@ -708,7 +728,11 @@ export async function transitionOrder(
         actorId: opts.actorId,
         fromStatus: freshFrom,
         toStatus: to,
-        note: opts.note?.trim() || null,
+        // The correction marker lives in the note so it shows in the
+        // order history on the admin page, not only in the audit log.
+        note: opts.isCorrection
+          ? `Correction: stepped back from ${ORDER_STATUS_LABELS[freshFrom]} to ${ORDER_STATUS_LABELS[to as OrderStatusValue]}.${opts.note?.trim() ? ` ${opts.note.trim()}` : ""}`
+          : opts.note?.trim() || null,
       },
     });
 
@@ -735,8 +759,11 @@ export async function transitionOrder(
     entity: "order",
     entityId: orderId,
     oldValue: { status: from },
-    newValue: { status: to },
+    newValue: opts.isCorrection ? { status: to, correction: true } : { status: to },
   });
+  // A step-back correction is internal only: no customer email and
+  // no team notification, so a mistaken status can be fixed quietly.
+  if (!opts.isCorrection) {
   // Notification emails (FR-NTF-1, audit MAJ-19; matrix extended by
   // the owner, 2026-12-08). Everything below is sent AFTER the
   // transition commits; a mail failure is logged and never rolls
@@ -806,6 +833,7 @@ export async function transitionOrder(
         error,
       );
     }
+  }
   }
   return updated;
 }

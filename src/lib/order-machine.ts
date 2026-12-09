@@ -70,6 +70,36 @@ export function findTransition(
   );
 }
 
+/**
+ * Step-back corrections (owner decision 2026-12-08, order status
+ * safety slice). A staff member with orders.process may move an
+ * order ONE step back along the forward chain when the status was
+ * set by mistake. Corrections are internal only: no customer email
+ * is sent, and the OrderEvent and audit entry are marked as a
+ * correction. Final states (delivered, canceled, refunded) are
+ * locked and can never be stepped back from, and a step back never
+ * touches stock (only canceled releases stock, refunded restocks).
+ */
+export const STEP_BACK_TRANSITIONS: readonly TransitionRule[] = [
+  { from: "confirmed", to: "pending", by: "staff", permission: "orders.process" },
+  { from: "packed", to: "confirmed", by: "staff", permission: "orders.process" },
+  { from: "shipped", to: "packed", by: "staff", permission: "orders.process" },
+] as const;
+
+export function findStepBackTransition(
+  from: OrderStatusValue,
+  to: OrderStatusValue,
+): TransitionRule | null {
+  return (
+    STEP_BACK_TRANSITIONS.find((t) => t.from === from && t.to === to) ?? null
+  );
+}
+
+/** Statuses an order may be stepped back to from `from`. */
+export function stepBackStatuses(from: OrderStatusValue): OrderStatusValue[] {
+  return STEP_BACK_TRANSITIONS.filter((t) => t.from === from).map((t) => t.to);
+}
+
 export function canTransition(
   from: OrderStatusValue,
   to: OrderStatusValue,

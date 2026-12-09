@@ -9,6 +9,7 @@ import {
   formatOrderNumber,
   nextStatuses,
   ORDER_STATUS_LABELS,
+  stepBackStatuses,
   type OrderStatusValue,
 } from "@/lib/order-machine";
 import { formatPKR } from "@/lib/money";
@@ -151,6 +152,15 @@ export default async function AdminOrderPage({
               label: ORDER_STATUS_LABELS[to],
               needsShipping: to === "shipped",
             }))}
+            corrections={
+              user && hasPermission(user, "orders.process")
+                ? stepBackStatuses(status).map((to) => ({
+                    to,
+                    label: ORDER_STATUS_LABELS[to],
+                    needsShipping: false,
+                  }))
+                : []
+            }
           />
         </aside>
       </div>

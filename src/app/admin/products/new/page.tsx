@@ -5,7 +5,6 @@ import { getCurrentUser } from "@/server/auth/session";
 import { hasPermission } from "@/server/auth/permissions";
 import * as catalog from "@/server/services/catalog";
 import {
-  buttonClass,
   cardClass,
   formErrorClass,
   headingClass,
@@ -14,6 +13,7 @@ import SavedNotice from "@/components/SavedNotice";
 import ProductFields from "../ProductFields";
 import NewProductSections from "../NewProductSections";
 import { createProductAction } from "../actions";
+import CreateProductForm from "./CreateProductForm";
 
 export const metadata: Metadata = {
   title: "New product",
@@ -71,7 +71,7 @@ export default async function AdminNewProductPage({
         </p>
       ) : null}
 
-      <form action={createProductAction} encType="multipart/form-data" className="mt-8 flex flex-col gap-8">
+      <CreateProductForm action={createProductAction}>
         <section className={cardClass} aria-label="Product details">
           <h2 className="text-lg font-semibold text-black">Details</h2>
           <div className="mt-4">
@@ -81,12 +81,7 @@ export default async function AdminNewProductPage({
 
         <NewProductSections />
 
-        <div>
-          <button type="submit" className={buttonClass}>
-            Create product
-          </button>
-        </div>
-      </form>
+      </CreateProductForm>
     </div>
   );
 }

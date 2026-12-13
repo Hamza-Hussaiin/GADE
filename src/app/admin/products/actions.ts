@@ -292,7 +292,18 @@ export async function createProductAction(formData: FormData): Promise<void> {
   try {
     created = await catalog.createProduct(actor.id, parsed.data, variants);
   } catch (error) {
-    handleError("/admin/products/new", error);
+    if (error instanceof AuthError || uniqueViolationMessage(error)) {
+      handleError("/admin/products/new", error);
+    }
+    // Creation is the one step that must never strand the owner on
+    // the generic error page with the whole form lost. Keep the
+    // technical detail in the server log and return an actionable
+    // message to the form for every other failure.
+    console.error("[products] product creation failed", error);
+    backTo("/admin/products/new", {
+      error:
+        "The product could not be created. Check the details and pictures, then try again. If it keeps happening, note the time and contact support.",
+    });
   }
   let savedPictures = 0;
   for (const { data, mime, extension, slot } of imageFiles) {

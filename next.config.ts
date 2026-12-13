@@ -41,6 +41,12 @@ const nextConfig: NextConfig = {
       // multipart overhead); the per-file checks still apply.
       bodySizeLimit: "30mb",
     },
+    // The proxy sits in front of every Server Action and has its own
+    // 10 MB default. Without this matching limit it truncated large
+    // product forms before the action ran, which surfaced as the
+    // generic error page. The create form also shrinks large photo
+    // sets in the browser because the live host caps requests lower.
+    proxyClientMaxBodySize: "30mb",
   },
   images: {
     // Audit MIN-25: let the optimiser emit AVIF first (smaller than

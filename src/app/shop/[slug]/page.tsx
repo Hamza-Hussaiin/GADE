@@ -96,12 +96,13 @@ export default async function ProductPage({
   const canSeeStock = Boolean(
     currentUser && currentUser.role !== "customer",
   );
-  const [canReview, ownReview] = currentUser
-    ? await Promise.all([
-        reviewsService.canReviewProduct(currentUser.id, product.id),
-        reviewsService.getOwnReview(currentUser.id, product.id),
-      ])
-    : [false, null];
+  // Open reviews (owner change 2026-12-15): any signed-in customer
+  // may review any product, published immediately. Guests get a
+  // sign-in prompt; staff accounts manage reviews in admin instead.
+  const canReview = currentUser?.role === "customer";
+  const ownReview = canReview
+    ? await reviewsService.getOwnReview(currentUser.id, product.id)
+    : null;
 
   const colours = effectiveColours(product);
   const firstAvailable =
@@ -245,7 +246,7 @@ export default async function ProductPage({
         </h2>
         {reviewNotice === "thanks" ? (
           <p className="mt-4 border border-charcoal/25 bg-light-grey px-4 py-3 text-sm text-charcoal" role="status">
-            Thank you. Your review was received and is awaiting moderation.
+            Thank you. Your review is now published below.
           </p>
         ) : null}
         {reviewError ? (
@@ -282,8 +283,7 @@ export default async function ProductPage({
         ) : null}
         {reviews.length === 0 ? (
           <p className="mt-3 text-sm text-medium-grey">
-            No reviews yet. Be the first to review this product after
-            your order is delivered.
+            No reviews yet. Be the first to review this product.
           </p>
         ) : (
           <ul className="mt-4 flex flex-col gap-4">
@@ -297,11 +297,6 @@ export default async function ProductPage({
                   <span className="text-sm font-medium text-black">
                     {review.authorName ?? "GADE customer"}
                   </span>
-                  {!review.id.startsWith("sample-") ? (
-                    <span className="bg-light-grey px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase">
-                      Verified purchase
-                    </span>
-                  ) : null}
                   <span className="text-xs text-medium-grey">
                     {formatDate(review.createdAt)}
                   </span>
@@ -329,8 +324,9 @@ export default async function ProductPage({
 
         {ownReview && ownReview.status !== "approved" ? (
           <p className="mt-4 text-sm text-medium-grey" role="status">
-            Your review is {ownReview.status === "pending" ? "awaiting moderation" : "not published"}.{" "}
-            {ownReview.status === "pending" ? "You can still edit it below for 7 days." : ""}
+            {ownReview.status === "pending"
+              ? "Your review is waiting to be published. Updating it below publishes it straight away."
+              : "Your review is currently hidden. Updating it below publishes it again."}
           </p>
         ) : null}
 
@@ -396,7 +392,23 @@ export default async function ProductPage({
               {ownReview ? "Update review" : "Submit review"}
             </button>
           </form>
-        ) : null}
+        ) : !currentUser ? (
+          <p className="mt-6 border border-charcoal/20 bg-white p-5 text-sm text-charcoal">
+            <Link
+              href={`/login?next=${encodeURIComponent(`/shop/${product.slug}`)}`}
+              className="font-semibold text-black underline underline-offset-4 transition-opacity duration-200 hover:opacity-70"
+            >
+              Sign in
+            </Link>{" "}
+            to write a review. Anyone with a GADE account can review any
+            product.
+          </p>
+        ) : (
+          <p className="mt-6 text-sm text-medium-grey">
+            You are signed in with a staff account. Reviews are written
+            from customer accounts and managed in admin.
+          </p>
+        )}
       </section>
 
       {related.length > 0 ? (

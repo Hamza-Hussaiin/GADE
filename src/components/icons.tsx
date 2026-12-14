@@ -242,9 +242,12 @@ export function PlusIcon(props: IconProps) {
   );
 }
 
-export function StarIcon(props: IconProps) {
+export function StarIcon({
+  filled = false,
+  ...props
+}: IconProps & { filled?: boolean }) {
   return (
-    <svg {...base(props)}>
+    <svg {...base({ fill: filled ? "currentColor" : "none", ...props })}>
       <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z" />
     </svg>
   );

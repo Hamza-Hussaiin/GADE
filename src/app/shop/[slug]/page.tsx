@@ -9,6 +9,8 @@ import { submitReviewAction } from "@/app/actions/reviews";
 import ReviewForm from "./ReviewForm";
 import { PRODUCT_DELIVERY_RETURNS } from "@/lib/storefront";
 import { effectiveColours } from "@/lib/card-colours";
+import Stars from "@/components/Stars";
+import { StarIcon } from "@/components/icons";
 import ProductCard from "@/components/storefront/ProductCard";
 import ProductView from "@/components/storefront/ProductView";
 import ScrollToTop from "@/components/storefront/ScrollToTop";
@@ -48,15 +50,6 @@ export async function generateMetadata({
       images: image ? [image] : undefined,
     },
   };
-}
-
-function Stars({ rating }: { rating: number }) {
-  return (
-    <span aria-label={`Rated ${rating} out of 5`} className="text-black">
-      {"★".repeat(rating)}
-      <span className="text-medium-grey">{"★".repeat(5 - rating)}</span>
-    </span>
-  );
 }
 
 function formatDate(iso: string): string {
@@ -265,7 +258,12 @@ export default async function ProductPage({
               <p className="text-4xl font-extrabold text-black">
                 {summary.average.toFixed(1)}
               </p>
-              <Stars rating={Math.round(summary.average)} />
+              <div className="mt-1.5">
+                <Stars
+                  rating={Math.round(summary.average)}
+                  starClassName="h-5 w-5"
+                />
+              </div>
               <p className="mt-1 text-xs text-medium-grey">
                 {summary.count} review{summary.count === 1 ? "" : "s"}
               </p>
@@ -273,7 +271,11 @@ export default async function ProductPage({
             <ul className="flex-1 space-y-1.5">
               {summary.distribution.map((count, index) => (
                 <li key={index} className="flex items-center gap-3 text-xs text-charcoal">
-                  <span className="w-6 shrink-0">{5 - index} ★</span>
+                  <span className="flex w-8 shrink-0 items-center gap-1">
+                    {5 - index}
+                    <StarIcon filled className="h-3.5 w-3.5 text-black" />
+                    <span className="sr-only">stars</span>
+                  </span>
                   <span className="h-2 flex-1 bg-light-grey">
                     <span
                       className="block h-full bg-black"

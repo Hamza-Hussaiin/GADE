@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
+import { NO_INDEX_ROBOTS } from "@/lib/seo";
 import Link from "next/link";
 import BrandLogo from "@/components/brand/BrandLogo";
 import { getBrand } from "@/server/services/brand";
 import { buttonClass } from "@/components/forms";
+
+export const metadata: Metadata = {
+  title: "Page not found",
+  robots: NO_INDEX_ROBOTS,
+};
 
 /**
  * Branded 404 (audit MAJ-11): previously every bad or stale URL —

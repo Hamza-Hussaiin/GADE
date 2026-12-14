@@ -6,6 +6,11 @@ import { getBrand } from "@/server/services/brand";
 import * as pagesService from "@/server/services/pages";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { headingClass } from "@/components/forms";
+import {
+  NO_INDEX_ROBOTS,
+  buildSeoMetadata,
+  pageSeoDescription,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +21,17 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const page = await pagesService.getPageContent(slug);
-  if (!page) return { title: "Page not found" };
-  return { title: page.title, description: page.body.slice(0, 160) };
+  if (!page) {
+    return { title: "Page not found", robots: NO_INDEX_ROBOTS };
+  }
+  return buildSeoMetadata({
+    title: `${page.title} · GADE`,
+    description: pageSeoDescription(
+      page.body,
+      `${page.title} information from GADE clothing in Pakistan.`,
+    ),
+    path: `/pages/${page.slug}`,
+  });
 }
 
 /** Render the plain text page body: ## lines are subheadings. */

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/session";
 import { hasPermission } from "@/server/auth/permissions";
@@ -10,20 +11,33 @@ import {
   headingClass,
   secondaryButtonClass,
 } from "@/components/forms";
-import { moderateReviewAction } from "./actions";
+import { deleteReviewAction, setReviewVisibilityAction } from "./actions";
 
 export const metadata: Metadata = {
   title: "Reviews · GADE Admin",
-  description: "Moderate customer reviews.",
+  description: "Manage customer reviews.",
 };
 
 export const dynamic = "force-dynamic";
 
+const STATUS_LABELS: Record<string, string> = {
+  approved: "Published",
+  rejected: "Hidden",
+  pending: "Waiting",
+};
+
 /**
- * Review moderation queue (FR-REV-4, final slice). Reviews stay
- * invisible on the storefront until a moderator approves them.
+ * Review manage list (FR-REV-4, owner change 2026-12-15). Customer
+ * reviews publish immediately; this page is where staff hide, unhide
+ * or delete them. Reviews still marked Waiting were written before
+ * the change and stay invisible until published here (or edited by
+ * their author, which publishes straight away).
  */
-export default async function AdminReviewsPage() {
+export default async function AdminReviewsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ confirmDelete?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) {
     redirect("/login");
@@ -33,29 +47,77 @@ export default async function AdminReviewsPage() {
       <div>
         <h1 className={headingClass}>Reviews</h1>
         <p className={`${formErrorClass} mt-6`} role="alert">
-          You do not have permission to moderate reviews (reviews.moderate).
+          You do not have permission to manage reviews (reviews.moderate).
         </p>
       </div>
     );
   }
 
-  const pending = await reviewsService.listPendingReviews();
+  const { confirmDelete } = await searchParams;
+  const reviews = await reviewsService.listReviewsForAdmin();
+  const waiting = reviews.filter((review) => review.status === "pending");
+  const toDelete = confirmDelete
+    ? reviews.find((review) => review.id === confirmDelete)
+    : undefined;
 
   return (
     <div>
       <h1 className={headingClass}>Reviews</h1>
       <p className="mt-2 text-sm text-medium-grey">
-        New reviews wait here first. Nothing appears on the store until
-        you approve it.
+        Customer reviews publish immediately. Hide a review to remove it
+        from the store, or delete it permanently.
       </p>
 
-      {pending.length === 0 ? (
+      {waiting.length > 0 ? (
+        <p className="mt-4 border border-charcoal/25 bg-light-grey px-4 py-3 text-sm text-charcoal" role="status">
+          {waiting.length} review{waiting.length === 1 ? "" : "s"} from
+          before this change {waiting.length === 1 ? "is" : "are"} still
+          waiting and not visible on the store. Publish{" "}
+          {waiting.length === 1 ? "it" : "them"} below to show{" "}
+          {waiting.length === 1 ? "it" : "them"}.
+        </p>
+      ) : null}
+
+      {toDelete ? (
+        <div
+          className="mt-4 border border-black bg-white p-5"
+          role="alertdialog"
+          aria-label="Confirm review deletion"
+        >
+          <p className="text-sm font-semibold text-black">
+            Delete this review permanently?
+          </p>
+          <p className="mt-1 text-sm text-charcoal">
+            The {toDelete.rating} star review of {toDelete.productName} by{" "}
+            {toDelete.authorName ?? "GADE customer"} will be removed for
+            good. This cannot be undone.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <form action={deleteReviewAction}>
+              <input type="hidden" name="reviewId" value={toDelete.id} />
+              <input type="hidden" name="productSlug" value={toDelete.productSlug} />
+              <button
+                type="submit"
+                className="bg-black px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-white uppercase transition-opacity duration-200 hover:opacity-85"
+              >
+                Confirm delete
+              </button>
+            </form>
+            <Link href="/admin/reviews" className={secondaryButtonClass}>
+              Cancel
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
+      {reviews.length === 0 ? (
         <p className="mt-8 border border-charcoal/15 bg-white p-5 text-sm text-charcoal">
-          The moderation queue is empty. New customer reviews will appear here.
+          No reviews yet. Customer reviews will appear here as soon as
+          they are written.
         </p>
       ) : (
         <ul className="mt-8 flex flex-col gap-4">
-          {pending.map((review) => (
+          {reviews.map((review) => (
             <li key={review.id} className="border border-charcoal/15 bg-white p-5">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="flex items-center gap-1 text-black" aria-label={`Rated ${review.rating} out of 5`}>
@@ -64,6 +126,9 @@ export default async function AdminReviewsPage() {
                   ))}
                 </span>
                 <span className="text-sm font-semibold text-black">{review.productName}</span>
+                <span className="bg-light-grey px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase">
+                  {STATUS_LABELS[review.status] ?? review.status}
+                </span>
                 <span className="text-xs text-medium-grey">
                   by {review.authorName ?? "GADE customer"} ·{" "}
                   {review.createdAt.toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" })}
@@ -81,21 +146,35 @@ export default async function AdminReviewsPage() {
                   ))}
                 </div>
               ) : null}
-              <div className="mt-4 flex gap-2">
-                <form action={moderateReviewAction}>
-                  <input type="hidden" name="reviewId" value={review.id} />
-                  <input type="hidden" name="decision" value="approved" />
-                  <button type="submit" className="bg-black px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-white uppercase transition-opacity duration-200 hover:opacity-85">
-                    Approve and publish
-                  </button>
-                </form>
-                <form action={moderateReviewAction}>
-                  <input type="hidden" name="reviewId" value={review.id} />
-                  <input type="hidden" name="decision" value="rejected" />
-                  <button type="submit" className={secondaryButtonClass}>
-                    Reject
-                  </button>
-                </form>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {review.status === "approved" ? (
+                  <form action={setReviewVisibilityAction}>
+                    <input type="hidden" name="reviewId" value={review.id} />
+                    <input type="hidden" name="productSlug" value={review.productSlug} />
+                    <input type="hidden" name="visible" value="false" />
+                    <button type="submit" className={secondaryButtonClass}>
+                      Hide from store
+                    </button>
+                  </form>
+                ) : (
+                  <form action={setReviewVisibilityAction}>
+                    <input type="hidden" name="reviewId" value={review.id} />
+                    <input type="hidden" name="productSlug" value={review.productSlug} />
+                    <input type="hidden" name="visible" value="true" />
+                    <button
+                      type="submit"
+                      className="bg-black px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-white uppercase transition-opacity duration-200 hover:opacity-85"
+                    >
+                      {review.status === "pending" ? "Publish" : "Unhide"}
+                    </button>
+                  </form>
+                )}
+                <Link
+                  href={`/admin/reviews?confirmDelete=${review.id}`}
+                  className={secondaryButtonClass}
+                >
+                  Delete
+                </Link>
               </div>
             </li>
           ))}

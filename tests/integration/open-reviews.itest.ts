@@ -5,6 +5,7 @@ import { getApprovedReviews } from "@/server/services/catalog";
 import {
   deleteReview,
   getOwnReview,
+  getRatingSummary,
   listReviewsForAdmin,
   setReviewVisibility,
   submitReview,
@@ -184,7 +185,7 @@ describe("open reviews", () => {
     const visible = await getApprovedReviews(productId);
     expect(visible.some((row) => row.id === review.id)).toBe(false);
     const adminList = await listReviewsForAdmin();
-    expect(adminList.some((row) => row.id === review.id)).toBe(false);
+    expect(adminList.reviews.some((row) => row.id === review.id)).toBe(false);
   });
 
   it("a legacy pending review stays hidden until published, and an author edit publishes it", async () => {
@@ -211,5 +212,145 @@ describe("open reviews", () => {
     expect(edited.status).toBe("approved");
     const after = await getApprovedReviews(productId);
     expect(after.some((row) => row.id === legacy.id)).toBe(true);
+  });
+
+  it("refuses a review for a product that is not on the storefront", async () => {
+    const customer = await makeCustomer("Hidden Product Customer");
+    const category = await db().category.create({
+      data: { name: "Hidden Reviews Category", slug: `hidden-reviews-${randomUUID()}` },
+    });
+    const hidden = await db().product.create({
+      data: {
+        name: "Hidden Reviews Product",
+        slug: `hidden-reviews-product-${randomUUID()}`,
+        description: "Inactive fixture.",
+        categoryId: category.id,
+        isActive: false,
+      },
+    });
+    await expect(
+      submitReview(customer, hidden.id, { rating: 5, body: "Words." }, []),
+    ).rejects.toThrow(/could not be found/);
+    expect(
+      await db().review.count({ where: { productId: hidden.id } }),
+    ).toBe(0);
+  });
+
+  it("rapid repeat submits still leave exactly one review", async () => {
+    const customer = await makeCustomer("Rapid Customer");
+    await Promise.all([
+      submitReview(customer, productId, { rating: 5, body: "First tap." }, []),
+      submitReview(customer, productId, { rating: 4, body: "Second tap." }, []),
+      submitReview(customer, productId, { rating: 3, body: "Third tap." }, []),
+      submitReview(customer, productId, { rating: 2, body: "Fourth tap." }, []),
+    ]);
+    const rows = await db().review.findMany({
+      where: { userId: customer.id, productId },
+    });
+    expect(rows).toHaveLength(1);
+  });
+
+  it("removing photos on edit clears them, keeping is the default", async () => {
+    const customer = await makeCustomer("Photo Removal Customer");
+    const seeded = await db().review.create({
+      data: {
+        productId,
+        userId: customer.id,
+        rating: 5,
+        body: "With photos.",
+        photoUrls: ["/reviews/example-one.jpg", "/reviews/example-two.jpg"],
+        status: "approved",
+      },
+    });
+    const kept = await submitReview(
+      customer,
+      productId,
+      { rating: 5, body: "Text only edit." },
+      [],
+    );
+    expect(kept.id).toBe(seeded.id);
+    expect(kept.photoUrls).toHaveLength(2);
+
+    const removed = await submitReview(
+      customer,
+      productId,
+      { rating: 5, body: "Photos removed." },
+      [],
+      { removePhotos: true },
+    );
+    expect(removed.photoUrls).toEqual([]);
+  });
+
+  it("a bad photo late in the set refuses the whole submission", async () => {
+    const customer = await makeCustomer("Bad Photo Customer");
+    // Minimal JPEG magic bytes pass the sniff; plain text does not.
+    const good = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9])],
+      "good.jpg",
+      { type: "image/jpeg" },
+    );
+    const bad = new File(["not an image"], "bad.jpg", { type: "image/jpeg" });
+    await expect(
+      submitReview(customer, productId, { rating: 5, body: "Words." }, [good, bad]),
+    ).rejects.toThrow(/not a PNG, JPEG or WebP/);
+    expect(await getOwnReview(customer.id, productId)).toBeNull();
+  });
+
+  it("the rating summary covers every published review beyond the display cap", async () => {
+    const category = await db().category.create({
+      data: { name: "Summary Category", slug: `summary-${randomUUID()}` },
+    });
+    const product = await db().product.create({
+      data: {
+        name: "Summary Product",
+        slug: `summary-product-${randomUUID()}`,
+        description: "Summary fixture.",
+        categoryId: category.id,
+        isActive: true,
+      },
+    });
+    // 55 published reviews: 30 five star, 25 one star, plus hidden
+    // and waiting rows that must not count.
+    for (let i = 0; i < 55; i += 1) {
+      const author = await makeCustomer(`Summary Author ${i}`);
+      await db().review.create({
+        data: {
+          productId: product.id,
+          userId: author.id,
+          rating: i < 30 ? 5 : 1,
+          body: "Summary words.",
+          status: "approved",
+        },
+      });
+    }
+    const hiddenAuthor = await makeCustomer("Summary Hidden Author");
+    await db().review.create({
+      data: { productId: product.id, userId: hiddenAuthor.id, rating: 1, body: "Hidden.", status: "rejected" },
+    });
+
+    const displayed = await getApprovedReviews(product.id);
+    expect(displayed).toHaveLength(50);
+
+    const summary = await getRatingSummary(product.id);
+    expect(summary?.count).toBe(55);
+    expect(summary?.average).toBeCloseTo((30 * 5 + 25 * 1) / 55, 10);
+    expect(summary?.distribution).toEqual([30, 0, 0, 0, 25]);
+  });
+
+  it("the admin list paginates and counts waiting reviews across all pages", async () => {
+    const first = await listReviewsForAdmin(1);
+    expect(first.reviews.length).toBeLessThanOrEqual(50);
+    expect(first.total).toBeGreaterThanOrEqual(first.reviews.length);
+    expect(first.pageCount).toBe(Math.max(1, Math.ceil(first.total / 50)));
+    const waitingInDb = await db().review.count({ where: { status: "pending" } });
+    expect(first.waiting).toBe(waitingInDb);
+    if (first.pageCount > 1) {
+      const second = await listReviewsForAdmin(2);
+      expect(second.page).toBe(2);
+      const firstIds = new Set(first.reviews.map((row) => row.id));
+      expect(second.reviews.some((row) => firstIds.has(row.id))).toBe(false);
+    }
+    const clamped = await listReviewsForAdmin(9999);
+    expect(clamped.page).toBe(clamped.pageCount);
   });
 });

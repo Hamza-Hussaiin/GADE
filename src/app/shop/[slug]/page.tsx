@@ -15,6 +15,14 @@ import ProductCard from "@/components/storefront/ProductCard";
 import ProductView from "@/components/storefront/ProductView";
 import ScrollToTop from "@/components/storefront/ScrollToTop";
 import SizeChart from "@/components/storefront/SizeChart";
+import JsonLd from "@/components/JsonLd";
+import {
+  NO_INDEX_ROBOTS,
+  breadcrumbJsonLd,
+  buildSeoMetadata,
+  productJsonLd,
+  productSeoDescription,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -26,30 +34,21 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = await catalog.getProductBySlug(slug);
   if (!product) {
-    return { title: "Product not found" };
+    return { title: "Product not found", robots: NO_INDEX_ROBOTS };
   }
-  const description = product.description.slice(0, 160);
-  const image = product.images[0]?.url;
-  // Audit MAJ-12: product links are the most-shared pages in this
-  // market — give them a real social card (image + title + summary).
-  return {
-    title: product.name,
-    description,
-    alternates: { canonical: `/shop/${product.slug}` },
-    openGraph: {
-      type: "website",
-      title: `${product.name} · GADE`,
-      description,
-      url: `/shop/${product.slug}`,
-      images: image ? [{ url: image, alt: product.name }] : undefined,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${product.name} · GADE`,
-      description,
-      images: image ? [image] : undefined,
-    },
-  };
+  const image = product.images[0];
+  // Product links are the most-shared pages in this market, so they
+  // carry a complete social card. The og:type=product and price meta
+  // tags are rendered by the page because Next's Metadata type has no
+  // product Open Graph variant.
+  return buildSeoMetadata({
+    title: `${product.name} · GADE`,
+    description: productSeoDescription(product),
+    path: `/shop/${product.slug}`,
+    image: image?.url,
+    imageAlt: image?.alt?.trim() || `${product.name} by GADE`,
+    omitOpenGraphType: true,
+  });
 }
 
 function formatDate(iso: string): string {
@@ -108,68 +107,67 @@ export default async function ProductPage({
     product.variants.find((v) => v.isActive);
   const initialColour = firstAvailable?.colour ?? colours[0] ?? null;
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    description: product.description,
-    image: product.images.map((image) => image.url),
-    brand: { "@type": "Brand", name: "GADE" },
-    ...(summary.count > 0
-      ? {
-          aggregateRating: {
-            "@type": "AggregateRating",
-            ratingValue: summary.average.toFixed(1),
-            reviewCount: summary.count,
-          },
-        }
-      : {}),
-    // A product can exist before any variant does (variants are
-    // optional since 2026-12-03); the offers block only makes sense
-    // once there is something to buy.
-    ...(product.variants.length > 0
-      ? {
-          offers: {
-            "@type": "AggregateOffer",
-            priceCurrency: "PKR",
-            lowPrice: Math.min(...product.variants.map((v) => v.pricePaisa / 100)),
-            highPrice: Math.max(...product.variants.map((v) => v.pricePaisa / 100)),
-            offerCount: product.variants.length,
-            availability: product.variants.some((v) => v.stock > 0)
-              ? "https://schema.org/InStock"
-              : "https://schema.org/OutOfStock",
-          },
-        }
-      : {}),
-  };
+  const activeVariants = product.variants.filter((variant) => variant.isActive);
+  const lowestPricePaisa =
+    activeVariants.length > 0
+      ? Math.min(...activeVariants.map((variant) => variant.pricePaisa))
+      : null;
+  const inStock = activeVariants.some((variant) => variant.stock > 0);
+  const imagesWithAlt = product.images.map((image, index) => ({
+    ...image,
+    alt:
+      image.alt?.trim() ||
+      `${product.name}${image.colour ? ` in ${image.colour}` : ""}, photo ${index + 1}`,
+  }));
 
   return (
     <div>
       <ScrollToTop />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          // Escape "<" so a product name/description containing
-          // "</script>" cannot break out of the JSON-LD block (MIN-01).
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
-      <p className="text-sm text-medium-grey">
-        <Link href="/shop" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
-          Shop
-        </Link>{" "}
-        /{" "}
-        <Link
-          href={`/shop?category=${product.category.slug}`}
-          className="font-semibold text-black transition-opacity duration-200 hover:opacity-70"
-        >
-          {product.category.name}
-        </Link>{" "}
-        / {product.name}
-      </p>
+      <meta property="og:type" content="product" />
+      {lowestPricePaisa !== null ? (
+        <>
+          <meta
+            property="product:price:amount"
+            content={String(lowestPricePaisa / 100)}
+          />
+          <meta property="product:price:currency" content="PKR" />
+          <meta
+            property="product:availability"
+            content={inStock ? "in stock" : "out of stock"}
+          />
+        </>
+      ) : null}
+      <JsonLd data={productJsonLd(product, summary)} />
+      <JsonLd data={breadcrumbJsonLd(product)} />
+      <nav aria-label="Breadcrumb" className="text-sm text-medium-grey">
+        <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <li>
+            <Link href="/" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
+              Home
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>
+            <Link href="/shop" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
+              Shop GADE clothing
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>
+            <Link
+              href={`/shop?category=${product.category.slug}`}
+              className="font-semibold text-black transition-opacity duration-200 hover:opacity-70"
+            >
+              {product.category.name}
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page">{product.name}</li>
+        </ol>
+      </nav>
 
       <ProductView
-        images={product.images}
+        images={imagesWithAlt}
         videoUrl={product.videoUrl}
         productName={product.name}
         variants={product.variants}

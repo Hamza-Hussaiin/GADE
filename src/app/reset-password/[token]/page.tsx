@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NO_INDEX_ROBOTS } from "@/lib/seo";
 import Link from "next/link";
 import { getBrand } from "@/server/services/brand";
 import BrandLogo from "@/components/brand/BrandLogo";
@@ -8,6 +9,7 @@ import { cardClass, headingClass } from "@/components/forms";
 export const metadata: Metadata = {
   title: "Reset password",
   description: "Choose a new GADE password.",
+  robots: NO_INDEX_ROBOTS,
 };
 
 export const dynamic = "force-dynamic";

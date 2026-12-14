@@ -79,14 +79,17 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
         <Link
           href={`/shop/${product.slug}`}
           className="absolute inset-0"
-          aria-label={product.name}
+          aria-label={`View ${product.name} at GADE`}
         >
           {front ? (
             <>
               <Image
                 key={front.url}
                 src={front.url}
-                alt={front.alt}
+                alt={
+                  front.alt?.trim() ||
+                  `${product.name}${colour ? ` in ${colour}` : ""} by GADE`
+                }
                 fill
                 className={
                   back

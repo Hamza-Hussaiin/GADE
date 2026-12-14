@@ -159,6 +159,7 @@ function mapCategory(row: Category): CatalogCategory {
     parentId: row.parentId,
     sortOrder: row.sortOrder,
     isActive: row.isActive,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -181,6 +182,7 @@ function mapProduct(row: ProductRow): CatalogProduct {
     },
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
     variants: row.variants.map((variant) => ({
       id: variant.id,
       sku: variant.sku,

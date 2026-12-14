@@ -43,12 +43,14 @@ export default async function StoreHome() {
         className="rise grid overflow-hidden border border-charcoal/15 bg-white lg:grid-cols-2"
       >
         <div className="order-2 flex flex-col justify-center px-5 py-6 sm:px-10 sm:py-14 lg:order-1">
-          <p className="text-[11px] font-semibold tracking-[0.35em] text-medium-grey uppercase">
-            GADE · Everyday essentials
-          </p>
-          <h2 className="mt-3 text-[34px] leading-[0.98] font-extrabold tracking-tight text-black uppercase sm:mt-4 sm:text-7xl">
-            More for less.
-          </h2>
+          <h1>
+            <span className="block text-[11px] font-semibold tracking-[0.35em] text-medium-grey uppercase">
+              GADE clothing in Pakistan
+            </span>
+            <span className="mt-3 block text-[34px] leading-[0.98] font-extrabold tracking-tight text-black uppercase sm:mt-4 sm:text-7xl">
+              More for less.
+            </span>
+          </h1>
           <p className="mt-3 max-w-md text-[15px] leading-6 text-charcoal sm:mt-4 sm:text-base sm:leading-7">
             {brand.heroText}
           </p>
@@ -57,13 +59,13 @@ export default async function StoreHome() {
               href="/shop"
               className="inline-flex min-h-11 items-center justify-center bg-black px-7 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-opacity duration-200 hover:opacity-80 sm:justify-start"
             >
-              Shop now
+              Shop GADE clothing
             </Link>
             <Link
               href="/shop?category=clothing"
               className="nav-link px-1 py-2 text-center text-xs font-semibold tracking-[0.18em] text-black uppercase sm:text-left"
             >
-              Clothing
+              Shop clothing
             </Link>
           </div>
         </div>
@@ -101,12 +103,13 @@ export default async function StoreHome() {
               <li key={category.id}>
                 <Link
                   href={`/shop?category=${category.slug}`}
+                  aria-label={`Shop ${category.name} at GADE`}
                   className="lift group relative block h-28 overflow-hidden bg-black sm:h-40"
                 >
                   {tileImage(category.slug) ? (
                     <Image
                       src={tileImage(category.slug) as string}
-                      alt=""
+                      alt={`${category.name} at GADE`}
                       fill
                       sizes="(min-width: 640px) 50vw, 50vw"
                       className="object-cover opacity-80 transition-all duration-200 group-hover:scale-[1.03] group-hover:opacity-70"
@@ -171,7 +174,7 @@ export default async function StoreHome() {
             href="/shop"
             className="py-1 text-xs font-semibold tracking-[0.15em] text-black uppercase transition-opacity duration-200 hover:opacity-70"
           >
-            View all
+            View all GADE products
           </Link>
         </div>
         {arrivals.length === 0 ? (

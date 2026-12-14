@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { NO_INDEX_ROBOTS } from "@/lib/seo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getBrand } from "@/server/services/brand";
@@ -9,6 +11,11 @@ import LogoutButton from "@/components/auth/LogoutButton";
 import AdminNav, { type AdminNavIcon } from "@/components/admin/AdminNav";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Admin",
+  robots: NO_INDEX_ROBOTS,
+};
 
 /**
  * Admin shell + guard (M1, redesigned 2026-11-29). Every /admin page

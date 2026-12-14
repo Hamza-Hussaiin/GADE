@@ -196,7 +196,7 @@ export async function proxy(request: NextRequest) {
   // MIN-05: the bypass used to accept ANY dotted path (e.g. /a.b),
   // which quietly punched through the Coming Soon gate; only known
   // asset extensions pass now.
-  if (/\.(png|jpe?g|webp|svg|ico|css|js|mjs|txt|xml|json|woff2?|map)$/i.test(pathname)) {
+  if (/\.(png|jpe?g|webp|svg|ico|css|js|mjs|txt|xml|json|webmanifest|woff2?|map)$/i.test(pathname)) {
     return next();
   }
   // Signed-in staff / Super Admin preview (presence check only — see
@@ -212,6 +212,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sitemap.xml|robots.txt).*)",
   ],
 };

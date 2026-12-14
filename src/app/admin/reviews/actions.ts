@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/server/auth/session";
-import { requirePermission } from "@/server/auth/permissions";
+import { AuthError, requirePermission } from "@/server/auth/permissions";
 import * as reviewsService from "@/server/services/reviews";
 
 function formValue(formData: FormData, name: string): string {
@@ -14,31 +14,46 @@ function formValue(formData: FormData, name: string): string {
 /**
  * Review management (FR-REV-4, owner change 2026-12-15). Reviews
  * publish immediately; staff with reviews.moderate hide, unhide or
- * delete them from the manage list.
+ * delete them from the manage list. A stale page, a double submit or
+ * a crafted call without the permission returns to the list with a
+ * clear message instead of the generic error page, and changes
+ * nothing.
  */
-export async function setReviewVisibilityAction(
+async function manageReview(
   formData: FormData,
+  run: (userId: string, reviewId: string) => Promise<void>,
 ): Promise<void> {
-  const user = await requireUser();
-  requirePermission(user, "reviews.moderate");
-  const visible = formValue(formData, "visible") === "true";
-  await reviewsService.setReviewVisibility(
-    user.id,
-    formValue(formData, "reviewId"),
-    visible,
-  );
+  try {
+    const user = await requireUser();
+    requirePermission(user, "reviews.moderate");
+    await run(user.id, formValue(formData, "reviewId"));
+  } catch (error) {
+    if (error instanceof AuthError) {
+      redirect(
+        `/admin/reviews?error=${encodeURIComponent(error.message)}`,
+      );
+    }
+    throw error;
+  }
   revalidatePath("/admin/reviews");
   const slug = formValue(formData, "productSlug");
-  if (slug) revalidatePath(`/shop/${slug}`);
+  if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    revalidatePath(`/shop/${slug}`);
+  }
   redirect("/admin/reviews");
 }
 
+export async function setReviewVisibilityAction(
+  formData: FormData,
+): Promise<void> {
+  const visible = formValue(formData, "visible") === "true";
+  await manageReview(formData, (userId, reviewId) =>
+    reviewsService.setReviewVisibility(userId, reviewId, visible),
+  );
+}
+
 export async function deleteReviewAction(formData: FormData): Promise<void> {
-  const user = await requireUser();
-  requirePermission(user, "reviews.moderate");
-  await reviewsService.deleteReview(user.id, formValue(formData, "reviewId"));
-  revalidatePath("/admin/reviews");
-  const slug = formValue(formData, "productSlug");
-  if (slug) revalidatePath(`/shop/${slug}`);
-  redirect("/admin/reviews");
+  await manageReview(formData, (userId, reviewId) =>
+    reviewsService.deleteReview(userId, reviewId),
+  );
 }

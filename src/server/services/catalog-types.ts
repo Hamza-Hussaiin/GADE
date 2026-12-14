@@ -13,6 +13,8 @@ export interface CatalogCategory {
   parentId: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** ISO 8601 — drives sitemap lastmod. */
+  updatedAt: string;
 }
 
 export interface CatalogVariant {
@@ -53,6 +55,8 @@ export interface CatalogProduct {
   isActive: boolean;
   /** ISO 8601 — drives the "newest" sort. */
   createdAt: string;
+  /** ISO 8601 — drives sitemap lastmod. */
+  updatedAt: string;
   variants: CatalogVariant[];
   images: CatalogImage[];
 }

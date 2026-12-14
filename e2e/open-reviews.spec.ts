@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import fs from "node:fs";
+import path from "node:path";
 
 /**
  * Open reviews slice (owner decision 2026-12-15).
@@ -160,4 +162,92 @@ test("admin hides, unhides and deletes a review from the manage list", async ({
 
   const gone = await prisma.review.findUnique({ where: { id: review.id } });
   expect(gone).toBeNull();
+});
+
+test("a large phone photo is prepared in the browser and publishes", async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const email = `open-reviews-photo-${stamp}@gade.test`;
+  const body = `Photo review words ${stamp}`;
+
+  await page.goto("/signup");
+  await page.locator('input[name="name"]').fill("Photo Review Customer");
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="mobile"]').fill("03001234567");
+  await page.locator('input[name="password"]').fill("OpenReviews123");
+  await page.getByRole("button", { name: /create account|sign up/i }).click();
+  await expect(page).not.toHaveURL(/\/signup/);
+
+  // A real JPEG padded past the live host request ceiling: without
+  // browser preparation this submission would die before the server
+  // action ran, exactly like the product create snag.
+  const jpeg = fs.readFileSync(
+    path.join(process.cwd(), "public/brand/coming-soon-hero.jpg"),
+  );
+  const padded = Buffer.concat([jpeg, Buffer.alloc(4_600_000)]);
+
+  await page.goto(PRODUCT_PATH);
+  const reviews = page.locator("#reviews");
+  await reviews.locator('input[name="rating"][value="5"]').check();
+  await reviews.locator("#review-body").fill(body);
+  await reviews.locator("#review-photos").setInputFiles({
+    name: "phone-photo.jpg",
+    mimeType: "image/jpeg",
+    buffer: padded,
+  });
+  await reviews.getByRole("button", { name: "Submit review" }).click();
+
+  await expect(
+    page.getByText("Thank you. Your review is now published below."),
+  ).toBeVisible();
+  const card = reviews.locator("li", { hasText: body });
+  await expect(card.locator("img")).toHaveCount(1);
+
+  // The customer can remove the photo again from the edit form.
+  await reviews.locator('input[name="removePhotos"]').check();
+  await reviews.getByRole("button", { name: "Update review" }).click();
+  await expect(
+    page.getByText("Thank you. Your review is now published below."),
+  ).toBeVisible();
+  await expect(
+    reviews.locator("li", { hasText: body }).locator("img"),
+  ).toHaveCount(0);
+});
+
+test("a very long unbroken review does not break the admin list on a phone", async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const product = await prisma.product.findUnique({
+    where: { slug: "essential-crew-neck-tee" },
+    select: { id: true },
+  });
+  if (!product) throw new Error("seeded product missing in QA database");
+  const author = await prisma.user.create({
+    data: {
+      email: `open-reviews-long-${stamp}@gade.test`,
+      name: "Long Word Author",
+      passwordHash: "not-a-real-hash",
+      role: "customer",
+    },
+  });
+  await prisma.review.create({
+    data: {
+      productId: product.id,
+      userId: author.id,
+      rating: 3,
+      body: "z".repeat(1000),
+      status: "approved",
+    },
+  });
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await page.goto("/admin/reviews");
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
 });

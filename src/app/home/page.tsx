@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { permanentRedirect, redirect } from "next/navigation";
 import { getBrand } from "@/server/services/brand";
 import { getCurrentUser } from "@/server/auth/session";
 import { resolvePhase } from "@/lib/site";
 import StoreHome from "@/components/storefront/StoreHome";
+import {
+  GADE_HOME_DESCRIPTION,
+  GADE_HOME_TITLE,
+  NO_INDEX_FOLLOW_ROBOTS,
+  buildSeoMetadata,
+} from "@/lib/seo";
 
 /**
  * The storefront home under its own address (owner rule, 2026-12-03).
@@ -17,31 +23,22 @@ import StoreHome from "@/components/storefront/StoreHome";
  * instead of `/` (at live phase they point to `/` again, which then
  * renders this same home).
  *
+ * SEO: once live, `/home` is only a legacy duplicate of `/`, so it
+ * permanently redirects there. Before launch it is a private preview,
+ * canonicalised to `/` and kept out of the index.
+ *
  * Access mirrors the rest of the storefront: the proxy already
  * redirects anonymous visitors here to `/` during coming_soon, and
  * this page repeats the check with a properly validated session so
  * the rule does not rest on the proxy's cookie-presence pass alone.
  */
 
-const STORE_DESCRIPTION =
-  "Minimalist clothing and lifestyle store for Pakistan. Quality you'd expect. Prices you'll appreciate.";
-
-export const metadata: Metadata = {
-  title: "GADE · Minimalist Clothing",
-  description: STORE_DESCRIPTION,
-  openGraph: {
-    title: "GADE · Minimalist Clothing",
-    description: STORE_DESCRIPTION,
-    type: "website",
-    images: [{ url: "/brand/gade-logo-wordmark-black.png", alt: "GADE" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "GADE · Minimalist Clothing",
-    description: STORE_DESCRIPTION,
-    images: ["/brand/gade-logo-wordmark-black.png"],
-  },
-};
+export const metadata: Metadata = buildSeoMetadata({
+  title: GADE_HOME_TITLE,
+  description: GADE_HOME_DESCRIPTION,
+  path: "/",
+  robots: NO_INDEX_FOLLOW_ROBOTS,
+});
 
 export default async function StoreHomePage() {
   const brand = await getBrand();
@@ -49,10 +46,11 @@ export default async function StoreHomePage() {
   const transportPhase = resolvePhase({
     cookiePhase: cookieStore.get("gade_phase")?.value,
   });
-  const allowed =
-    brand.phase === "live" ||
-    transportPhase === "live" ||
-    (await getCurrentUser()) !== null;
+  const storeIsLive = brand.phase === "live" || transportPhase === "live";
+  if (storeIsLive) {
+    permanentRedirect("/");
+  }
+  const allowed = (await getCurrentUser()) !== null;
   if (!allowed) {
     redirect("/");
   }

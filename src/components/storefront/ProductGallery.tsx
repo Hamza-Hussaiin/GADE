@@ -65,7 +65,7 @@ export default function ProductGallery({
           <Image
             key={main.url}
             src={main.url}
-            alt={main.alt}
+            alt={main.alt?.trim() || `${productName} by GADE`}
             fill
             priority
             className="fade-in object-cover"
@@ -100,7 +100,7 @@ export default function ProductGallery({
               <button
                 type="button"
                 onClick={() => setSelected(index)}
-                aria-label={`Show photo ${index + 1}: ${image.alt}`}
+                aria-label={`Show photo ${index + 1}: ${image.alt?.trim() || productName}`}
                 aria-pressed={index === selected}
                 className={`relative block h-16 w-16 bg-light-grey sm:h-20 sm:w-20 ${
                   index === selected

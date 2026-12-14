@@ -2,7 +2,7 @@ import type { PageContent, PageContentVersion } from "@prisma/client";
 import { getDb } from "@/server/db";
 import { AuthError } from "@/server/auth/permissions";
 import { logAudit } from "@/server/auth/audit";
-import { pageDefinition } from "@/lib/page-defaults";
+import { PAGE_DEFINITIONS, pageDefinition } from "@/lib/page-defaults";
 
 /**
  * Editable store pages (FR-ADM-2, final slice). Content lives in
@@ -17,6 +17,8 @@ export interface ResolvedPage {
   title: string;
   body: string;
   isDefault: boolean;
+  /** ISO 8601 for edited pages; null for untouched drafted defaults. */
+  updatedAt: string | null;
 }
 
 function requireDb() {
@@ -38,7 +40,13 @@ export async function getPageContent(slug: string): Promise<ResolvedPage | null>
     try {
       const row = await db.pageContent.findUnique({ where: { slug } });
       if (row) {
-        return { slug, title: row.title, body: row.body, isDefault: false };
+        return {
+          slug,
+          title: row.title,
+          body: row.body,
+          isDefault: false,
+          updatedAt: row.updatedAt.toISOString(),
+        };
       }
     } catch {
       // fall through to the drafted default
@@ -49,7 +57,41 @@ export async function getPageContent(slug: string): Promise<ResolvedPage | null>
     title: definition.title,
     body: definition.defaultBody,
     isDefault: true,
+    updatedAt: null,
   };
+}
+
+
+/** Every public info page with its real edit timestamp, for the sitemap. */
+export async function listResolvedPages(): Promise<ResolvedPage[]> {
+  const db = getDb();
+  const edited = new Map<string, PageContent>();
+  if (db) {
+    try {
+      const rows = await db.pageContent.findMany();
+      for (const row of rows) edited.set(row.slug, row);
+    } catch {
+      // Drafted defaults below still describe the public pages.
+    }
+  }
+  return PAGE_DEFINITIONS.map((definition) => {
+    const row = edited.get(definition.slug);
+    return row
+      ? {
+          slug: definition.slug,
+          title: row.title,
+          body: row.body,
+          isDefault: false,
+          updatedAt: row.updatedAt.toISOString(),
+        }
+      : {
+          slug: definition.slug,
+          title: definition.title,
+          body: definition.defaultBody,
+          isDefault: true,
+          updatedAt: null,
+        };
+  });
 }
 
 async function snapshot(

@@ -6,7 +6,7 @@ import * as catalog from "@/server/services/catalog";
 import * as reviewsService from "@/server/services/reviews";
 import { getCurrentUser } from "@/server/auth/session";
 import { submitReviewAction } from "@/app/actions/reviews";
-import { inputClass, labelClass } from "@/components/forms";
+import ReviewForm from "./ReviewForm";
 import { PRODUCT_DELIVERY_RETURNS } from "@/lib/storefront";
 import { effectiveColours } from "@/lib/card-colours";
 import ProductCard from "@/components/storefront/ProductCard";
@@ -85,11 +85,16 @@ export default async function ProductPage({
   if (!product) {
     notFound();
   }
-  const [reviews, related] = await Promise.all([
+  const [reviews, related, ratingSummary] = await Promise.all([
     catalog.getApprovedReviews(product.id),
     catalog.relatedProducts(product),
+    reviewsService.getRatingSummary(product.id),
   ]);
-  const summary = reviewsService.summarizeRatings(reviews.map((r) => r.rating));
+  // The list is capped at the latest reviews for display; the
+  // average and count always cover every published review.
+  const summary =
+    ratingSummary ??
+    reviewsService.summarizeRatings(reviews.map((r) => r.rating));
   const currentUser = await getCurrentUser();
   // Exact stock counts are for admins and assigned staff only (owner
   // request, 2026-12-04); everyone else sees plain availability.
@@ -254,7 +259,7 @@ export default async function ProductPage({
             {reviewError}
           </p>
         ) : null}
-        {reviews.length > 0 ? (
+        {summary.count > 0 ? (
           <div className="mt-5 flex flex-col gap-6 border border-charcoal/20 bg-white p-5 sm:flex-row sm:items-center">
             <div className="text-center sm:w-40">
               <p className="text-4xl font-extrabold text-black">
@@ -281,7 +286,7 @@ export default async function ProductPage({
             </ul>
           </div>
         ) : null}
-        {reviews.length === 0 ? (
+        {summary.count === 0 ? (
           <p className="mt-3 text-sm text-medium-grey">
             No reviews yet. Be the first to review this product.
           </p>
@@ -294,14 +299,14 @@ export default async function ProductPage({
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <Stars rating={review.rating} />
-                  <span className="text-sm font-medium text-black">
+                  <span className="text-sm font-medium break-words text-black">
                     {review.authorName ?? "GADE customer"}
                   </span>
                   <span className="text-xs text-medium-grey">
                     {formatDate(review.createdAt)}
                   </span>
                 </div>
-                <p className="mt-2 text-sm text-charcoal">{review.body}</p>
+                <p className="mt-2 text-sm break-words text-charcoal">{review.body}</p>
                 {review.photoUrls.length > 0 ? (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {review.photoUrls.map((url) => (
@@ -321,6 +326,11 @@ export default async function ProductPage({
             ))}
           </ul>
         )}
+        {summary.count > reviews.length ? (
+          <p className="mt-3 text-sm text-medium-grey">
+            Showing the latest {reviews.length} of {summary.count} reviews.
+          </p>
+        ) : null}
 
         {ownReview && ownReview.status !== "approved" ? (
           <p className="mt-4 text-sm text-medium-grey" role="status">
@@ -331,67 +341,25 @@ export default async function ProductPage({
         ) : null}
 
         {canReview ? (
-          <form
+          <ReviewForm
             action={submitReviewAction}
-            encType="multipart/form-data"
-            className="mt-6 border border-charcoal/20 bg-white p-5"
-          >
-            <h3 className="text-base font-bold text-black">
-              {ownReview ? "Edit your review" : "Write a review"}
-            </h3>
-            <input type="hidden" name="productId" value={product.id} />
-            <input type="hidden" name="slug" value={product.slug} />
-            <fieldset className="mt-4">
-              <legend className={labelClass}>Your rating</legend>
-              <div className="mt-1 flex flex-wrap gap-4">
-                {[5, 4, 3, 2, 1].map((value) => (
-                  <label key={value} className="flex items-center gap-1.5 text-sm text-charcoal">
-                    <input
-                      type="radio"
-                      name="rating"
-                      value={value}
-                      required
-                      defaultChecked={ownReview?.rating === value}
-                      className="h-4 w-4 accent-black"
-                    />
-                    {value} ★
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="mt-4">
-              <label htmlFor="review-body" className={labelClass}>
-                Your review (optional)
-              </label>
-              <textarea
-                id="review-body"
-                name="body"
-                rows={4}
-                defaultValue={ownReview?.body ?? ""}
-                className={inputClass}
-                placeholder="How is the fit, the fabric, the quality?"
-              />
-            </div>
-            <div className="mt-4">
-              <label htmlFor="review-photos" className={labelClass}>
-                Photos (up to 3, optional)
-              </label>
-              <input
-                id="review-photos"
-                name="photos"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                multiple
-                className={inputClass}
-              />
-            </div>
-            <button
-              type="submit"
-              className="mt-5 bg-black px-6 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-opacity duration-200 hover:opacity-85"
-            >
-              {ownReview ? "Update review" : "Submit review"}
-            </button>
-          </form>
+            productId={product.id}
+            slug={product.slug}
+            ownReview={
+              ownReview
+                ? {
+                    rating: ownReview.rating,
+                    body: ownReview.body,
+                    photoUrls:
+                      ownReview.photoUrls.length > 0
+                        ? ownReview.photoUrls
+                        : ownReview.photoUrl
+                          ? [ownReview.photoUrl]
+                          : [],
+                  }
+                : null
+            }
+          />
         ) : !currentUser ? (
           <p className="mt-6 border border-charcoal/20 bg-white p-5 text-sm text-charcoal">
             <Link

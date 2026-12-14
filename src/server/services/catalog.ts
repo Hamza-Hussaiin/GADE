@@ -278,9 +278,12 @@ export async function relatedProducts(
     .slice(0, limit);
 }
 
-/** Approved reviews for a product, newest first. */
+/** Latest approved reviews for a product, newest first, capped for display. */
+export const PRODUCT_PAGE_REVIEW_LIMIT = 50;
+
 export async function getApprovedReviews(
   productId: string,
+  limit: number = PRODUCT_PAGE_REVIEW_LIMIT,
 ): Promise<CatalogReview[]> {
   const db = getDb();
   if (!db) {
@@ -291,6 +294,7 @@ export async function getApprovedReviews(
     const rows = await db.review.findMany({
       where: { productId, status: "approved" },
       orderBy: { createdAt: "desc" },
+      take: limit,
       include: { user: { select: { name: true } } },
     });
     return rows.map((row) => ({

@@ -36,7 +36,11 @@ const STATUS_LABELS: Record<string, string> = {
 export default async function AdminReviewsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ confirmDelete?: string }>;
+  searchParams: Promise<{
+    confirmDelete?: string;
+    error?: string;
+    page?: string;
+  }>;
 }) {
   const user = await getCurrentUser();
   if (!user) {
@@ -53,12 +57,12 @@ export default async function AdminReviewsPage({
     );
   }
 
-  const { confirmDelete } = await searchParams;
-  const reviews = await reviewsService.listReviewsForAdmin();
-  const waiting = reviews.filter((review) => review.status === "pending");
+  const { confirmDelete, error, page } = await searchParams;
+  const { reviews, total, waiting, page: currentPage, pageCount } =
+    await reviewsService.listReviewsForAdmin(Number(page) || 1);
   const toDelete = confirmDelete
-    ? reviews.find((review) => review.id === confirmDelete)
-    : undefined;
+    ? await reviewsService.getReviewForAdmin(confirmDelete)
+    : null;
 
   return (
     <div>
@@ -68,13 +72,18 @@ export default async function AdminReviewsPage({
         from the store, or delete it permanently.
       </p>
 
-      {waiting.length > 0 ? (
+      {error ? (
+        <p className={`${formErrorClass} mt-4`} role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {waiting > 0 ? (
         <p className="mt-4 border border-charcoal/25 bg-light-grey px-4 py-3 text-sm text-charcoal" role="status">
-          {waiting.length} review{waiting.length === 1 ? "" : "s"} from
-          before this change {waiting.length === 1 ? "is" : "are"} still
-          waiting and not visible on the store. Publish{" "}
-          {waiting.length === 1 ? "it" : "them"} below to show{" "}
-          {waiting.length === 1 ? "it" : "them"}.
+          {waiting} review{waiting === 1 ? "" : "s"} from before this
+          change {waiting === 1 ? "is" : "are"} still waiting and not
+          visible on the store. Publish {waiting === 1 ? "it" : "them"}{" "}
+          below to show {waiting === 1 ? "it" : "them"}.
         </p>
       ) : null}
 
@@ -110,7 +119,7 @@ export default async function AdminReviewsPage({
         </div>
       ) : null}
 
-      {reviews.length === 0 ? (
+      {total === 0 ? (
         <p className="mt-8 border border-charcoal/15 bg-white p-5 text-sm text-charcoal">
           No reviews yet. Customer reviews will appear here as soon as
           they are written.
@@ -125,17 +134,17 @@ export default async function AdminReviewsPage({
                     <StarIcon key={i} className="h-4 w-4" />
                   ))}
                 </span>
-                <span className="text-sm font-semibold text-black">{review.productName}</span>
+                <span className="text-sm font-semibold break-words text-black">{review.productName}</span>
                 <span className="bg-light-grey px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase">
                   {STATUS_LABELS[review.status] ?? review.status}
                 </span>
                 <span className="text-xs text-medium-grey">
-                  by {review.authorName ?? "GADE customer"} ·{" "}
+                  by <span className="break-words">{review.authorName ?? "GADE customer"}</span> ·{" "}
                   {review.createdAt.toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" })}
                 </span>
               </div>
               {review.body ? (
-                <p className="mt-2 text-sm leading-6 text-charcoal">{review.body}</p>
+                <p className="mt-2 text-sm leading-6 break-words text-charcoal">{review.body}</p>
               ) : null}
               {review.photoUrls.length > 0 ? (
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -180,6 +189,33 @@ export default async function AdminReviewsPage({
           ))}
         </ul>
       )}
+
+      {pageCount > 1 ? (
+        <nav
+          aria-label="Review pages"
+          className="mt-6 flex flex-wrap items-center gap-3 text-sm text-charcoal"
+        >
+          {currentPage > 1 ? (
+            <Link
+              href={`/admin/reviews?page=${currentPage - 1}`}
+              className={secondaryButtonClass}
+            >
+              Previous
+            </Link>
+          ) : null}
+          <span>
+            Page {currentPage} of {pageCount} · {total} reviews
+          </span>
+          {currentPage < pageCount ? (
+            <Link
+              href={`/admin/reviews?page=${currentPage + 1}`}
+              className={secondaryButtonClass}
+            >
+              Next
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
     </div>
   );
 }

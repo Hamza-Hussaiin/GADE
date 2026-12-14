@@ -11,7 +11,6 @@ import {
   type OrderStatusValue,
 } from "@/lib/order-machine";
 import { formatPKR } from "@/lib/money";
-import * as reviewsService from "@/server/services/reviews";
 import OrderActions from "./OrderActions";
 import ReturnRequestForm from "./ReturnRequestForm";
 
@@ -37,12 +36,7 @@ export default async function MyOrderPage({
   const order = await orders.getOrderForUser(user.id, id);
   if (!order) notFound();
   const status = order.status as OrderStatusValue;
-  const [returnRequest, reviewProducts] = await Promise.all([
-    orders.getLatestReturnRequest(order.id),
-    status === "delivered"
-      ? reviewsService.deliveredProductsForOrder(user.id, order.id)
-      : Promise.resolve([]),
-  ]);
+  const returnRequest = await orders.getLatestReturnRequest(order.id);
   const stepIndex = TRACKING_STEPS.findIndex((step) => step.status === status);
 
   return (
@@ -181,25 +175,6 @@ export default async function MyOrderPage({
                   className="mt-3 h-24 w-24 bg-light-grey object-cover"
                 />
               ) : null}
-            </section>
-          ) : null}
-          {reviewProducts.length > 0 ? (
-            <section className="border border-charcoal/15 p-4">
-              <h2 className="text-sm font-semibold tracking-wide text-black uppercase">
-                Review your products
-              </h2>
-              <ul className="mt-2 space-y-2">
-                {reviewProducts.map((product) => (
-                  <li key={product.productId}>
-                    <Link
-                      href={`/shop/${product.slug}#reviews`}
-                      className="text-sm font-medium text-black transition-opacity duration-200 hover:opacity-70"
-                    >
-                      {product.name} · Write a review
-                    </Link>
-                  </li>
-                ))}
-              </ul>
             </section>
           ) : null}
           <Link href="/account/orders" className="inline-flex min-h-11 items-center text-xs font-semibold tracking-[0.15em] text-charcoal uppercase underline decoration-charcoal/40 underline-offset-8 transition-colors duration-200 hover:text-black">All orders</Link>

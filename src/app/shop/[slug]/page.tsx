@@ -6,7 +6,7 @@ import * as catalog from "@/server/services/catalog";
 import * as reviewsService from "@/server/services/reviews";
 import { getCurrentUser } from "@/server/auth/session";
 import { submitReviewAction } from "@/app/actions/reviews";
-import { inputClass, labelClass } from "@/components/forms";
+import ReviewForm from "./ReviewForm";
 import { PRODUCT_DELIVERY_RETURNS } from "@/lib/storefront";
 import { effectiveColours } from "@/lib/card-colours";
 import ProductCard from "@/components/storefront/ProductCard";
@@ -85,23 +85,29 @@ export default async function ProductPage({
   if (!product) {
     notFound();
   }
-  const [reviews, related] = await Promise.all([
+  const [reviews, related, ratingSummary] = await Promise.all([
     catalog.getApprovedReviews(product.id),
     catalog.relatedProducts(product),
+    reviewsService.getRatingSummary(product.id),
   ]);
-  const summary = reviewsService.summarizeRatings(reviews.map((r) => r.rating));
+  // The list is capped at the latest reviews for display; the
+  // average and count always cover every published review.
+  const summary =
+    ratingSummary ??
+    reviewsService.summarizeRatings(reviews.map((r) => r.rating));
   const currentUser = await getCurrentUser();
   // Exact stock counts are for admins and assigned staff only (owner
   // request, 2026-12-04); everyone else sees plain availability.
   const canSeeStock = Boolean(
     currentUser && currentUser.role !== "customer",
   );
-  const [canReview, ownReview] = currentUser
-    ? await Promise.all([
-        reviewsService.canReviewProduct(currentUser.id, product.id),
-        reviewsService.getOwnReview(currentUser.id, product.id),
-      ])
-    : [false, null];
+  // Open reviews (owner change 2026-12-15): any signed-in customer
+  // may review any product, published immediately. Guests get a
+  // sign-in prompt; staff accounts manage reviews in admin instead.
+  const canReview = currentUser?.role === "customer";
+  const ownReview = canReview
+    ? await reviewsService.getOwnReview(currentUser.id, product.id)
+    : null;
 
   const colours = effectiveColours(product);
   const firstAvailable =
@@ -245,7 +251,7 @@ export default async function ProductPage({
         </h2>
         {reviewNotice === "thanks" ? (
           <p className="mt-4 border border-charcoal/25 bg-light-grey px-4 py-3 text-sm text-charcoal" role="status">
-            Thank you. Your review was received and is awaiting moderation.
+            Thank you. Your review is now published below.
           </p>
         ) : null}
         {reviewError ? (
@@ -253,7 +259,7 @@ export default async function ProductPage({
             {reviewError}
           </p>
         ) : null}
-        {reviews.length > 0 ? (
+        {summary.count > 0 ? (
           <div className="mt-5 flex flex-col gap-6 border border-charcoal/20 bg-white p-5 sm:flex-row sm:items-center">
             <div className="text-center sm:w-40">
               <p className="text-4xl font-extrabold text-black">
@@ -280,10 +286,9 @@ export default async function ProductPage({
             </ul>
           </div>
         ) : null}
-        {reviews.length === 0 ? (
+        {summary.count === 0 ? (
           <p className="mt-3 text-sm text-medium-grey">
-            No reviews yet. Be the first to review this product after
-            your order is delivered.
+            No reviews yet. Be the first to review this product.
           </p>
         ) : (
           <ul className="mt-4 flex flex-col gap-4">
@@ -294,19 +299,14 @@ export default async function ProductPage({
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <Stars rating={review.rating} />
-                  <span className="text-sm font-medium text-black">
+                  <span className="text-sm font-medium break-words text-black">
                     {review.authorName ?? "GADE customer"}
                   </span>
-                  {!review.id.startsWith("sample-") ? (
-                    <span className="bg-light-grey px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase">
-                      Verified purchase
-                    </span>
-                  ) : null}
                   <span className="text-xs text-medium-grey">
                     {formatDate(review.createdAt)}
                   </span>
                 </div>
-                <p className="mt-2 text-sm text-charcoal">{review.body}</p>
+                <p className="mt-2 text-sm break-words text-charcoal">{review.body}</p>
                 {review.photoUrls.length > 0 ? (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {review.photoUrls.map((url) => (
@@ -326,77 +326,57 @@ export default async function ProductPage({
             ))}
           </ul>
         )}
+        {summary.count > reviews.length ? (
+          <p className="mt-3 text-sm text-medium-grey">
+            Showing the latest {reviews.length} of {summary.count} reviews.
+          </p>
+        ) : null}
 
         {ownReview && ownReview.status !== "approved" ? (
           <p className="mt-4 text-sm text-medium-grey" role="status">
-            Your review is {ownReview.status === "pending" ? "awaiting moderation" : "not published"}.{" "}
-            {ownReview.status === "pending" ? "You can still edit it below for 7 days." : ""}
+            {ownReview.status === "pending"
+              ? "Your review is waiting to be published. Updating it below publishes it straight away."
+              : "Your review is currently hidden. Updating it below publishes it again."}
           </p>
         ) : null}
 
         {canReview ? (
-          <form
+          <ReviewForm
             action={submitReviewAction}
-            encType="multipart/form-data"
-            className="mt-6 border border-charcoal/20 bg-white p-5"
-          >
-            <h3 className="text-base font-bold text-black">
-              {ownReview ? "Edit your review" : "Write a review"}
-            </h3>
-            <input type="hidden" name="productId" value={product.id} />
-            <input type="hidden" name="slug" value={product.slug} />
-            <fieldset className="mt-4">
-              <legend className={labelClass}>Your rating</legend>
-              <div className="mt-1 flex flex-wrap gap-4">
-                {[5, 4, 3, 2, 1].map((value) => (
-                  <label key={value} className="flex items-center gap-1.5 text-sm text-charcoal">
-                    <input
-                      type="radio"
-                      name="rating"
-                      value={value}
-                      required
-                      defaultChecked={ownReview?.rating === value}
-                      className="h-4 w-4 accent-black"
-                    />
-                    {value} ★
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="mt-4">
-              <label htmlFor="review-body" className={labelClass}>
-                Your review (optional)
-              </label>
-              <textarea
-                id="review-body"
-                name="body"
-                rows={4}
-                defaultValue={ownReview?.body ?? ""}
-                className={inputClass}
-                placeholder="How is the fit, the fabric, the quality?"
-              />
-            </div>
-            <div className="mt-4">
-              <label htmlFor="review-photos" className={labelClass}>
-                Photos (up to 3, optional)
-              </label>
-              <input
-                id="review-photos"
-                name="photos"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                multiple
-                className={inputClass}
-              />
-            </div>
-            <button
-              type="submit"
-              className="mt-5 bg-black px-6 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-opacity duration-200 hover:opacity-85"
+            productId={product.id}
+            slug={product.slug}
+            ownReview={
+              ownReview
+                ? {
+                    rating: ownReview.rating,
+                    body: ownReview.body,
+                    photoUrls:
+                      ownReview.photoUrls.length > 0
+                        ? ownReview.photoUrls
+                        : ownReview.photoUrl
+                          ? [ownReview.photoUrl]
+                          : [],
+                  }
+                : null
+            }
+          />
+        ) : !currentUser ? (
+          <p className="mt-6 border border-charcoal/20 bg-white p-5 text-sm text-charcoal">
+            <Link
+              href={`/login?next=${encodeURIComponent(`/shop/${product.slug}`)}`}
+              className="font-semibold text-black underline underline-offset-4 transition-opacity duration-200 hover:opacity-70"
             >
-              {ownReview ? "Update review" : "Submit review"}
-            </button>
-          </form>
-        ) : null}
+              Sign in
+            </Link>{" "}
+            to write a review. Anyone with a GADE account can review any
+            product.
+          </p>
+        ) : (
+          <p className="mt-6 text-sm text-medium-grey">
+            You are signed in with a staff account. Reviews are written
+            from customer accounts and managed in admin.
+          </p>
+        )}
       </section>
 
       {related.length > 0 ? (

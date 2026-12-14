@@ -1,18 +1,23 @@
-import type { Review } from "@prisma/client";
+import type { Review, Role } from "@prisma/client";
 import { getDb } from "@/server/db";
 import { AuthError } from "@/server/auth/permissions";
 import { logAudit } from "@/server/auth/audit";
-import { saveCustomerPhoto } from "@/server/photos";
+import { saveCustomerPhoto, validateCustomerPhoto } from "@/server/photos";
 
 /**
- * Reviews (FR-REV-1..5, final slice). A customer may review a product
- * only when one of their Delivered orders contains it; one review per
- * customer per product, editable for 7 days; every review enters the
- * moderation queue (status pending) until staff with reviews.moderate
- * approve it. Approved reviews are read through catalog.getApprovedReviews.
+ * Reviews (FR-REV-1..5, owner change 2026-12-15). Any signed-in
+ * customer may review any product; no purchase is required and there
+ * is no verified purchase badge (owner decision: every review looks
+ * the same). One review per customer per product; submitting again
+ * edits it in place. Reviews publish immediately (status approved).
+ * Staff with reviews.moderate manage the list from admin: hide
+ * (status rejected, invisible on the storefront and excluded from
+ * averages), unhide, or delete. The legacy pending status only
+ * remains on reviews written before this change; they stay invisible
+ * until a moderator publishes them from the manage list, or their
+ * author edits them (an edit publishes straight away).
  */
 
-const EDIT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_REVIEW_PHOTOS = 3;
 
 function requireDb() {
@@ -26,31 +31,16 @@ function requireDb() {
   return db;
 }
 
-/** True when the user has a delivered order containing the product. */
-export async function canReviewProduct(
-  userId: string,
-  productId: string,
-): Promise<boolean> {
-  const db = getDb();
-  if (!db) return false;
-  const order = await db.order.findFirst({
-    where: {
-      userId,
-      status: "delivered",
-      items: { some: { variant: { productId } } },
-    },
-    select: { id: true },
-  });
-  return order !== null;
-}
-
 export async function getOwnReview(
   userId: string,
   productId: string,
 ): Promise<Review | null> {
   const db = getDb();
   if (!db) return null;
-  return db.review.findFirst({ where: { userId, productId } });
+  return db.review.findFirst({
+    where: { userId, productId },
+    orderBy: { createdAt: "asc" },
+  });
 }
 
 export interface ReviewInput {
@@ -59,16 +49,25 @@ export interface ReviewInput {
 }
 
 /**
- * Create the review, or update it when it is still inside the 7 day
- * edit window. Either way it (re)enters moderation as pending.
+ * Create the review, or update the customer's existing review for the
+ * product in place. Either way it is published immediately. Only
+ * customer accounts may review; staff and super admin accounts manage
+ * reviews in admin instead.
  */
 export async function submitReview(
-  userId: string,
+  actor: { id: string; role: Role },
   productId: string,
   input: ReviewInput,
   photoFiles: File[],
+  options: { removePhotos?: boolean } = {},
 ): Promise<Review> {
   const db = requireDb();
+  if (actor.role !== "customer") {
+    throw new AuthError(
+      "FORBIDDEN",
+      "Reviews are written from customer accounts.",
+    );
+  }
   if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) {
     throw new AuthError("VALIDATION", "Choose a star rating between 1 and 5.");
   }
@@ -78,73 +77,79 @@ export async function submitReview(
   if (input.body.trim().length > 1000) {
     throw new AuthError("VALIDATION", "A review can be at most 1000 characters.");
   }
-  if (!(await canReviewProduct(userId, productId))) {
-    throw new AuthError(
-      "FORBIDDEN",
-      "You can review this product after an order containing it is delivered.",
-    );
+  const product = await db.product.findUnique({
+    where: { id: productId },
+    select: { id: true, isActive: true },
+  });
+  // A product that is not on the storefront cannot collect reviews
+  // through a crafted submission either.
+  if (!product || !product.isActive) {
+    throw new AuthError("VALIDATION", "This product could not be found.");
   }
 
-  // Audit MIN-08: check the edit window BEFORE saving any photos —
-  // the old order wrote the files first, so a rejected edit orphaned
-  // them on disk.
-  const existing = await getOwnReview(userId, productId);
-  if (existing) {
-    if (Date.now() - existing.createdAt.getTime() > EDIT_WINDOW_MS) {
-      throw new AuthError(
-        "VALIDATION",
-        "This review can no longer be edited (7 day window).",
-      );
-    }
+  // Validate every photo before storing any of them, so a refused
+  // submission never leaves orphaned files behind.
+  for (const file of photoFiles) {
+    await validateCustomerPhoto(file);
   }
-
   const photoUrls: string[] = [];
   for (const file of photoFiles) {
     photoUrls.push(await saveCustomerPhoto(file, "reviews"));
   }
 
-  if (existing) {
-    const updated = await db.review.update({
-      where: { id: existing.id },
+  // One review per customer per product, even under rapid repeat
+  // submits: the advisory lock serialises submissions for the same
+  // customer and product inside the transaction, so the second
+  // submit edits the row the first one created instead of adding a
+  // duplicate (there is no unique constraint to fall back on).
+  const { review, created } = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${actor.id}:${productId}`}))`;
+    const existing = await tx.review.findFirst({
+      where: { userId: actor.id, productId },
+      orderBy: { createdAt: "asc" },
+    });
+    if (existing) {
+      const updated = await tx.review.update({
+        where: { id: existing.id },
+        data: {
+          rating: input.rating,
+          body: input.body.trim(),
+          photoUrls:
+            photoUrls.length > 0
+              ? photoUrls
+              : options.removePhotos
+                ? []
+                : existing.photoUrls,
+          photoUrl: null,
+          status: "approved",
+        },
+      });
+      return { review: updated, created: false };
+    }
+    const inserted = await tx.review.create({
       data: {
+        productId,
+        userId: actor.id,
         rating: input.rating,
         body: input.body.trim(),
-        photoUrls: photoUrls.length > 0 ? photoUrls : existing.photoUrls,
-        photoUrl: null,
-        status: "pending",
+        photoUrls,
+        status: "approved",
       },
     });
-    await logAudit({
-      actorId: userId,
-      action: "review.update",
-      entity: "review",
-      entityId: updated.id,
-      newValue: { productId, rating: input.rating },
-    });
-    return updated;
-  }
-
-  const created = await db.review.create({
-    data: {
-      productId,
-      userId,
-      rating: input.rating,
-      body: input.body.trim(),
-      photoUrls,
-      status: "pending",
-    },
+    return { review: inserted, created: true };
   });
+
   await logAudit({
-    actorId: userId,
-    action: "review.create",
+    actorId: actor.id,
+    action: created ? "review.create" : "review.update",
     entity: "review",
-    entityId: created.id,
+    entityId: review.id,
     newValue: { productId, rating: input.rating },
   });
-  return created;
+  return review;
 }
 
-/** Rating summary over approved reviews (FR-REV-5). */
+/** Rating summary over published reviews (FR-REV-5). */
 export interface RatingSummary {
   count: number;
   average: number;
@@ -165,85 +170,165 @@ export function summarizeRatings(ratings: number[]): RatingSummary {
   };
 }
 
-/* ------------------------------ moderation ----------------------------- */
+/**
+ * Rating summary over ALL published reviews for a product, computed
+ * in the database. The product page renders only the latest reviews,
+ * so the average and count must not be derived from that capped
+ * list. Returns null without a database (sample preview mode),
+ * where the caller summarises the sample list instead.
+ */
+export async function getRatingSummary(
+  productId: string,
+): Promise<RatingSummary | null> {
+  const db = getDb();
+  if (!db) return null;
+  const groups = await db.review.groupBy({
+    by: ["rating"],
+    where: { productId, status: "approved" },
+    _count: { _all: true },
+  });
+  const distribution: RatingSummary["distribution"] = [0, 0, 0, 0, 0];
+  let count = 0;
+  let sum = 0;
+  for (const group of groups) {
+    if (group.rating < 1 || group.rating > 5) continue;
+    distribution[5 - group.rating] = group._count._all;
+    count += group._count._all;
+    sum += group.rating * group._count._all;
+  }
+  return { count, average: count ? sum / count : 0, distribution };
+}
 
-export interface PendingReview extends Review {
+/* ----------------------------- admin manage ---------------------------- */
+
+export interface AdminReview extends Review {
   productName: string;
+  productSlug: string;
   authorName: string | null;
 }
 
-export async function listPendingReviews(): Promise<PendingReview[]> {
+export const ADMIN_REVIEWS_PER_PAGE = 50;
+
+export interface AdminReviewPage {
+  reviews: AdminReview[];
+  total: number;
+  waiting: number;
+  page: number;
+  pageCount: number;
+}
+
+/**
+ * One page of the admin manage list, newest first, with the total
+ * and waiting counts taken from the whole table. Every review stays
+ * reachable for moderation however many accumulate, and the waiting
+ * banner cannot miss an old review buried under newer ones.
+ */
+export async function listReviewsForAdmin(
+  page = 1,
+): Promise<AdminReviewPage> {
   const db = getDb();
-  if (!db) return [];
+  if (!db) return { reviews: [], total: 0, waiting: 0, page: 1, pageCount: 1 };
+  const [total, waiting] = await Promise.all([
+    db.review.count(),
+    db.review.count({ where: { status: "pending" } }),
+  ]);
+  const pageCount = Math.max(1, Math.ceil(total / ADMIN_REVIEWS_PER_PAGE));
+  const safePage = Math.min(Math.max(1, Math.floor(page) || 1), pageCount);
   const rows = await db.review.findMany({
-    where: { status: "pending" },
-    orderBy: { createdAt: "asc" },
-    take: 200,
+    orderBy: { createdAt: "desc" },
+    skip: (safePage - 1) * ADMIN_REVIEWS_PER_PAGE,
+    take: ADMIN_REVIEWS_PER_PAGE,
     include: {
-      product: { select: { name: true } },
+      product: { select: { name: true, slug: true } },
       user: { select: { name: true } },
     },
   });
-  return rows.map((row) => ({
+  return {
+    reviews: rows.map((row) => ({
+      ...row,
+      productName: row.product.name,
+      productSlug: row.product.slug,
+      authorName: row.user?.name ?? null,
+    })),
+    total,
+    waiting,
+    page: safePage,
+    pageCount,
+  };
+}
+
+/** One review for the admin delete confirmation, wherever it sits. */
+export async function getReviewForAdmin(
+  reviewId: string,
+): Promise<AdminReview | null> {
+  const db = getDb();
+  if (!db) return null;
+  const row = await db.review.findUnique({
+    where: { id: reviewId },
+    include: {
+      product: { select: { name: true, slug: true } },
+      user: { select: { name: true } },
+    },
+  });
+  if (!row) return null;
+  return {
     ...row,
     productName: row.product.name,
+    productSlug: row.product.slug,
     authorName: row.user?.name ?? null,
-  }));
+  };
 }
 
-export async function countPendingReviews(): Promise<number> {
+/** Published review count for the admin dashboard tile. */
+export async function countPublishedReviews(): Promise<number> {
   const db = getDb();
   if (!db) return 0;
-  return db.review.count({ where: { status: "pending" } });
+  return db.review.count({ where: { status: "approved" } });
 }
 
-export async function moderateReview(
+/**
+ * Show or hide a review. Hidden reviews (status rejected) never
+ * appear on the storefront and do not count in the average.
+ */
+export async function setReviewVisibility(
   actorId: string,
   reviewId: string,
-  decision: "approved" | "rejected",
+  visible: boolean,
 ): Promise<void> {
   const db = requireDb();
   const review = await db.review.findUnique({ where: { id: reviewId } });
   if (!review) throw new AuthError("VALIDATION", "Review not found.");
-  await db.review.update({ where: { id: reviewId }, data: { status: decision } });
+  const status = visible ? "approved" : "rejected";
+  await db.review.update({ where: { id: reviewId }, data: { status } });
   await logAudit({
     actorId,
-    action: `review.${decision}`,
+    action: visible ? "review.unhide" : "review.hide",
     entity: "review",
     entityId: reviewId,
     oldValue: { status: review.status },
-    newValue: { status: decision },
+    newValue: { status },
   });
 }
 
-/** Products from one delivered order, for the account review prompt. */
-export async function deliveredProductsForOrder(
-  userId: string,
-  orderId: string,
-): Promise<Array<{ productId: string; slug: string; name: string }>> {
-  const db = getDb();
-  if (!db) return [];
-  const order = await db.order.findFirst({
-    where: { id: orderId, userId, status: "delivered" },
-    include: {
-      items: {
-        include: {
-          variant: { include: { product: { select: { id: true, slug: true, name: true } } } },
-        },
-      },
+/** Permanently delete a review (audit keeps a snapshot). */
+export async function deleteReview(
+  actorId: string,
+  reviewId: string,
+): Promise<void> {
+  const db = requireDb();
+  const review = await db.review.findUnique({ where: { id: reviewId } });
+  if (!review) throw new AuthError("VALIDATION", "Review not found.");
+  await logAudit({
+    actorId,
+    action: "review.delete",
+    entity: "review",
+    entityId: reviewId,
+    oldValue: {
+      productId: review.productId,
+      userId: review.userId,
+      rating: review.rating,
+      status: review.status,
     },
   });
-  if (!order) return [];
-  const seen = new Map<string, { productId: string; slug: string; name: string }>();
-  for (const item of order.items) {
-    const product = item.variant?.product;
-    if (product && !seen.has(product.id)) {
-      seen.set(product.id, {
-        productId: product.id,
-        slug: product.slug,
-        name: product.name,
-      });
-    }
-  }
-  return [...seen.values()];
+  await db.review.delete({ where: { id: reviewId } });
 }

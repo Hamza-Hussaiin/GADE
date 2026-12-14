@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/session";
 import { hasPermission } from "@/server/auth/permissions";
 import * as reviewsService from "@/server/services/reviews";
-import { StarIcon } from "@/components/icons";
+import Stars from "@/components/Stars";
 import {
   formErrorClass,
   headingClass,
@@ -129,11 +129,7 @@ export default async function AdminReviewsPage({
           {reviews.map((review) => (
             <li key={review.id} className="border border-charcoal/15 bg-white p-5">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="flex items-center gap-1 text-black" aria-label={`Rated ${review.rating} out of 5`}>
-                  {Array.from({ length: review.rating }, (_, i) => (
-                    <StarIcon key={i} className="h-4 w-4" />
-                  ))}
-                </span>
+                <Stars rating={review.rating} />
                 <span className="text-sm font-semibold break-words text-black">{review.productName}</span>
                 <span className="bg-light-grey px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase">
                   {STATUS_LABELS[review.status] ?? review.status}

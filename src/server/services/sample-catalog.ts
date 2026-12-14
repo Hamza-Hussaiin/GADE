@@ -27,6 +27,7 @@ export const SAMPLE_CATEGORIES: CatalogCategory[] = [
     parentId: null,
     sortOrder: 1,
     isActive: true,
+    updatedAt: "2026-11-20T09:00:00.000Z",
   },
   {
     id: "sample-category-accessories",
@@ -35,6 +36,7 @@ export const SAMPLE_CATEGORIES: CatalogCategory[] = [
     parentId: null,
     sortOrder: 2,
     isActive: true,
+    updatedAt: "2026-11-20T09:00:00.000Z",
   },
 ];
 
@@ -80,6 +82,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     category: clothing,
     isActive: true,
     createdAt: "2026-11-20T09:00:00.000Z",
+    updatedAt: "2026-11-20T09:00:00.000Z",
     variants: [
       variant("TEE-BLK-S", "S", "Black", 249900, 12),
       variant("TEE-BLK-M", "M", "Black", 249900, 8),
@@ -135,6 +138,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     category: clothing,
     isActive: true,
     createdAt: "2026-11-24T09:00:00.000Z",
+    updatedAt: "2026-11-24T09:00:00.000Z",
     variants: [
       variant("OXF-WHT-M", "M", "White", 399900, 7),
       variant("OXF-WHT-L", "L", "White", 399900, 9),
@@ -173,6 +177,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     category: clothing,
     isActive: true,
     createdAt: "2026-11-26T09:00:00.000Z",
+    updatedAt: "2026-11-26T09:00:00.000Z",
     variants: [
       variant("SWT-CHA-S", "S", "Charcoal", 549900, 3),
       variant("SWT-CHA-M", "M", "Charcoal", 549900, 2),
@@ -211,6 +216,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     category: accessories,
     isActive: true,
     createdAt: "2026-11-22T09:00:00.000Z",
+    updatedAt: "2026-11-22T09:00:00.000Z",
     variants: [
       variant("TOTE-BLK", null, "Black", 149900, 15),
       variant("TOTE-WHT", null, "White", 149900, 11),

@@ -5,11 +5,12 @@ import type { ProductFilters, ProductSort } from "@/server/services/catalog";
 import { parseRupeesToPaisa } from "@/lib/money";
 import { inputClass, labelClass, secondaryButtonClass } from "@/components/forms";
 import ProductCard from "@/components/storefront/ProductCard";
-
-export const metadata: Metadata = {
-  title: "Shop",
-  description: "Shop GADE · Minimalist clothing and accessories. MORE FOR LESS.",
-};
+import {
+  GADE_SHOP_DESCRIPTION,
+  GADE_SHOP_TITLE,
+  NO_INDEX_FOLLOW_ROBOTS,
+  buildSeoMetadata,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,61 @@ const SORTS: Array<{ value: ProductSort; label: string }> = [
 
 function first(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+}
+
+/**
+ * The shop itself and each real category are indexable landing pages.
+ * Search, filter and sort combinations are useful for shoppers but are
+ * near-duplicates for search engines, so they canonicalise to the
+ * shop or category and stay out of the index while links still count.
+ */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const categorySlug = first(params.category);
+  const categories = await catalog.listCategories();
+  const category = categorySlug
+    ? categories.find((item) => item.slug === categorySlug && item.isActive)
+    : undefined;
+  const hasVariantParams = Boolean(
+    first(params.q) ||
+      first(params.size) ||
+      first(params.colour) ||
+      first(params.fabric) ||
+      first(params.min) ||
+      first(params.max) ||
+      first(params.availability) ||
+      (first(params.sort) && first(params.sort) !== "newest"),
+  );
+  const path = category
+    ? `/shop?category=${encodeURIComponent(category.slug)}`
+    : "/shop";
+
+  if (first(params.q)) {
+    return buildSeoMetadata({
+      title: "Search results · GADE Clothing Pakistan",
+      description: GADE_SHOP_DESCRIPTION,
+      path,
+      robots: NO_INDEX_FOLLOW_ROBOTS,
+    });
+  }
+
+  return buildSeoMetadata({
+    title: category
+      ? `${category.name} · GADE Clothing Pakistan`
+      : GADE_SHOP_TITLE,
+    description: category
+      ? `Shop ${category.name.toLowerCase()} from GADE in Pakistan. Minimalist everyday essentials with cash on delivery and nationwide delivery.`
+      : GADE_SHOP_DESCRIPTION,
+    path,
+    robots:
+      hasVariantParams || (categorySlug && !category)
+        ? NO_INDEX_FOLLOW_ROBOTS
+        : undefined,
+  });
 }
 
 interface FilterFieldsProps {
@@ -252,15 +308,31 @@ export default async function ShopPage({
       active: filters.category === category.slug,
     })),
   ];
+  const selectedCategory = filters.category
+    ? categories.find(
+        (category) => category.slug === filters.category && category.isActive,
+      )
+    : undefined;
+  const heading = filters.search
+    ? "Search results"
+    : selectedCategory
+      ? selectedCategory.name
+      : "Shop GADE clothing";
+  const intro = filters.search
+    ? `Products matching "${filters.search}" from GADE in Pakistan.`
+    : selectedCategory
+      ? `Shop ${selectedCategory.name.toLowerCase()} from GADE in Pakistan, with cash on delivery and nationwide delivery.`
+      : "Minimalist GADE clothing and accessories, delivered across Pakistan with cash on delivery.";
 
   return (
     <div>
       <p className="text-[11px] font-semibold tracking-[0.3em] text-medium-grey uppercase">
-        GADE · Collection
+        GADE clothing · Pakistan
       </p>
       <h1 className="mt-1 text-[26px] font-extrabold tracking-tight text-black sm:text-4xl">
-        Shop
+        {heading}
       </h1>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-charcoal">{intro}</p>
       <p className="mt-1 text-sm text-medium-grey">
         {products.length} {products.length === 1 ? "product" : "products"}
         {hasFilters ? (

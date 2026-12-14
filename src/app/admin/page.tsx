@@ -47,12 +47,14 @@ export default async function AdminDashboardPage() {
   }
   const permissions = resolvePermissions(user);
 
-  const [allOrders, adminProducts, activeProducts, pendingReviews] =
+  const [allOrders, adminProducts, activeProducts, publishedReviews] =
     await Promise.all([
       permissions["orders.view"] ? ordersService.listOrdersAdmin({}) : [],
       permissions["catalog.manage"] ? catalog.listProductsAdmin() : [],
       catalog.listAllActiveProducts(),
-      permissions["reviews.moderate"] ? reviewsService.countPendingReviews() : 0,
+      permissions["reviews.moderate"]
+        ? reviewsService.countPublishedReviews()
+        : 0,
     ]);
 
   const revenuePaisa = allOrders
@@ -107,8 +109,8 @@ export default async function AdminDashboardPage() {
     },
     {
       Icon: StarIcon,
-      label: "Reviews to moderate",
-      value: String(pendingReviews),
+      label: "Published reviews",
+      value: String(publishedReviews),
       show: permissions["reviews.moderate"],
     },
   ].filter((stat) => stat.show);

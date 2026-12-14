@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NO_INDEX_ROBOTS } from "@/lib/seo";
 import Link from "next/link";
 import { getBrand } from "@/server/services/brand";
 import * as authService from "@/server/services/auth";
@@ -8,6 +9,7 @@ import { buttonClass, cardClass, headingClass } from "@/components/forms";
 export const metadata: Metadata = {
   title: "Verify email",
   description: "Verify your GADE email address.",
+  robots: NO_INDEX_ROBOTS,
 };
 
 export const dynamic = "force-dynamic";

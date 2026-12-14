@@ -4,6 +4,13 @@ import { headers } from "next/headers";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { SITE } from "@/lib/site";
+import {
+  CANONICAL_ORIGIN,
+  GADE_HOME_DESCRIPTION,
+  GADE_HOME_TITLE,
+  GADE_SOCIAL_IMAGE,
+  absoluteUrl,
+} from "@/lib/seo";
 
 // Audit MIN-14: Inter was declared in the theme but never loaded, so
 // every visitor silently fell back to a system font. next/font
@@ -14,30 +21,50 @@ const inter = Inter({
   display: "swap",
 });
 
-const DESCRIPTION =
-  "GADE · Minimalist clothing and lifestyle store for Pakistan.";
-
 export const metadata: Metadata = {
-  // Audit MAJ-12: without metadataBase, Open Graph image URLs cannot
-  // be absolutised and social cards break.
-  metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
+  // One canonical public origin for every deployment. Without this,
+  // apex, preview and local URLs can split search and social signals.
+  metadataBase: new URL(CANONICAL_ORIGIN),
   title: {
-    default: "GADE · Coming Soon",
+    default: GADE_HOME_TITLE,
     template: "%s · GADE",
   },
-  description: DESCRIPTION,
+  description: GADE_HOME_DESCRIPTION,
+  applicationName: "GADE",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      {
+        url: GADE_SOCIAL_IMAGE.url,
+        type: "image/png",
+        sizes: `${GADE_SOCIAL_IMAGE.width}x${GADE_SOCIAL_IMAGE.height}`,
+      },
+    ],
+    shortcut: [GADE_SOCIAL_IMAGE.url],
+    apple: [
+      {
+        url: GADE_SOCIAL_IMAGE.url,
+        type: "image/png",
+        sizes: `${GADE_SOCIAL_IMAGE.width}x${GADE_SOCIAL_IMAGE.height}`,
+      },
+    ],
+  },
   openGraph: {
     type: "website",
+    url: absoluteUrl("/"),
     siteName: "GADE",
-    title: "GADE",
-    description: DESCRIPTION,
-    images: [{ url: "/brand/gade-logo-wordmark-black.png", alt: "GADE" }],
+    locale: "en_PK",
+    title: GADE_HOME_TITLE,
+    description: GADE_HOME_DESCRIPTION,
+    images: [
+      { ...GADE_SOCIAL_IMAGE, url: absoluteUrl(GADE_SOCIAL_IMAGE.url) },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "GADE",
-    description: DESCRIPTION,
-    images: ["/brand/gade-logo-wordmark-black.png"],
+    title: GADE_HOME_TITLE,
+    description: GADE_HOME_DESCRIPTION,
+    images: [absoluteUrl(GADE_SOCIAL_IMAGE.url)],
   },
 };
 
@@ -53,7 +80,7 @@ export default async function RootLayout({
   // rendering are per-user pages anyway.
   await headers();
   return (
-    <html lang="en" data-phase={SITE.phase} className={inter.variable}>
+    <html lang="en-PK" data-phase={SITE.phase} className={inter.variable}>
       <body>{children}</body>
     </html>
   );

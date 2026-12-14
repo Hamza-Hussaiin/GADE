@@ -7,6 +7,14 @@ import BrandLogo from "@/components/brand/BrandLogo";
 import SocialIcons from "@/components/brand/SocialIcons";
 import WhatsAppLink from "@/components/brand/WhatsAppLink";
 import StoreHome from "@/components/storefront/StoreHome";
+import JsonLd from "@/components/JsonLd";
+import {
+  GADE_HOME_DESCRIPTION,
+  GADE_HOME_TITLE,
+  buildSeoMetadata,
+  organizationJsonLd,
+  websiteJsonLd,
+} from "@/lib/seo";
 
 /**
  * Phase 1 — Coming Soon page (FR-P1-1 to FR-P1-8).
@@ -30,14 +38,9 @@ import StoreHome from "@/components/storefront/StoreHome";
  * from the client's design file. Server Component: no client JS.
  */
 
+const COMING_SOON_TITLE = "GADE Clothing Pakistan · Coming Soon";
 const COMING_SOON_DESCRIPTION =
-  "GADE is coming soon. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.";
-const STORE_DESCRIPTION =
-  "Minimalist clothing and lifestyle store for Pakistan. Quality you'd expect. Prices you'll appreciate.";
-const LOGO_IMAGE = {
-  url: "/brand/gade-logo-wordmark-black.png",
-  alt: "GADE",
-};
+  "GADE clothing is coming soon to Pakistan. MORE FOR LESS. Quality you'd expect. Prices you'll appreciate.";
 
 /**
  * Which home this request gets (M3; owner rule corrected 2026-12-03).
@@ -73,50 +76,36 @@ export async function generateMetadata(): Promise<Metadata> {
   // page itself: while the store home renders, nothing may keep
   // calling it "Coming Soon" (owner fix, 2026-12-03).
   if (await homeShowsStore()) {
-    return {
-      title: "GADE · Minimalist Clothing",
-      description: STORE_DESCRIPTION,
-      openGraph: {
-        title: "GADE · Minimalist Clothing",
-        description: STORE_DESCRIPTION,
-        type: "website",
-        images: [LOGO_IMAGE],
-      },
-      twitter: {
-        card: "summary_large_image",
-        title: "GADE · Minimalist Clothing",
-        description: STORE_DESCRIPTION,
-        images: [LOGO_IMAGE.url],
-      },
-    };
+    return buildSeoMetadata({
+      title: GADE_HOME_TITLE,
+      description: GADE_HOME_DESCRIPTION,
+      path: "/",
+    });
   }
-  return {
-    title: "GADE · Coming Soon",
+  return buildSeoMetadata({
+    title: COMING_SOON_TITLE,
     description: COMING_SOON_DESCRIPTION,
-    openGraph: {
-      title: "GADE · Coming Soon",
-      description: COMING_SOON_DESCRIPTION,
-      type: "website",
-      images: [LOGO_IMAGE],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "GADE · Coming Soon",
-      description: COMING_SOON_DESCRIPTION,
-      images: [LOGO_IMAGE.url],
-    },
-  };
+    path: "/",
+  });
 }
 
 export default async function HomePage() {
   const brand = await getBrand();
 
   if (await homeShowsStore()) {
-    return <StoreHome />;
+    return (
+      <>
+        <JsonLd data={organizationJsonLd(brand)} />
+        <JsonLd data={websiteJsonLd()} />
+        <StoreHome />
+      </>
+    );
   }
 
   return (
-    <div className="fade-in flex min-h-screen flex-col bg-light-grey text-charcoal">
+    <>
+      <JsonLd data={organizationJsonLd(brand)} />
+      <div className="fade-in flex min-h-screen flex-col bg-light-grey text-charcoal">
       <header className="relative overflow-hidden border-b border-charcoal/40">
         <Image
           src="/brand/coming-soon-header.jpg"
@@ -155,6 +144,7 @@ export default async function HomePage() {
             className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-5 pt-6 pb-14 text-center sm:pb-20"
           >
             <h1 className="text-[2.6rem] leading-none font-extrabold tracking-tight text-black uppercase sm:text-7xl lg:text-8xl">
+              <span className="sr-only">GADE clothing in Pakistan. </span>
               COMING SOON
             </h1>
             <p className="mt-4 text-base font-medium tracking-[0.35em] text-black uppercase sm:mt-6 sm:text-2xl">
@@ -192,6 +182,7 @@ export default async function HomePage() {
         </div>
       </main>
 
-    </div>
+      </div>
+    </>
   );
 }

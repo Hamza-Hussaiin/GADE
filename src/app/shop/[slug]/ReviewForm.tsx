@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { formErrorClass, inputClass, labelClass } from "@/components/forms";
+import { StarIcon } from "@/components/icons";
 import {
   MAX_TOTAL_BYTES,
   SUPPORTED_PICTURE_TYPES,
@@ -10,10 +11,14 @@ import {
   shrinkPicture,
 } from "@/components/shrink-picture";
 
+const RATING_WORDS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
+
 /**
  * Review form (FR-REV-1..3, owner change 2026-12-15). Any signed-in
  * customer may review any product; submitting again edits their
- * review in place.
+ * review in place. The rating is a star selector (owner polish
+ * 2026-12-15): five stars left to right over real radio inputs, so
+ * keyboard and screen reader behaviour stays native.
  *
  * Review photos get the same browser preparation as product
  * pictures: a normal phone photo can be several megabytes, and the
@@ -35,8 +40,26 @@ export default function ReviewForm({
   ownReview: { rating: number; body: string; photoUrls: string[] } | null;
 }) {
   const prepared = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Star selector state. The radios underneath keep the original
+  // name and values, so the server action contract is unchanged;
+  // the stars are only the visual layer. Hovering previews the fill
+  // and the word, leaving restores the chosen rating. The radios
+  // stay uncontrolled so a tap that lands before hydration still
+  // counts; the mount effect below syncs the visual state from
+  // whichever radio the browser has checked.
+  const [rating, setRating] = useState(ownReview?.rating ?? 0);
+  const [hovered, setHovered] = useState(0);
+  const shownRating = hovered || rating;
+
+  useEffect(() => {
+    const checked = formRef.current?.querySelector<HTMLInputElement>(
+      'input[name="rating"]:checked',
+    );
+    if (checked) setRating(Number(checked.value));
+  }, []);
 
   async function preparePhotos(event: FormEvent<HTMLFormElement>) {
     if (prepared.current) return;
@@ -96,6 +119,7 @@ export default function ReviewForm({
 
   return (
     <form
+      ref={formRef}
       action={action}
       encType="multipart/form-data"
       className="mt-6 border border-charcoal/20 bg-white p-5"
@@ -108,23 +132,54 @@ export default function ReviewForm({
       <input type="hidden" name="slug" value={slug} />
       <fieldset className="mt-4">
         <legend className={labelClass}>Your rating</legend>
-        <div className="mt-1 flex flex-wrap gap-4">
-          {[5, 4, 3, 2, 1].map((value) => (
-            <label
-              key={value}
-              className="flex items-center gap-1.5 text-sm text-charcoal"
-            >
-              <input
-                type="radio"
-                name="rating"
-                value={value}
-                required
-                defaultChecked={ownReview?.rating === value}
-                className="h-4 w-4 accent-black"
-              />
-              {value} ★
-            </label>
-          ))}
+        <div className="mt-1 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <div
+            className="flex items-center"
+            onMouseLeave={() => setHovered(0)}
+          >
+            {[1, 2, 3, 4, 5].map((value) => (
+              <label
+                key={value}
+                className="group relative flex h-11 w-11 cursor-pointer items-center justify-center"
+                onMouseEnter={() => setHovered(value)}
+              >
+                <input
+                  type="radio"
+                  name="rating"
+                  value={value}
+                  required
+                  defaultChecked={ownReview?.rating === value}
+                  onChange={() => {
+                    setRating(value);
+                    setHovered(0);
+                  }}
+                  onClick={() => setRating(value)}
+                  aria-label={value === 1 ? "1 star" : `${value} stars`}
+                  className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+                <span className="pointer-events-none flex items-center justify-center rounded-full peer-focus-visible:ring-2 peer-focus-visible:ring-black peer-focus-visible:ring-offset-2">
+                  <StarIcon
+                    filled={value <= shownRating}
+                    className={`h-7 w-7 transition duration-150 group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100 ${
+                      value <= shownRating
+                        ? "text-black"
+                        : "text-medium-grey"
+                    }`}
+                  />
+                </span>
+              </label>
+            ))}
+          </div>
+          <span
+            aria-live="polite"
+            className={`text-sm ${
+              shownRating
+                ? "font-medium text-black"
+                : "text-medium-grey"
+            }`}
+          >
+            {shownRating ? RATING_WORDS[shownRating] : "Select a rating"}
+          </span>
         </div>
       </fieldset>
       <div className="mt-4">

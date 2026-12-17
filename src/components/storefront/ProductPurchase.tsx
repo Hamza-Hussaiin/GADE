@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { CatalogVariant } from "@/server/services/catalog";
-import { formatPKR } from "@/lib/money";
 import { useCart } from "@/components/cart/use-cart";
 import { buttonClass } from "@/components/forms";
+import PriceDisplay from "@/components/storefront/PriceDisplay";
 
 /**
  * Product purchase panel (M3, TRACK.md visitor flow step 4): colour
@@ -28,12 +28,16 @@ export default function ProductPurchase({
   colours,
   colour,
   onColourChange,
+  discountPercent = 0,
   showStockCount = false,
 }: {
   variants: CatalogVariant[];
   colours: string[];
   colour: string | null;
   onColourChange: (colour: string | null) => void;
+  /** Product discount percentage (owner request, 2026-12-18): the
+   * price below shows the sale price, struck original and percent. */
+  discountPercent?: number;
   /** Exact stock numbers are staff-only (owner request, 2026-12-04):
    * customers see a plain "In stock" with no count. */
   showStockCount?: boolean;
@@ -127,7 +131,15 @@ export default function ProductPurchase({
   return (
     <div>
       <p className="text-xl font-semibold text-black" aria-live="polite">
-        {selected ? formatPKR(selected.pricePaisa) : "…"}
+        {selected ? (
+          <PriceDisplay
+            originalPaisa={selected.pricePaisa}
+            discountPercent={discountPercent}
+            size="lg"
+          />
+        ) : (
+          "…"
+        )}
       </p>
       <p className="mt-1 text-sm text-medium-grey">
         {selected

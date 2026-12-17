@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/server/auth/session";
 import * as orders from "@/server/services/orders";
 import {
   customerCanCancel,
-  formatOrderNumber,
+  formatPublicOrderId,
   ORDER_STATUS_LABELS,
   type OrderStatusValue,
 } from "@/lib/order-machine";
@@ -42,7 +42,7 @@ export default async function MyOrderPage({
   return (
     <div className="rise mx-auto w-full max-w-4xl py-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-black">{formatOrderNumber(order.number)}</h1>
+        <h1 className="text-2xl font-semibold text-black">{formatPublicOrderId(order)}</h1>
         <span className="border border-charcoal/30 px-3 py-1 text-[11px] font-semibold tracking-[0.14em] text-charcoal uppercase">
           {ORDER_STATUS_LABELS[status]}
         </span>

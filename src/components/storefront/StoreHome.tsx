@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import * as catalog from "@/server/services/catalog";
 import { getBrand } from "@/server/services/brand";
+import { getCardRatings } from "@/server/services/reviews";
 import {
   BanknoteIcon,
   ReturnsIcon,
@@ -22,6 +23,7 @@ import StorefrontShell from "./StorefrontShell";
 export default async function StoreHome() {
   const brand = await getBrand();
   const arrivals = (await catalog.listProducts({ sort: "newest" })).slice(0, 8);
+  const cardRatings = await getCardRatings(arrivals.map((p) => p.id));
   const categories = (await catalog.listCategories()).filter(
     (c) => c.parentId === null && c.isActive,
   );
@@ -185,7 +187,10 @@ export default async function StoreHome() {
           <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-8 sm:mt-6 sm:gap-x-4 sm:gap-y-10 lg:grid-cols-4">
             {arrivals.map((product) => (
               <li key={product.id}>
-                <ProductCard product={product} />
+                <ProductCard
+                  product={product}
+                  rating={cardRatings.get(product.id) ?? null}
+                />
               </li>
             ))}
           </ul>

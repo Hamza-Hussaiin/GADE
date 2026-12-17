@@ -7,7 +7,8 @@ import * as catalog from "@/server/services/catalog";
 import * as ordersService from "@/server/services/orders";
 import * as reviewsService from "@/server/services/reviews";
 import {
-  formatOrderNumber,
+  formatInternalOrderNumber,
+  formatPublicOrderId,
   ORDER_STATUS_LABELS,
   type OrderStatusValue,
 } from "@/lib/order-machine";
@@ -232,7 +233,7 @@ export default async function AdminDashboardPage() {
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-black">
-                          {formatOrderNumber(order.number)} · {order.customerName}
+                          {formatPublicOrderId(order)} · Internal {formatInternalOrderNumber(order.internalNumber)} · {order.customerName}
                         </span>
                         <span className="block text-xs text-medium-grey">
                           {order.createdAt.toLocaleDateString("en-PK", {

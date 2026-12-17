@@ -44,3 +44,35 @@ export function parseRupeesToPaisa(input: string): number | null {
   const total = rupees * 100 + paisa;
   return Number.isSafeInteger(total) ? total : null;
 }
+
+/** Highest product discount the owner can set (percent). */
+export const MAX_DISCOUNT_PERCENT = 90;
+
+/**
+ * The price a customer actually pays for a variant (owner request,
+ * 2026-12-18): the variant price reduced by the product's discount
+ * percentage, rounded to the nearest whole rupee so displayed and
+ * charged prices stay clean. This is the ONE place discount maths
+ * lives; every display, cart, checkout and order path reads the
+ * effective price from here (directly or via VariantDetail), so the
+ * amount shown is always the amount charged. A 0 percent discount
+ * returns the price untouched, odd paisa included. The result is
+ * never zero or negative and never above the original price, even
+ * at the 90 percent cap on a very cheap variant. Pure.
+ */
+export function effectivePricePaisa(
+  pricePaisa: number,
+  discountPercent: number,
+): number {
+  const price = Math.trunc(pricePaisa);
+  const percent = Math.min(
+    MAX_DISCOUNT_PERCENT,
+    Math.max(0, Math.trunc(discountPercent)),
+  );
+  if (percent === 0 || price <= 0) {
+    return price;
+  }
+  const reduced = (price * (100 - percent)) / 100;
+  const roundedToRupee = Math.round(reduced / 100) * 100;
+  return Math.min(price, Math.max(100, roundedToRupee));
+}

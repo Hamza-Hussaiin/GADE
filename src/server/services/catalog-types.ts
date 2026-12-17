@@ -1,3 +1,5 @@
+import { effectivePricePaisa } from "@/lib/money";
+
 /**
  * Catalog view types (M2/M3). Services hand these plain shapes to
  * pages — never raw Prisma rows — so the storefront's pure filter
@@ -51,6 +53,11 @@ export interface CatalogProduct {
    * storefront colour selector reads this list first and adds any
    * variant colours that are not on it, so nothing sellable hides. */
   colours: string[];
+  /** Whole percentage discount on every variant price, 0 to 90
+   * (owner request, 2026-12-18). 0 means no discount. Variant
+   * pricePaisa stays the original price; the customer pays
+   * effectivePricePaisa(pricePaisa, discountPercent). */
+  discountPercent: number;
   category: { id: string; name: string; slug: string };
   isActive: boolean;
   /** ISO 8601 — drives the "newest" sort. */
@@ -99,15 +106,40 @@ export interface VariantDetail {
   productSlug: string;
   size: string | null;
   colour: string | null;
+  /** The price the customer actually pays: the variant price after
+   * the product discount, rounded to the nearest whole rupee. Cart,
+   * checkout, order snapshots and emails all read this field, so
+   * the amount shown is the amount charged. */
   pricePaisa: number;
+  /** The variant price before any discount, for the struck through
+   * display. Equals pricePaisa when there is no discount. */
+  originalPricePaisa: number;
+  /** The product discount percentage behind pricePaisa, 0 to 90. */
+  discountPercent: number;
   stock: number;
   imageUrl: string | null;
   /** False when the variant or its product is inactive or missing. */
   available: boolean;
 }
 
-/** The lowest price among a product's active variants, if any. Pure. */
+/**
+ * The lowest price a customer pays among a product's active
+ * variants, discount applied, if any. Price filtering and sorting
+ * read this, so they always work on the real charged price. Pure.
+ */
 export function productPricePaisa(product: CatalogProduct): number | null {
+  const prices = product.variants
+    .filter((variant) => variant.isActive)
+    .map((variant) =>
+      effectivePricePaisa(variant.pricePaisa, product.discountPercent),
+    );
+  return prices.length > 0 ? Math.min(...prices) : null;
+}
+
+/** The lowest original (pre discount) price among active variants. Pure. */
+export function productOriginalPricePaisa(
+  product: CatalogProduct,
+): number | null {
   const prices = product.variants
     .filter((variant) => variant.isActive)
     .map((variant) => variant.pricePaisa);

@@ -4,8 +4,10 @@ import {
   customerCanCancel,
   findStepBackTransition,
   findTransition,
-  formatOrderNumber,
+  formatInternalOrderNumber,
+  formatPublicOrderId,
   nextStatuses,
+  parseOrderNumberSearch,
   stepBackStatuses,
 } from "@/lib/order-machine";
 
@@ -49,11 +51,49 @@ describe("order state machine (PRD section 6)", () => {
     expect(nextStatuses("return_requested", "staff")).toEqual(["refunded", "delivered"]);
   });
 
-  it("formats human-readable numbers (FR-ORD-1)", () => {
-    expect(formatOrderNumber(1)).toBe("GADE-000001");
-    expect(formatOrderNumber(123)).toBe("GADE-000123");
+  it("formats internal numbers and public IDs separately (FR-ORD-1)", () => {
+    expect(formatInternalOrderNumber(9)).toBe("000009");
+    expect(formatInternalOrderNumber(10)).toBe("000010");
+    expect(
+      formatPublicOrderId({ internalNumber: 9, publicId: null }),
+    ).toBe("GADE-000009");
+    expect(
+      formatPublicOrderId({ internalNumber: 10, publicId: "GADE-7K4P9X" }),
+    ).toBe("GADE-7K4P9X");
   });
 
+  it("parses admin searches by public ID, internal number and legacy format", () => {
+    expect(parseOrderNumberSearch("GADE-7K4P9X")).toEqual({
+      kind: "publicId",
+      publicId: "GADE-7K4P9X",
+    });
+    expect(parseOrderNumberSearch(" gade-7k4p9x ")).toEqual({
+      kind: "publicId",
+      publicId: "GADE-7K4P9X",
+    });
+    expect(parseOrderNumberSearch("7K4P9X")).toEqual({
+      kind: "publicId",
+      publicId: "GADE-7K4P9X",
+    });
+    expect(parseOrderNumberSearch("000010")).toEqual({
+      kind: "internalNumber",
+      internalNumber: 10,
+    });
+    expect(parseOrderNumberSearch("10")).toEqual({
+      kind: "internalNumber",
+      internalNumber: 10,
+    });
+    expect(parseOrderNumberSearch("GADE-000009")).toEqual({
+      kind: "internalNumber",
+      internalNumber: 9,
+    });
+    expect(parseOrderNumberSearch("GADE 000009")).toEqual({
+      kind: "internalNumber",
+      internalNumber: 9,
+    });
+    expect(parseOrderNumberSearch("GADE-0O1IL2")).toBeNull();
+    expect(parseOrderNumberSearch("Ayesha")).toBeNull();
+  });
   it("allows one step back along the forward chain (order status safety slice)", () => {
     expect(findStepBackTransition("confirmed", "pending")?.permission).toBe("orders.process");
     expect(findStepBackTransition("packed", "confirmed")?.permission).toBe("orders.process");

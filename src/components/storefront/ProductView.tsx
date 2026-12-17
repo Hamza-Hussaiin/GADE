@@ -26,6 +26,7 @@ export default function ProductView({
   variants,
   colours,
   initialColour,
+  discountPercent = 0,
   header,
   details,
   showStockCount = false,
@@ -36,6 +37,8 @@ export default function ProductView({
   variants: CatalogVariant[];
   colours: string[];
   initialColour: string | null;
+  /** Product discount percentage for the purchase panel price. */
+  discountPercent?: number;
   header: ReactNode;
   details: ReactNode;
   /** Staff/admin viewers see exact stock counts; customers do not. */
@@ -63,6 +66,7 @@ export default function ProductView({
             colours={colours}
             colour={colour}
             onColourChange={setColour}
+            discountPercent={discountPercent}
             showStockCount={showStockCount}
           />
         </div>

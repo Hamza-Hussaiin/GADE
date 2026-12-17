@@ -1,4 +1,5 @@
 import { getDb } from "@/server/db";
+import { formatInternalOrderNumber, formatPublicOrderId } from "@/lib/order-machine";
 
 /**
  * Super Admin analytics (FR-ADM-4, FR-ADM-5, PRD section 7). All
@@ -27,7 +28,8 @@ export interface AnalyticsOrderItem {
 }
 
 export interface AnalyticsOrder {
-  number: number;
+  internalNumber: number;
+  publicId: string | null;
   status: string;
   paymentStatus: string;
   totalPaisa: number;
@@ -221,7 +223,8 @@ export async function getAnalytics(
   });
   return computeAnalytics(
     rows.map((row) => ({
-      number: row.number,
+      internalNumber: row.internalNumber,
+      publicId: row.publicId,
       status: row.status,
       paymentStatus: row.paymentStatus,
       totalPaisa: row.totalPaisa,
@@ -255,7 +258,8 @@ export async function getOrdersForExport(
 
 export function ordersToCsv(
   orders: Array<{
-    number: number;
+    internalNumber: number;
+    publicId: string | null;
     createdAt: Date;
     customerName: string;
     city: string;
@@ -275,10 +279,11 @@ export function ordersToCsv(
       : guarded;
   };
   const header =
-    "Order,Date (Asia/Karachi),Customer,City,Status,Payment status,Method,Total (PKR)";
+    "Order,Internal order,Date (Asia/Karachi),Customer,City,Status,Payment status,Method,Total (PKR)";
   const lines = orders.map((order) =>
     [
-      `GADE-${String(order.number).padStart(6, "0")}`,
+      formatPublicOrderId(order),
+      formatInternalOrderNumber(order.internalNumber),
       escape(order.createdAt.toLocaleString("en-PK", { timeZone: "Asia/Karachi" })),
       escape(order.customerName),
       escape(order.city),

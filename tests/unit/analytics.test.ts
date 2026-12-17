@@ -17,7 +17,8 @@ function order(
 ): AnalyticsOrder {
   const { daysAgo = 0, ...rest } = partial;
   return {
-    number: 1,
+    internalNumber: 1,
+    publicId: null,
     status: "delivered",
     paymentStatus: "cod_collected",
     totalPaisa: 100_000,
@@ -121,7 +122,8 @@ describe("computeAnalytics (PRD section 7)", () => {
 
 describe("ordersToCsv (audit MAJ-08)", () => {
   const base = {
-    number: 7,
+    internalNumber: 7,
+    publicId: null as string | null,
     createdAt: new Date("2026-11-29T10:00:00.000Z"),
     city: "Lahore",
     status: "pending",
@@ -133,7 +135,7 @@ describe("ordersToCsv (audit MAJ-08)", () => {
   it("neutralises spreadsheet formula injection in customer fields", () => {
     const csv = ordersToCsv([
       { ...base, customerName: "=HYPERLINK(\"https://evil.example\",\"x\")" },
-      { ...base, number: 8, customerName: "+2+2" },
+      { ...base, internalNumber: 8, customerName: "+2+2" },
     ]);
     const rows = csv.split("\n");
     expect(rows[1]).toContain("'=HYPERLINK");
@@ -144,6 +146,22 @@ describe("ordersToCsv (audit MAJ-08)", () => {
         expect(cell.startsWith("=")).toBe(false);
       }
     }
+  });
+
+  it("exports public IDs with labelled internal numbers", () => {
+    const csv = ordersToCsv([
+      { ...base, internalNumber: 9, customerName: "Legacy Customer" },
+      {
+        ...base,
+        internalNumber: 10,
+        publicId: "GADE-7K4P9X",
+        customerName: "New Customer",
+      },
+    ]);
+    const rows = csv.split("\n");
+    expect(rows[0]).toContain("Order,Internal order,");
+    expect(rows[1]?.startsWith("GADE-000009,000009,")).toBe(true);
+    expect(rows[2]?.startsWith("GADE-7K4P9X,000010,")).toBe(true);
   });
 
   it("quotes the date column so its comma cannot shift the columns", () => {

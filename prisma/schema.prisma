@@ -216,6 +216,12 @@ model Product {
   /// colour exists because it was added here — not because a variant
   /// or a picture happens to mention it.
   colours     String[] @default([])
+  /// Product level discount (owner request, 2026-12-18): a whole
+  /// percentage from 0 to 90 taken off every variant price. The
+  /// customer pays the reduced price, rounded to the nearest whole
+  /// rupee (see effectivePricePaisa in src/lib/money.ts). 0 means
+  /// no discount.
+  discountPercent Int  @default(0) @map("discount_percent")
   categoryId  String   @map("category_id")
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")

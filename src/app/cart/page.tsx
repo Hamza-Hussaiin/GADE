@@ -8,6 +8,7 @@ import { formatPKR } from "@/lib/money";
 import { useCart } from "@/components/cart/use-cart";
 import { buttonClass } from "@/components/forms";
 import { validateCartAction } from "./actions";
+import PriceDisplay from "@/components/storefront/PriceDisplay";
 
 type Line = VariantDetail & { qty: number };
 
@@ -117,7 +118,11 @@ export default function CartPage() {
                         </p>
                       </div>
                       <p className="text-sm font-medium text-black">
-                        {formatPKR(line.pricePaisa * Math.min(line.qty, line.stock))}
+                        <PriceDisplay
+                          originalPaisa={line.originalPricePaisa}
+                          discountPercent={line.discountPercent}
+                          qty={Math.min(line.qty, line.stock)}
+                        />
                       </p>
                     </div>
                     {!line.available ? (

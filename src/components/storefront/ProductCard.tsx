@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  productPricePaisa,
+  productOriginalPricePaisa,
   productStock,
   type CatalogProduct,
   type CatalogVariant,
@@ -14,10 +14,10 @@ import {
   picturesForColour,
   variantsForColour,
 } from "@/lib/card-colours";
-import { formatPKR } from "@/lib/money";
 import { useCart } from "@/components/cart/use-cart";
 import { BagIcon, CheckIcon } from "@/components/icons";
 import Stars from "@/components/Stars";
+import PriceDisplay from "@/components/storefront/PriceDisplay";
 
 /**
  * Storefront product card with quick add (owner request 2026-11-29,
@@ -65,7 +65,7 @@ export default function ProductCard({
   const colourPrice =
     colourVariants.length > 0
       ? Math.min(...colourVariants.map((variant) => variant.pricePaisa))
-      : productPricePaisa(product);
+      : productOriginalPricePaisa(product);
   const oneSize =
     colourVariants.length === 1 && colourVariants[0].size === null;
 
@@ -194,7 +194,14 @@ export default function ProductCard({
           </Link>
         </h3>
         <p className="pt-1.5 text-sm text-charcoal">
-          {colourPrice !== null ? formatPKR(colourPrice) : "Unavailable"}
+          {colourPrice !== null ? (
+            <PriceDisplay
+              originalPaisa={colourPrice}
+              discountPercent={product.discountPercent}
+            />
+          ) : (
+            "Unavailable"
+          )}
         </p>
         {rating && rating.count > 0 ? (
           <p className="flex items-center gap-1.5 pt-1">

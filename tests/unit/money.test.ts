@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatPKR, parseRupeesToPaisa } from "@/lib/money";
+import {
+  effectivePricePaisa,
+  formatPKR,
+  parseRupeesToPaisa,
+} from "@/lib/money";
 
 /**
  * Money (M2): integer paisa everywhere; formatPKR renders whole rupees
@@ -47,5 +51,39 @@ describe("parseRupeesToPaisa", () => {
   it("round-trips through formatPKR", () => {
     expect(formatPKR(parseRupeesToPaisa("2,499") ?? -1)).toBe("PKR 2,499");
     expect(formatPKR(parseRupeesToPaisa("1250.50") ?? -1)).toBe("PKR 1,250.50");
+  });
+});
+
+describe("effectivePricePaisa (product discounts, 2026-12-18)", () => {
+  it("returns the price untouched at 0 percent, odd paisa included", () => {
+    expect(effectivePricePaisa(122900, 0)).toBe(122900);
+    expect(effectivePricePaisa(122950, 0)).toBe(122950);
+    expect(effectivePricePaisa(99, 0)).toBe(99);
+  });
+
+  it("reduces by the percentage and rounds to the nearest rupee", () => {
+    // The owner's reference picture: Rs.1,229 at 7 percent off.
+    expect(effectivePricePaisa(122900, 7)).toBe(114300);
+    expect(effectivePricePaisa(220000, 10)).toBe(198000);
+    expect(effectivePricePaisa(249900, 25)).toBe(187400);
+    // Odd paisa prices round to a clean whole rupee.
+    expect(effectivePricePaisa(122950, 7)).toBe(114300);
+    expect(effectivePricePaisa(99999, 33)).toBe(67000);
+    // Exactly half a rupee rounds up.
+    expect(effectivePricePaisa(100050, 10)).toBe(90000);
+    expect(effectivePricePaisa(100150, 10)).toBe(90100);
+  });
+
+  it("never reaches zero or negative at the 90 percent cap", () => {
+    expect(effectivePricePaisa(220000, 90)).toBe(22000);
+    expect(effectivePricePaisa(1000, 90)).toBe(100);
+    expect(effectivePricePaisa(150, 90)).toBe(100);
+    expect(effectivePricePaisa(50, 90)).toBe(50);
+    expect(effectivePricePaisa(100, 90)).toBe(100);
+  });
+
+  it("clamps out of range percentages instead of trusting them", () => {
+    expect(effectivePricePaisa(100000, 100)).toBe(10000);
+    expect(effectivePricePaisa(100000, -5)).toBe(100000);
   });
 });

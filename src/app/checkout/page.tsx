@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import type { PaymentMethod } from "@prisma/client";
 import { useCart } from "@/components/cart/use-cart";
 import { formatPKR } from "@/lib/money";
-import { formatOrderNumber } from "@/lib/order-machine";
 import PriceDisplay from "@/components/storefront/PriceDisplay";
 import {
   loadCheckoutAction,
@@ -124,11 +123,11 @@ export default function CheckoutPage() {
     }
     sessionStorage.setItem(
       "gade-last-order",
-      JSON.stringify({ id: result.orderId, number: result.number }),
+      JSON.stringify({ id: result.orderId, publicId: result.publicId }),
     );
     sessionStorage.removeItem("gade-checkout-id");
     clear();
-    router.push(`/checkout/confirmation/${formatOrderNumber(result.number)}`);
+    router.push(`/checkout/confirmation/${result.publicId}`);
   }
 
   if (cart.length === 0) {

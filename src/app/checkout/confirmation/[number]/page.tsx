@@ -2,9 +2,13 @@ import Link from "next/link";
 
 /**
  * Order confirmation (M4). The order was placed by the checkout action;
- * the number comes from the URL (GADE-000123, FR-ORD-1) and the details
- * live in the customer's account (or the staff queue for guests). COD
- * orders start Pending — staff confirm by phone/WhatsApp (FR-CHK-12).
+ * the Public Order ID comes from the URL (GADE-7K4P9X for new
+ * orders, FR-ORD-1) and the details live in the customer's account
+ * (or the staff queue for guests). This page deliberately loads no
+ * order record and shows no customer, item, address or payment
+ * details, so knowing or guessing a number cannot expose an order.
+ * COD orders start Pending. Staff confirm by phone or WhatsApp
+ * (FR-CHK-12).
  */
 export default async function ConfirmationPage({
   params,

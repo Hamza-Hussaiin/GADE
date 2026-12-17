@@ -55,3 +55,34 @@ describe("variantFormSchema sku", () => {
     expect(parsed.sku).toBe("M");
   });
 });
+
+describe("productSchema discount percentage", () => {
+  it("accepts blank, 0 and whole percentages up to 90", () => {
+    expect(productSchema.parse({ ...base }).discountPercent).toBe(0);
+    expect(
+      productSchema.parse({ ...base, discountPercent: "" }).discountPercent,
+    ).toBe(0);
+    expect(
+      productSchema.parse({ ...base, discountPercent: "0" }).discountPercent,
+    ).toBe(0);
+    expect(
+      productSchema.parse({ ...base, discountPercent: "7" }).discountPercent,
+    ).toBe(7);
+    expect(
+      productSchema.parse({ ...base, discountPercent: " 90 " })
+        .discountPercent,
+    ).toBe(90);
+  });
+
+  it("refuses negative, over 90, fractional and non numeric values", () => {
+    for (const discountPercent of ["-5", "91", "100", "7.5", "abc", "1e2"]) {
+      const parsed = productSchema.safeParse({ ...base, discountPercent });
+      expect(parsed.success).toBe(false);
+      if (!parsed.success) {
+        expect(parsed.error.issues[0].message).toContain(
+          "Discount percentage must be a whole number from 0 to 90.",
+        );
+      }
+    }
+  });
+});

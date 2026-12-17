@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { resolveLogoSrc } from "@/lib/logo";
-import { formatPKR } from "@/lib/money";
+import { effectivePricePaisa, formatPKR } from "@/lib/money";
 import type { CatalogProduct } from "@/server/services/catalog-types";
 
 /**
@@ -236,7 +236,11 @@ export function productSeoDescription(product: CatalogProduct): string {
   const variants = activeVariants(product);
   const lowestPrice =
     variants.length > 0
-      ? Math.min(...variants.map((variant) => variant.pricePaisa))
+      ? Math.min(
+          ...variants.map((variant) =>
+            effectivePricePaisa(variant.pricePaisa, product.discountPercent),
+          ),
+        )
       : null;
   const availability =
     variants.length === 0
@@ -263,7 +267,11 @@ export function productJsonLd(
 ) {
   const variants = activeVariants(product);
   const productUrl = absoluteUrl(`/shop/${product.slug}`);
-  const prices = variants.map((variant) => variant.pricePaisa / 100);
+  // Offers carry the sale price customers actually pay.
+  const prices = variants.map(
+    (variant) =>
+      effectivePricePaisa(variant.pricePaisa, product.discountPercent) / 100,
+  );
 
   return {
     "@context": "https://schema.org",
@@ -314,7 +322,11 @@ export function productJsonLd(
               sku: variant.sku,
               url: productUrl,
               priceCurrency: "PKR",
-              price: variant.pricePaisa / 100,
+              price:
+                effectivePricePaisa(
+                  variant.pricePaisa,
+                  product.discountPercent,
+                ) / 100,
               availability:
                 variant.stock > 0
                   ? "https://schema.org/InStock"

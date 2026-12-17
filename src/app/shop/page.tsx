@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import * as catalog from "@/server/services/catalog";
+import { getCardRatings } from "@/server/services/reviews";
 import type { ProductFilters, ProductSort } from "@/server/services/catalog";
 import { parseRupeesToPaisa } from "@/lib/money";
 import { inputClass, labelClass, secondaryButtonClass } from "@/components/forms";
@@ -274,6 +275,9 @@ export default async function ShopPage({
     catalog.listAllActiveProducts(),
   ]);
   const facets = catalog.productFacets(allProducts);
+  // One aggregate query for every card on the page (no per-card
+  // queries); products without published reviews get no rating row.
+  const cardRatings = await getCardRatings(products.map((p) => p.id));
   const hasFilters = Boolean(
     filters.category ||
       filters.size ||
@@ -421,7 +425,10 @@ export default async function ShopPage({
         <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-4 sm:gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
           {products.map((product) => (
             <li key={product.id}>
-              <ProductCard product={product} />
+              <ProductCard
+                product={product}
+                rating={cardRatings.get(product.id) ?? null}
+              />
             </li>
           ))}
         </ul>

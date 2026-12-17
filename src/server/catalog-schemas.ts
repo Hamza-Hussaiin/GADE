@@ -71,6 +71,28 @@ const coloursSchema = z
   })
   .default([]);
 
+/**
+ * The product discount percentage (owner request, 2026-12-18): typed
+ * as a whole number from 0 to 90 in the product form. Blank means no
+ * discount. Anything else, a negative, a fraction, over 90, or text,
+ * is refused with one plain message; the database check constraint
+ * mirrors the same range.
+ */
+const discountPercentSchema = z
+  .string()
+  .trim()
+  .default("")
+  .transform((value) => (value === "" ? "0" : value))
+  .refine(
+    (value) => /^\d+$/.test(value),
+    "Discount percentage must be a whole number from 0 to 90.",
+  )
+  .transform((value) => Number(value))
+  .refine(
+    (value) => value <= 90,
+    "Discount percentage must be a whole number from 0 to 90.",
+  );
+
 export const productSchema = z.object({
   name: nameSchema,
   slug: slugSchema,
@@ -85,6 +107,7 @@ export const productSchema = z.object({
   categoryId: z.string().trim().min(1, "Choose a category."),
   isActive: z.boolean(),
   colours: coloursSchema,
+  discountPercent: discountPercentSchema,
 });
 export type ProductInput = z.infer<typeof productSchema>;
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/session";
 import * as orders from "@/server/services/orders";
-import { formatOrderNumber, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/order-machine";
+import { formatPublicOrderId, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/order-machine";
 import { formatPKR } from "@/lib/money";
 import { PackageIcon } from "@/components/icons";
 import { buttonClass, eyebrowClass } from "@/components/forms";
@@ -61,7 +61,7 @@ export default async function MyOrdersPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold text-black">
-                      {formatOrderNumber(order.number)}
+                      {formatPublicOrderId(order)}
                     </span>
                     <span className="mt-0.5 block text-xs text-medium-grey">
                       {order.createdAt.toLocaleDateString("en-PK", {

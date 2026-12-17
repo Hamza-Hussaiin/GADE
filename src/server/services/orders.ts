@@ -19,8 +19,9 @@ import {
   canTransition,
   findStepBackTransition,
   findTransition,
-  formatOrderNumber,
+  formatPublicOrderId,
   ORDER_STATUS_LABELS,
+  parseOrderNumberSearch,
   type OrderStatusValue,
   type TransitionActor,
 } from "@/lib/order-machine";
@@ -28,6 +29,7 @@ import { computeTotals } from "@/lib/shipping";
 import { normalizePkMobile } from "@/lib/pk";
 import { formatPKR } from "@/lib/money";
 import { mailer, type OrderEmailData } from "@/server/mailer";
+import { allocatePublicOrderId } from "@/server/services/order-number";
 
 /**
  * Orders + checkout (M4). Rules enforced here, nowhere else:
@@ -43,7 +45,7 @@ import { mailer, type OrderEmailData } from "@/server/mailer";
  *   concurrent buyers cannot oversell (FR-CHK-6).
  */
 
-export { formatOrderNumber };
+export { formatPublicOrderId };
 
 const RESERVATION_MINUTES = 15;
 
@@ -407,6 +409,43 @@ export async function deleteAddress(userId: string, id: string): Promise<void> {
   await db.address.deleteMany({ where: { id, userId } });
 }
 
+/**
+ * Assign the next Internal Order Number inside the order
+ * transaction. Locking the singleton counter row serialises order
+ * placement at this point, so concurrent checkouts cannot receive
+ * the same number. Because the counter update and order insert are
+ * in one transaction, a rollback also rolls the counter back and
+ * leaves no gap. Taking the maximum of the counter and existing
+ * orders also self-heals if an order was inserted directly or by
+ * older code during deployment.
+ */
+async function nextInternalOrderNumber(
+  tx: Prisma.TransactionClient,
+): Promise<number> {
+  await tx.$executeRaw`
+    INSERT INTO "order_number_counter" ("id", "value")
+    SELECT 1, COALESCE(MAX("number"), 0) FROM "orders"
+    ON CONFLICT ("id") DO NOTHING
+  `;
+  const counter = await tx.$queryRaw<Array<{ value: number }>>`
+    SELECT "value" FROM "order_number_counter" WHERE "id" = 1 FOR UPDATE
+  `;
+  const existing = await tx.$queryRaw<Array<{ value: number }>>`
+    SELECT COALESCE(MAX("number"), 0)::int AS "value" FROM "orders"
+  `;
+  const next = Math.max(counter[0]?.value ?? 0, existing[0]?.value ?? 0) + 1;
+  await tx.orderNumberCounter.update({
+    where: { id: 1 },
+    data: { value: next },
+  });
+  // Keep the legacy autoincrement sequence in step as a fallback
+  // for direct inserts. Checkout itself always uses the counter.
+  await tx.$executeRaw`
+    SELECT setval(pg_get_serial_sequence('orders', 'number'), ${next}, true)
+  `;
+  return next;
+}
+
 /* ------------------------------ place order ---------------------------- */
 
 export interface PlaceOrderInput {
@@ -464,73 +503,109 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
   // One transaction (audit MAJ-03): the order row, every stock
   // decrement (through the inventory service's transactional core,
   // FR-CHK-6) and the reservation consumption commit together or roll
-  // back together — a failure can no longer strand decremented stock
+  // back together. A failure can no longer strand decremented stock
   // with no order behind it.
-  let order: Order;
+  //
+  // New orders receive a random Public Order ID (owner request,
+  // 2026-12-18), while the Internal Order Number continues the
+  // existing sequence for admin only. Public ID allocation checks
+  // the unique column first. If another order wins the same
+  // candidate between that check and the insert, the transaction
+  // rolls back, including the internal counter, and a fresh public
+  // candidate is tried. Retries are bounded.
+  let order: Order | null = null;
   try {
-    order = await db.$transaction(async (tx) => {
-      const created = await tx.order.create({
-        data: {
-          userId: input.userId,
-          checkoutId: input.checkoutId,
-          paymentMethod: input.paymentMethod,
-          paymentStatus: "unpaid",
-          customerName: address.name,
-          customerEmail: input.address.email ?? null,
-          mobile: address.mobile,
-          addressLine: address.line,
-          city: address.city,
-          province: address.province,
-          note: address.note ?? null,
-          subtotalPaisa: totals.subtotalPaisa,
-          shippingPaisa: totals.shippingPaisa,
-          codFeePaisa: totals.codFeePaisa,
-          totalPaisa: totals.totalPaisa,
-          items: {
-            create: lines.map(({ line, detail }) => ({
-              variantId: detail.variantId,
-              productName: detail.productName,
-              variantLabel: [detail.colour, detail.size].filter(Boolean).join(" / ") || "Standard",
-              sku: detail.sku,
-              imageUrl: detail.imageUrl,
-              pricePaisa: detail.pricePaisa,
-              qty: line.qty,
-            })),
-          },
-          events: {
-            create: {
-              actorId: input.userId,
-              fromStatus: null,
-              toStatus: "pending",
-              note: "Order placed (Cash on Delivery)",
+    for (let attempt = 0; attempt < 20 && !order; attempt += 1) {
+      const publicId = await allocatePublicOrderId(async (candidate) =>
+        Boolean(
+          await db.order.findUnique({
+            where: { publicId: candidate },
+            select: { id: true },
+          }),
+        ),
+      );
+      if (publicId === null) break;
+
+      try {
+        order = await db.$transaction(async (tx) => {
+          const internalNumber = await nextInternalOrderNumber(tx);
+          const created = await tx.order.create({
+            data: {
+              internalNumber,
+              publicId,
+              userId: input.userId,
+              checkoutId: input.checkoutId,
+              paymentMethod: input.paymentMethod,
+              paymentStatus: "unpaid",
+              customerName: address.name,
+              customerEmail: input.address.email ?? null,
+              mobile: address.mobile,
+              addressLine: address.line,
+              city: address.city,
+              province: address.province,
+              note: address.note ?? null,
+              subtotalPaisa: totals.subtotalPaisa,
+              shippingPaisa: totals.shippingPaisa,
+              codFeePaisa: totals.codFeePaisa,
+              totalPaisa: totals.totalPaisa,
+              items: {
+                create: lines.map(({ line, detail }) => ({
+                  variantId: detail.variantId,
+                  productName: detail.productName,
+                  variantLabel: [detail.colour, detail.size].filter(Boolean).join(" / ") || "Standard",
+                  sku: detail.sku,
+                  imageUrl: detail.imageUrl,
+                  pricePaisa: detail.pricePaisa,
+                  qty: line.qty,
+                })),
+              },
+              events: {
+                create: {
+                  actorId: input.userId,
+                  fromStatus: null,
+                  toStatus: "pending",
+                  note: "Order placed (Cash on Delivery)",
+                },
+              },
             },
-          },
-        },
-      });
-      for (const { line } of lines) {
-        await adjustStockTx(tx, line.variantId, -line.qty, "order", input.userId, "Order placement");
+          });
+          for (const { line } of lines) {
+            await adjustStockTx(tx, line.variantId, -line.qty, "order", input.userId, "Order placement");
+          }
+          await tx.stockReservation.updateMany({
+            where: { checkoutId: input.checkoutId, state: "active" },
+            data: { state: "consumed" },
+          });
+          return created;
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          // Two identical submits raced past the replay check: return
+          // the winner. Otherwise this was a random-number collision
+          // and the loop tries another public ID candidate.
+          const winner = await db.order.findUnique({
+            where: { checkoutId: input.checkoutId },
+          });
+          if (winner) return winner;
+          continue;
+        }
+        throw error;
       }
-      await tx.stockReservation.updateMany({
-        where: { checkoutId: input.checkoutId, state: "active" },
-        data: { state: "consumed" },
-      });
-      return created;
-    });
+    }
   } catch (error) {
     await releaseReservations(input.checkoutId).catch(() => undefined);
-    // Two identical submits raced past the replay check: the loser's
-    // create hit the checkoutId unique constraint and rolled back
-    // cleanly — return the winner's order.
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      const winner = await db.order.findUnique({
-        where: { checkoutId: input.checkoutId },
-      });
-      if (winner) return winner;
-    }
     throw error;
+  }
+
+  if (!order) {
+    await releaseReservations(input.checkoutId).catch(() => undefined);
+    throw new AuthError(
+      "UNAVAILABLE",
+      "We could not assign an order ID. Please try placing your order again.",
+    );
   }
 
   // Order received email (FR-NTF-1, audit MAJ-19). A mail failure
@@ -546,7 +621,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
   if (order.customerEmail) {
     try {
       await mailer.sendOrderReceived(order.customerEmail, {
-        number: formatOrderNumber(order.number),
+        publicId: formatPublicOrderId(order),
         totalFormatted: formatPKR(order.totalPaisa),
         itemSummary,
       });
@@ -561,7 +636,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
   // 2026-12-03). The replay paths returned earlier, so a retried
   // submit never notifies twice.
   await notifyAdmins("sendAdminNewOrder", {
-    number: formatOrderNumber(order.number),
+    publicId: formatPublicOrderId(order),
     totalFormatted: formatPKR(order.totalPaisa),
     itemSummary,
     customerName: order.customerName,
@@ -739,7 +814,7 @@ export async function transitionOrder(
     if (to === "canceled") {
       for (const item of fresh.items) {
         if (item.variantId) {
-          await adjustStockTx(tx, item.variantId, item.qty, "release", opts.actorId, `Order ${formatOrderNumber(fresh.number)} canceled`);
+          await adjustStockTx(tx, item.variantId, item.qty, "release", opts.actorId, `Order ${formatPublicOrderId(fresh)} canceled`);
         }
       }
     }
@@ -747,7 +822,7 @@ export async function transitionOrder(
       // Returned goods go back on the shelf (FR-ORD-8/9, final slice).
       for (const item of refundItems) {
         if (item.variantId) {
-          await adjustStockTx(tx, item.variantId, item.qty, "return", opts.actorId, `Order ${formatOrderNumber(fresh.number)} returned and refunded`);
+          await adjustStockTx(tx, item.variantId, item.qty, "return", opts.actorId, `Order ${formatPublicOrderId(fresh)} returned and refunded`);
         }
       }
     }
@@ -769,7 +844,7 @@ export async function transitionOrder(
   // transition commits; a mail failure is logged and never rolls
   // the transition back.
   const emailData: OrderEmailData = {
-    number: formatOrderNumber(updated.number),
+    publicId: formatPublicOrderId(updated),
     totalFormatted: formatPKR(updated.totalPaisa),
     itemSummary,
     customerName: updated.customerName,
@@ -1033,9 +1108,13 @@ export async function listOrdersAdmin(filters: AdminOrderFilters): Promise<Order
   if (filters.city) where.city = { equals: filters.city, mode: "insensitive" };
   if (filters.search) {
     const term = filters.search.trim();
-    const numberMatch = /^GADE-(\d+)$/i.exec(term);
-    where.OR = numberMatch
-      ? [{ number: parseInt(numberMatch[1], 10) }]
+    const searched = parseOrderNumberSearch(term);
+    where.OR = searched
+      ? [
+          searched.kind === "publicId"
+            ? { publicId: searched.publicId }
+            : { internalNumber: searched.internalNumber },
+        ]
       : [
           { customerName: { contains: term, mode: "insensitive" } },
           { mobile: { contains: term } },

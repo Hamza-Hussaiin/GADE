@@ -5,7 +5,7 @@ import { requirePermission } from "@/server/auth/permissions";
 import { getCurrentUser } from "@/server/auth/session";
 import { getBrand } from "@/server/services/brand";
 import * as orders from "@/server/services/orders";
-import { formatOrderNumber } from "@/lib/order-machine";
+import { formatPublicOrderId } from "@/lib/order-machine";
 import { formatPKR } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Packing slip · GADE Admin" };
@@ -31,7 +31,7 @@ export default async function PrintOrderPage({
     <div className="bg-white text-black">
       <section className="border-b-2 border-black pb-6">
         <BrandLogo logoSrc={brand.logoSrc} tone="dark" className="h-10" />
-        <h1 className="mt-6 text-lg font-semibold">Packing slip · {formatOrderNumber(order.number)}</h1>
+        <h1 className="mt-6 text-lg font-semibold">Packing slip · {formatPublicOrderId(order)}</h1>
         <table className="mt-4 w-full text-left text-sm">
           <thead>
             <tr className="border-b border-black">
@@ -64,7 +64,7 @@ export default async function PrintOrderPage({
         <p className="text-base">{order.city}, {order.province}</p>
         <p className="mt-2 text-base">{order.mobile}</p>
         <p className="mt-4 text-sm">
-          {formatOrderNumber(order.number)} · COD {formatPKR(order.totalPaisa)}
+          {formatPublicOrderId(order)} · COD {formatPKR(order.totalPaisa)}
           {order.courier ? ` · ${order.courier} ${order.tracking ?? ""}` : ""}
         </p>
       </section>

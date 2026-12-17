@@ -119,6 +119,11 @@ export default async function AdminProductsPage({
                     <span className="block text-xs text-medium-grey">
                       /shop/{product.slug}
                     </span>
+                    {product.discountPercent > 0 ? (
+                      <span className="mt-1 inline-block bg-light-grey px-1.5 py-0.5 text-[11px] font-semibold text-black">
+                        -{product.discountPercent}% discount
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3">{product.categoryName}</td>
                   <td className="px-4 py-3">{product.variantCount}</td>

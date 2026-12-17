@@ -111,10 +111,9 @@ export default async function ProductPage({
   const initialColour = firstAvailable?.colour ?? colours[0] ?? null;
 
   const activeVariants = product.variants.filter((variant) => variant.isActive);
-  const lowestPricePaisa =
-    activeVariants.length > 0
-      ? Math.min(...activeVariants.map((variant) => variant.pricePaisa))
-      : null;
+  // The social card price is the price customers pay, discount
+  // applied, matching the structured data offers.
+  const lowestPricePaisa = catalog.productPricePaisa(product);
   const inStock = activeVariants.some((variant) => variant.stock > 0);
   const imagesWithAlt = product.images.map((image, index) => ({
     ...image,
@@ -176,6 +175,7 @@ export default async function ProductPage({
         variants={product.variants}
         colours={colours}
         initialColour={initialColour}
+        discountPercent={product.discountPercent}
         showStockCount={canSeeStock}
         header={
           <>

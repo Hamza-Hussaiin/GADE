@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/server/auth/session";
 import { AuthError } from "@/server/auth/permissions";
 import * as orders from "@/server/services/orders";
 import * as payments from "@/server/services/payments";
+import { formatPublicOrderId } from "@/lib/order-machine";
 import type { Address, PaymentMethod } from "@prisma/client";
 
 export interface CheckoutLine {
@@ -127,7 +128,7 @@ export interface PlaceOrderPayload {
 
 export async function placeOrderAction(
   payload: PlaceOrderPayload,
-): Promise<{ ok: true; orderId: string; number: number } | { ok: false; error: string }> {
+): Promise<{ ok: true; orderId: string; publicId: string } | { ok: false; error: string }> {
   try {
     const user = await getCurrentUser();
     const clean = sanitizeCart(payload.items);
@@ -147,7 +148,7 @@ export async function placeOrderAction(
       paymentMethod: payload.paymentMethod,
       saveAddress: payload.saveAddress,
     });
-    return { ok: true, orderId: order.id, number: order.number };
+    return { ok: true, orderId: order.id, publicId: formatPublicOrderId(order) };
   } catch (error) {
     if (error instanceof AuthError) return { ok: false, error: error.message };
     return { ok: false, error: "Something went wrong placing your order. Please try again." };

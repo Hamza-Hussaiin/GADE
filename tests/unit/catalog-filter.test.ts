@@ -24,6 +24,7 @@ function product(
     sizeChartUrl: null,
     videoUrl: null,
     colours: [],
+    discountPercent: 0,
     category: clothing,
     isActive: true,
     createdAt: "2026-11-20T09:00:00.000Z",
@@ -173,6 +174,36 @@ describe("filterProducts", () => {
       "essential-tee",
       "canvas-tote",
     ]);
+  });
+
+  it("filters and sorts by the discounted price customers pay", () => {
+    const discounted = product({
+      name: "Sale Hoodie",
+      slug: "sale-hoodie",
+      discountPercent: 50,
+      variants: [
+        { id: "v6", sku: "SAL-M", size: "M", colour: "Black", pricePaisa: 300000, stock: 4, isActive: true },
+      ],
+    });
+    const withSale = [...all, discounted];
+    // Original PKR 3,000, pays PKR 1,500: inside a 1,600 cap and
+    // cheapest in price order despite the higher list price.
+    expect(slugs(filterProducts(withSale, { maxPrice: 160000 })).sort()).toEqual([
+      "canvas-tote",
+      "sale-hoodie",
+    ]);
+    expect(slugs(filterProducts(withSale, { sort: "price-asc" }))[0]).toBe(
+      "canvas-tote",
+    );
+    expect(
+      slugs(filterProducts(withSale, { sort: "price-asc" })).indexOf(
+        "sale-hoodie",
+      ),
+    ).toBeLessThan(
+      slugs(filterProducts(withSale, { sort: "price-asc" })).indexOf(
+        "essential-tee",
+      ),
+    );
   });
 
   it("combines filters", () => {

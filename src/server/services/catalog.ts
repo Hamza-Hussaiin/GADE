@@ -12,6 +12,7 @@ import type {
   ProductVariant,
 } from "@prisma/client";
 import { getDb } from "@/server/db";
+import { effectivePricePaisa } from "@/lib/money";
 import { logAudit } from "@/server/auth/audit";
 import { AuthError } from "@/server/auth/permissions";
 import type {
@@ -175,6 +176,7 @@ function mapProduct(row: ProductRow): CatalogProduct {
     sizeChartUrl: row.sizeChartUrl,
     videoUrl: row.videoUrl,
     colours: row.colours ?? [],
+    discountPercent: row.discountPercent ?? 0,
     category: {
       id: row.category.id,
       name: row.category.name,
@@ -335,6 +337,8 @@ export async function getVariantDetails(
     size: null,
     colour: null,
     pricePaisa: 0,
+    originalPricePaisa: 0,
+    discountPercent: 0,
     stock: 0,
     imageUrl: null,
     available: false,
@@ -352,7 +356,12 @@ export async function getVariantDetails(
           productSlug: product.slug,
           size: variant.size,
           colour: variant.colour,
-          pricePaisa: variant.pricePaisa,
+          pricePaisa: effectivePricePaisa(
+            variant.pricePaisa,
+            product.discountPercent,
+          ),
+          originalPricePaisa: variant.pricePaisa,
+          discountPercent: product.discountPercent,
           stock: variant.stock,
           imageUrl: product.images[0]?.url ?? null,
           available: product.isActive && variant.isActive,
@@ -374,6 +383,7 @@ export async function getVariantDetails(
           name: true,
           slug: true,
           isActive: true,
+          discountPercent: true,
           images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } },
         },
       },
@@ -389,7 +399,15 @@ export async function getVariantDetails(
         productSlug: variant.product.slug,
         size: variant.size,
         colour: variant.colour,
-        pricePaisa: variant.pricePaisa,
+        // The charged price: variant price after the product
+        // discount. Cart, checkout and order snapshots read this
+        // field, so the discounted amount is what is charged.
+        pricePaisa: effectivePricePaisa(
+          variant.pricePaisa,
+          variant.product.discountPercent,
+        ),
+        originalPricePaisa: variant.pricePaisa,
+        discountPercent: variant.product.discountPercent,
         stock: variant.stock,
         imageUrl: variant.product.images[0]?.url ?? null,
         available: variant.product.isActive && variant.isActive,
@@ -510,6 +528,7 @@ export interface AdminProductRow {
   slug: string;
   categoryName: string;
   variantCount: number;
+  discountPercent: number;
   totalStock: number;
   isActive: boolean;
   imageUrl: string | null;
@@ -524,6 +543,7 @@ export async function listProductsAdmin(): Promise<AdminProductRow[]> {
       slug: product.slug,
       categoryName: product.category.name,
       variantCount: product.variants.length,
+      discountPercent: product.discountPercent,
       totalStock: product.variants.reduce((sum, v) => sum + v.stock, 0),
       isActive: product.isActive,
       imageUrl: product.images[0]?.url ?? null,
@@ -544,6 +564,7 @@ export async function listProductsAdmin(): Promise<AdminProductRow[]> {
       slug: row.slug,
       categoryName: row.category.name,
       variantCount: row.variants.length,
+      discountPercent: row.discountPercent,
       totalStock: row.variants.reduce((sum, v) => sum + v.stock, 0),
       isActive: row.isActive,
       imageUrl: row.images[0]?.url ?? null,
@@ -592,6 +613,7 @@ export async function createProduct(
       careNotes: input.careNotes,
       sizeGuide: input.sizeGuide,
       colours: input.colours,
+      discountPercent: input.discountPercent,
       categoryId: input.categoryId,
       isActive: input.isActive,
       variants: {
@@ -623,6 +645,7 @@ export async function createProduct(
       name: row.name,
       slug: row.slug,
       categoryId: row.categoryId,
+      discountPercent: row.discountPercent,
       variants: row.variants.map((v) => v.sku),
     },
   });
@@ -653,6 +676,7 @@ export async function updateProduct(
       careNotes: input.careNotes,
       sizeGuide: input.sizeGuide,
       colours: input.colours,
+      discountPercent: input.discountPercent,
       categoryId: input.categoryId,
       isActive: input.isActive,
     },
@@ -662,8 +686,18 @@ export async function updateProduct(
     action: "product.update",
     entity: "product",
     entityId: id,
-    oldValue: { name: before.name, slug: before.slug, isActive: before.isActive },
-    newValue: { name: input.name, slug: input.slug, isActive: input.isActive },
+    oldValue: {
+      name: before.name,
+      slug: before.slug,
+      isActive: before.isActive,
+      discountPercent: before.discountPercent,
+    },
+    newValue: {
+      name: input.name,
+      slug: input.slug,
+      isActive: input.isActive,
+      discountPercent: input.discountPercent,
+    },
   });
 }
 

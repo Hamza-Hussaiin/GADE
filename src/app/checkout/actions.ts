@@ -12,7 +12,11 @@ export interface CheckoutLine {
   variantId: string;
   productName: string;
   variantLabel: string;
+  /** Charged unit price, discount applied. */
   pricePaisa: number;
+  /** Unit price before discount, for the struck through display. */
+  originalPricePaisa: number;
+  discountPercent: number;
   qty: number;
   availableQty: number;
   available: boolean;
@@ -67,6 +71,8 @@ export async function loadCheckoutAction(
           productName: d.productName,
           variantLabel: [d.colour, d.size].filter(Boolean).join(" / ") || "Standard",
           pricePaisa: d.pricePaisa,
+          originalPricePaisa: d.originalPricePaisa,
+          discountPercent: d.discountPercent,
           qty: item.qty,
           availableQty: await orders.availableFor(d, checkoutId),
           available: d.available,

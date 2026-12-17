@@ -7,6 +7,7 @@ import type { PaymentMethod } from "@prisma/client";
 import { useCart } from "@/components/cart/use-cart";
 import { formatPKR } from "@/lib/money";
 import { formatOrderNumber } from "@/lib/order-machine";
+import PriceDisplay from "@/components/storefront/PriceDisplay";
 import {
   loadCheckoutAction,
   placeOrderAction,
@@ -242,7 +243,13 @@ export default function CheckoutPage() {
                   {l.productName} <span className="text-medium-grey">({l.variantLabel}) × {l.qty}</span>
                   {!l.available && <span className="block text-xs text-black">No longer available. Please remove it from your cart.</span>}
                 </span>
-                <span>{formatPKR(l.pricePaisa * l.qty)}</span>
+                <span>
+                  <PriceDisplay
+                    originalPaisa={l.originalPricePaisa}
+                    discountPercent={l.discountPercent}
+                    qty={l.qty}
+                  />
+                </span>
               </li>
             ))}
           </ul>

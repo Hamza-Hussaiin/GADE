@@ -109,6 +109,7 @@ function parseProductForm(formData: FormData) {
     sizeGuide: formValue(formData, "sizeGuide"),
     categoryId: formValue(formData, "categoryId"),
     isActive: formData.get("isActive") === "on",
+    discountPercent: formValue(formData, "discountPercent"),
     // One hidden input per colour from the Colours editor; the
     // schema trims, dedupes and caps the list.
     colours: formData

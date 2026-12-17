@@ -24,6 +24,7 @@ const product: CatalogProduct = {
   sizeChartUrl: null,
   videoUrl: null,
   colours: ["Black"],
+  discountPercent: 0,
   category: { id: "category-1", name: "Clothing", slug: "clothing" },
   isActive: true,
   createdAt: "2026-12-01T00:00:00.000Z",
@@ -161,6 +162,20 @@ describe("SEO structured data", () => {
       ratingValue: "4.5",
       reviewCount: 2,
     });
+  });
+
+  it("publishes the discounted sale price in offers and description", () => {
+    const discounted = { ...product, discountPercent: 10 };
+    const data = productJsonLd(discounted, { average: 0, count: 0 });
+    expect(data.offers).toMatchObject({
+      priceCurrency: "PKR",
+      lowPrice: 1980,
+      highPrice: 2160,
+    });
+    expect(data.offers?.offers.map((offer) => offer.price)).toEqual([
+      1980, 2160,
+    ]);
+    expect(productSeoDescription(discounted)).toContain("From PKR 1,980.");
   });
 
   it("builds a four-level breadcrumb on canonical URLs", () => {

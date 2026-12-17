@@ -61,6 +61,33 @@ export default function ProductFields({
         </select>
       </div>
       <div>
+        <label htmlFor={`${idPrefix}-discount`} className={labelClass}>
+          Discount percentage (optional)
+        </label>
+        <input
+          id={`${idPrefix}-discount`}
+          name="discountPercent"
+          type="number"
+          min={0}
+          max={90}
+          step={1}
+          inputMode="numeric"
+          placeholder="0"
+          defaultValue={
+            product && product.discountPercent > 0
+              ? product.discountPercent
+              : ""
+          }
+          className={inputClass}
+        />
+        <p className="mt-1 text-xs text-medium-grey">
+          Whole number from 0 to 90. Customers pay the variant price
+          reduced by this percentage, rounded to the nearest rupee, and
+          the shop shows the sale price with the original struck
+          through. Leave blank or 0 for no discount.
+        </p>
+      </div>
+      <div>
         <label htmlFor={`${idPrefix}-fabric`} className={labelClass}>
           Fabric (optional)
         </label>

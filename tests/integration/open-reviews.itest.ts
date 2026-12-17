@@ -4,6 +4,7 @@ import { getDb } from "@/server/db";
 import { getApprovedReviews } from "@/server/services/catalog";
 import {
   deleteReview,
+  getCardRatings,
   getOwnReview,
   getRatingSummary,
   listReviewsForAdmin,
@@ -335,6 +336,65 @@ describe("open reviews", () => {
     expect(summary?.count).toBe(55);
     expect(summary?.average).toBeCloseTo((30 * 5 + 25 * 1) / 55, 10);
     expect(summary?.distribution).toEqual([30, 0, 0, 0, 25]);
+  });
+
+  it("card ratings aggregate published reviews per product in one map", async () => {
+    const category = await db().category.create({
+      data: { name: "Card Ratings Category", slug: `card-${randomUUID()}` },
+    });
+    const makeProduct = async (name: string) =>
+      db().product.create({
+        data: {
+          name,
+          slug: `card-${randomUUID()}`,
+          description: "Card rating fixture.",
+          categoryId: category.id,
+          isActive: true,
+        },
+      });
+    const unrated = await makeProduct("Card Unrated");
+    const single = await makeProduct("Card Single");
+    const fractional = await makeProduct("Card Fractional");
+    const hiddenOnly = await makeProduct("Card Hidden Only");
+
+    const addReview = async (
+      productId: string,
+      rating: number,
+      status: "approved" | "rejected" | "pending",
+    ) => {
+      const author = await makeCustomer("Card Author");
+      await db().review.create({
+        data: { productId, userId: author.id, rating, body: "Words.", status },
+      });
+    };
+
+    await addReview(single.id, 5, "approved");
+    // 5 + 4 + 4 + 5 = 18 / 4 = 4.5 exactly.
+    for (const rating of [5, 4, 4, 5]) {
+      await addReview(fractional.id, rating, "approved");
+    }
+    await addReview(fractional.id, 1, "rejected");
+    await addReview(fractional.id, 1, "pending");
+    await addReview(hiddenOnly.id, 5, "rejected");
+
+    const ratings = await getCardRatings([
+      unrated.id,
+      single.id,
+      fractional.id,
+      hiddenOnly.id,
+    ]);
+    // No published reviews means no entry, so the card shows nothing.
+    expect(ratings.has(unrated.id)).toBe(false);
+    expect(ratings.has(hiddenOnly.id)).toBe(false);
+    expect(ratings.get(single.id)).toEqual({ count: 1, average: 5 });
+    expect(ratings.get(fractional.id)).toEqual({ count: 4, average: 4.5 });
+
+    // The card average matches the product page summary exactly.
+    const summary = await getRatingSummary(fractional.id);
+    expect(ratings.get(fractional.id)?.average).toBe(summary?.average);
+    expect(ratings.get(fractional.id)?.count).toBe(summary?.count);
+
+    expect((await getCardRatings([])).size).toBe(0);
   });
 
   it("the admin list paginates and counts waiting reviews across all pages", async () => {

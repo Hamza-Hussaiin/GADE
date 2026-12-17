@@ -17,6 +17,7 @@ import {
 import { formatPKR } from "@/lib/money";
 import { useCart } from "@/components/cart/use-cart";
 import { BagIcon, CheckIcon } from "@/components/icons";
+import Stars from "@/components/Stars";
 
 /**
  * Storefront product card with quick add (owner request 2026-11-29,
@@ -30,7 +31,19 @@ import { BagIcon, CheckIcon } from "@/components/icons";
  * - Per colour, picture 1 is the front and picture 2 the back: with a
  *   back picture, hover crossfades to it; front only keeps the zoom.
  */
-export default function ProductCard({ product }: { product: CatalogProduct }) {
+export default function ProductCard({
+  product,
+  rating,
+}: {
+  product: CatalogProduct;
+  /**
+   * Published review average and count (owner request 2026-12-18).
+   * Shown as black stars with the count in brackets below the price.
+   * Absent or zero count renders nothing: no empty stars and no
+   * "no reviews" wording, the card stays exactly as before.
+   */
+  rating?: { average: number; count: number } | null;
+}) {
   const { add } = useCart();
   // The product's declared colours first (the admin's list), then any
   // variant colours — the same list the product page shows.
@@ -183,6 +196,18 @@ export default function ProductCard({ product }: { product: CatalogProduct }) {
         <p className="pt-1.5 text-sm text-charcoal">
           {colourPrice !== null ? formatPKR(colourPrice) : "Unavailable"}
         </p>
+        {rating && rating.count > 0 ? (
+          <p className="flex items-center gap-1.5 pt-1">
+            <Stars
+              rating={rating.average}
+              starClassName="h-3.5 w-3.5"
+              ariaLabel={`Rated ${rating.average.toFixed(1)} out of 5 from ${rating.count} ${rating.count === 1 ? "review" : "reviews"}`}
+            />
+            <span aria-hidden="true" className="text-xs text-medium-grey">
+              ({rating.count})
+            </span>
+          </p>
+        ) : null}
         {colours.length > 1 ? (
           <div className="mt-2">
             <div

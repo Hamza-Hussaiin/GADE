@@ -199,6 +199,50 @@ export async function getRatingSummary(
   return { count, average: count ? sum / count : 0, distribution };
 }
 
+/** Published review average and count for one product card. */
+export interface CardRating {
+  count: number;
+  average: number;
+}
+
+/**
+ * Published review averages for a whole listing of products in ONE
+ * aggregate query (owner request 2026-12-18: average stars and the
+ * review count on shop cards). Only products with at least one
+ * published review appear in the map, so a card with no entry renders
+ * exactly as before, with no rating row at all. Hidden and waiting
+ * reviews never count, matching the product page average.
+ */
+export async function getCardRatings(
+  productIds: string[],
+): Promise<Map<string, CardRating>> {
+  const ratings = new Map<string, CardRating>();
+  const db = getDb();
+  if (!db || productIds.length === 0) return ratings;
+  const groups = await db.review.groupBy({
+    by: ["productId", "rating"],
+    where: { productId: { in: productIds }, status: "approved" },
+    _count: { _all: true },
+  });
+  const totals = new Map<string, { count: number; sum: number }>();
+  for (const group of groups) {
+    if (group.rating < 1 || group.rating > 5) continue;
+    const total = totals.get(group.productId) ?? { count: 0, sum: 0 };
+    total.count += group._count._all;
+    total.sum += group.rating * group._count._all;
+    totals.set(group.productId, total);
+  }
+  for (const [productId, total] of totals) {
+    if (total.count > 0) {
+      ratings.set(productId, {
+        count: total.count,
+        average: total.sum / total.count,
+      });
+    }
+  }
+  return ratings;
+}
+
 /* ----------------------------- admin manage ---------------------------- */
 
 export interface AdminReview extends Review {

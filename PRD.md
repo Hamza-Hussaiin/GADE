@@ -154,7 +154,7 @@ GADE is a minimalist, monochrome e-commerce brand for the Pakistani market. Tagl
 
 | ID | Requirement | Acceptance criteria |
 |---|---|---|
-| FR-ORD-1 | Order numbers MUST be human-readable and unique (for example `GADE-000123`). | Shown to customer and admin. |
+| FR-ORD-1 | Every order MUST have a sequential Internal Order Number shown only in admin, and a Public Order ID shown to the customer. New Public Order IDs are `GADE-` plus six random unambiguous characters, at least three of them letters. Orders placed before 2026-12-18 keep their existing `GADE-000009` style Public Order ID. | Admin shows both identifiers, clearly labelled; admin search accepts public ID, internal number and legacy format. |
 | FR-ORD-2 | Order lines MUST snapshot product name, variant, price and image at purchase time. | Later product edits do not change past orders. |
 | FR-ORD-3 | Order status transitions MUST follow the state machine (section 6). | Illegal transition returns an error and is logged. |
 | FR-ORD-4 | Payment status MUST be tracked separately from order status. | Both shown on admin order page. |

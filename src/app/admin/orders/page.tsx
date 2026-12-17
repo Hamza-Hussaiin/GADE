@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePermission } from "@/server/auth/permissions";
 import { getCurrentUser } from "@/server/auth/session";
 import * as orders from "@/server/services/orders";
-import { formatOrderNumber, ORDER_STATUSES, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/order-machine";
+import { formatInternalOrderNumber, formatPublicOrderId, ORDER_STATUSES, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/order-machine";
 import { formatPKR } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Orders · GADE Admin" };
@@ -31,7 +31,7 @@ export default async function AdminOrdersPage({
     <div>
       <h1 className="text-xl font-semibold text-black">Orders</h1>
       <form method="get" className="mt-5 flex flex-wrap gap-2">
-        <input name="q" defaultValue={sp.q ?? ""} placeholder="Search number, name, phone" className={inputClass} />
+        <input name="q" defaultValue={sp.q ?? ""} placeholder="Search order ID, internal number, name, phone" className={inputClass} />
         <input name="city" defaultValue={sp.city ?? ""} placeholder="City" className={inputClass} />
         <select name="status" defaultValue={sp.status ?? ""} className={inputClass}>
           <option value="">All statuses</option>
@@ -70,7 +70,10 @@ export default async function AdminOrdersPage({
                 <tr key={order.id} className="hover:bg-light-grey">
                   <td className="px-4 py-3">
                     <Link href={`/admin/orders/${order.id}`} className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
-                      {formatOrderNumber(order.number)}
+                      {formatPublicOrderId(order)}
+                      <span className="block text-xs font-normal text-medium-grey">
+                        Internal {formatInternalOrderNumber(order.internalNumber)}
+                      </span>
                     </Link>
                   </td>
                   <td className="px-4 py-3">{order.customerName}<span className="block text-xs text-medium-grey">{order.mobile}</span></td>

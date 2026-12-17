@@ -123,11 +123,73 @@ export function customerCanCancel(status: OrderStatusValue): boolean {
   return status === "pending" || status === "confirmed";
 }
 
-/** Human-readable order number (FR-ORD-1): GADE-000123. */
-export function formatOrderNumber(number: number): string {
-  return `GADE-${String(number).padStart(6, "0")}`;
+export const PUBLIC_ORDER_ID_CHARSET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export const PUBLIC_ORDER_ID_PATTERN = /^GADE-[A-HJ-KM-NP-Z2-9]{6}$/;
+
+export interface OrderIdentifiers {
+  internalNumber: number;
+  publicId: string | null;
 }
 
+/**
+ * Two order identifiers (FR-ORD-1, owner revision 2026-12-18):
+ *
+ * - Internal Order Number: the sequential order count, shown only
+ *   in admin and labelled as internal.
+ * - Public Order ID: GADE- plus six random characters for new
+ *   orders, shown to the customer everywhere. The character set
+ *   excludes 0, O, 1, I and L so it can be read aloud safely,
+ * and at least three of its six characters are always letters.
+ *
+ * Orders placed before the change have no stored public ID. Their
+ * public ID remains the GADE-000009 style number customers already
+ * received, derived from the same internal sequence value.
+ */
+export function formatInternalOrderNumber(internalNumber: number): string {
+  return String(internalNumber).padStart(6, "0");
+}
+
+export function formatPublicOrderId(order: OrderIdentifiers): string {
+  return order.publicId ?? `GADE-${formatInternalOrderNumber(order.internalNumber)}`;
+}
+
+export type OrderNumberSearch =
+  | { kind: "publicId"; publicId: string }
+  | { kind: "internalNumber"; internalNumber: number };
+
+/**
+ * Parse an admin order search term. Accepts a full public ID
+ * (GADE-7K4P9X), its six character suffix, an internal number
+ * (000010 or 10), and the legacy format (GADE-000009). Returns null
+ * for ordinary name and phone searches.
+ */
+export function parseOrderNumberSearch(term: string): OrderNumberSearch | null {
+  const clean = term.trim().toUpperCase();
+  if (PUBLIC_ORDER_ID_PATTERN.test(clean)) {
+    return { kind: "publicId", publicId: clean };
+  }
+  if (
+    /^[A-HJ-KM-NP-Z2-9]{6}$/.test(clean) &&
+    /[A-Z]/.test(clean) &&
+    /\d/.test(clean)
+  ) {
+    return { kind: "publicId", publicId: `GADE-${clean}` };
+  }
+  const legacy = /^GADE[-\s]?(\d+)$/.exec(clean);
+  if (legacy) {
+    return {
+      kind: "internalNumber",
+      internalNumber: Number.parseInt(legacy[1], 10),
+    };
+  }
+  if (/^\d+$/.test(clean)) {
+    return {
+      kind: "internalNumber",
+      internalNumber: Number.parseInt(clean, 10),
+    };
+  }
+  return null;
+}
 export const ORDER_STATUS_LABELS: Record<OrderStatusValue, string> = {
   pending: "Pending",
   confirmed: "Confirmed",

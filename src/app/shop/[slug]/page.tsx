@@ -87,6 +87,9 @@ export default async function ProductPage({
   const summary =
     ratingSummary ??
     reviewsService.summarizeRatings(reviews.map((r) => r.rating));
+  const relatedRatings = await reviewsService.getCardRatings(
+    related.map((item) => item.id),
+  );
   const currentUser = await getCurrentUser();
   // Exact stock counts are for admins and assigned staff only (owner
   // request, 2026-12-04); everyone else sees plain availability.
@@ -257,10 +260,7 @@ export default async function ProductPage({
                 {summary.average.toFixed(1)}
               </p>
               <div className="mt-1.5">
-                <Stars
-                  rating={Math.round(summary.average)}
-                  starClassName="h-5 w-5"
-                />
+                <Stars rating={summary.average} starClassName="h-5 w-5" />
               </div>
               <p className="mt-1 text-xs text-medium-grey">
                 {summary.count} review{summary.count === 1 ? "" : "s"}
@@ -387,7 +387,10 @@ export default async function ProductPage({
           <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-4 lg:grid-cols-4">
             {related.map((item) => (
               <li key={item.id}>
-                <ProductCard product={item} />
+                <ProductCard
+                  product={item}
+                  rating={relatedRatings.get(item.id) ?? null}
+                />
               </li>
             ))}
           </ul>

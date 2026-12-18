@@ -9,9 +9,8 @@ import * as reviewsService from "@/server/services/reviews";
 import {
   formatInternalOrderNumber,
   formatPublicOrderId,
-  ORDER_STATUS_LABELS,
-  type OrderStatusValue,
 } from "@/lib/order-machine";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { formatPKR } from "@/lib/money";
 import {
   BagIcon,
@@ -26,7 +25,14 @@ import {
   TruckIcon,
   UsersIcon,
 } from "@/components/icons";
-import { cardClass, eyebrowClass, headingClass } from "@/components/forms";
+import {
+  badgeOutlineClass,
+  badgeSolidClass,
+  cardClass,
+  eyebrowClass,
+  headingClass,
+  pageIntroClass,
+} from "@/components/forms";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -179,7 +185,7 @@ export default async function AdminDashboardPage() {
     <div>
       <p className={eyebrowClass}>GADE · Admin</p>
       <h1 className={`${headingClass} mt-2`}>Dashboard</h1>
-      <p className="mt-2 text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         Signed in as {user.name} ({user.email}) ·{" "}
         {user.role === "super_admin" ? "Super Admin" : "Staff"}.
       </p>
@@ -207,7 +213,7 @@ export default async function AdminDashboardPage() {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         {permissions["orders.view"] ? (
-          <section className={`${cardClass} min-w-0`} aria-label="Recent orders">
+          <section className="min-w-0 border border-charcoal/15 bg-white p-5" aria-label="Recent orders">
             <div className="flex items-center justify-between">
               <h2 className="text-[11px] font-semibold tracking-[0.25em] text-black uppercase">
                 Recent orders
@@ -233,19 +239,24 @@ export default async function AdminDashboardPage() {
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-black">
-                          {formatPublicOrderId(order)} · Internal {formatInternalOrderNumber(order.internalNumber)} · {order.customerName}
+                          {formatPublicOrderId(order)}
+                          <span className="font-normal text-medium-grey">
+                            {" "}· {order.customerName}
+                          </span>
                         </span>
                         <span className="block text-xs text-medium-grey">
-                          {order.createdAt.toLocaleDateString("en-PK", {
+                          Internal {formatInternalOrderNumber(order.internalNumber)} ·{" "}
+                          {order.createdAt.toLocaleDateString("en-GB", {
                             timeZone: "Asia/Karachi",
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
                           })}
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-3">
-                        <span className="border border-charcoal/25 px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase">
-                          {ORDER_STATUS_LABELS[order.status as OrderStatusValue]}
-                        </span>
-                        <span className="text-sm font-semibold text-black">
+                        <StatusBadge status={order.status} />
+                        <span className="text-sm font-semibold whitespace-nowrap text-black">
                           {formatPKR(order.totalPaisa)}
                         </span>
                       </span>
@@ -258,7 +269,7 @@ export default async function AdminDashboardPage() {
         ) : null}
 
         {permissions["inventory.manage"] ? (
-          <section className={`${cardClass} min-w-0`} aria-label="Low stock">
+          <section className="min-w-0 border border-charcoal/15 bg-white p-5" aria-label="Low stock">
             <div className="flex items-center justify-between">
               <h2 className="text-[11px] font-semibold tracking-[0.25em] text-black uppercase">
                 Low stock
@@ -289,11 +300,7 @@ export default async function AdminDashboardPage() {
                         <span className="block text-xs text-medium-grey">{item.label}</span>
                       </span>
                       <span
-                        className={
-                          item.stock === 0
-                            ? "shrink-0 bg-black px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-white uppercase"
-                            : "shrink-0 border border-charcoal/25 px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase"
-                        }
+                        className={`shrink-0 ${item.stock === 0 ? badgeSolidClass : badgeOutlineClass}`}
                       >
                         {item.stock === 0 ? "Out of stock" : `${item.stock} left`}
                       </span>

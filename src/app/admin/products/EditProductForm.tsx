@@ -8,6 +8,7 @@ import {
   inputClass,
   labelClass,
   secondaryButtonClass,
+  sectionTitleClass,
 } from "@/components/forms";
 import { formatPKR } from "@/lib/money";
 import ProductColours from "./ProductColours";
@@ -117,7 +118,7 @@ export default function EditProductForm({
       <input type="hidden" name="id" value={productId} />
 
       <section className={cardClass} aria-label="Product details">
-        <h2 className="text-lg font-semibold text-black">Details</h2>
+        <h2 className={sectionTitleClass}>Details</h2>
         <div className="mt-4">{children}</div>
         <div className="mt-6 border-t border-charcoal/15 pt-5">
           <ProductColours initial={initialColours} onChange={setColours} />
@@ -129,7 +130,7 @@ export default function EditProductForm({
       </section>
 
       <section className={cardClass} aria-label="Variants">
-        <h2 className="text-lg font-semibold text-black">Variants</h2>
+        <h2 className={sectionTitleClass}>Variants</h2>
         <p className="mt-1 text-sm text-medium-grey">
           Edit any row here, add new variants with the button below,
           then press Save product at the end of the page. One save

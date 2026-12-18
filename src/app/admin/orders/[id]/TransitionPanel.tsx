@@ -4,6 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { OrderStatus } from "@prisma/client";
 import { transitionAction } from "../actions";
+import ConfirmPanel from "@/components/admin/ConfirmPanel";
+import {
+  buttonClass,
+  formErrorClass,
+  inputClass,
+  secondaryButtonClass,
+  pageIntroClass,
+} from "@/components/forms";
 
 export interface TransitionOption {
   to: OrderStatus;
@@ -46,9 +54,9 @@ export default function TransitionPanel({
 
   if (options.length === 0 && corrections.length === 0) {
     return (
-      <section className="border border-charcoal/30 p-4">
-        <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Status</h2>
-        <p className="mt-2 text-sm text-medium-grey">No further actions available for your permissions.</p>
+      <section className="border border-charcoal/15 bg-white p-5">
+        <h2 className="text-[11px] font-bold tracking-[0.18em] text-black uppercase">Status</h2>
+        <p className={pageIntroClass}>No further actions available for your permissions.</p>
       </section>
     );
   }
@@ -69,13 +77,10 @@ export default function TransitionPanel({
     else router.refresh();
   }
 
-  const inputClass =
-    "w-full border border-charcoal/40 bg-white px-3 py-2 text-sm text-charcoal focus:border-black focus:outline-none";
-
   return (
-    <section className="border border-charcoal/30 p-4">
-      <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Move order to</h2>
-      {error && <p className="mt-2 text-sm text-black">{error}</p>}
+    <section className="border border-charcoal/15 bg-white p-5">
+      <h2 className="text-[11px] font-bold tracking-[0.18em] text-black uppercase">Move order to</h2>
+      {error && <p className={`${formErrorClass} mt-3`} role="alert">{error}</p>}
       {needsShipping && (
         <div className="mt-3 space-y-2">
           <input value={courier} onChange={(e) => setCourier(e.target.value)} placeholder="Courier (e.g. TCS, Leopards)" className={inputClass} />
@@ -89,7 +94,7 @@ export default function TransitionPanel({
             type="button"
             disabled={busy || pending !== null}
             onClick={() => setPending({ ...option, correction: false })}
-            className="bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
+            className={`${buttonClass} w-full`}
           >
             {option.label}
           </button>
@@ -97,51 +102,59 @@ export default function TransitionPanel({
       </div>
 
       {pending && (
-        <div className="mt-4 border border-black bg-white p-4" role="dialog" aria-label="Confirm status change">
-          <h3 className="text-sm font-semibold text-black">Confirm status change</h3>
-          {pending.correction ? (
-            <p className="mt-2 text-sm text-charcoal">
-              Step this order back to {pending.label}? This is an internal
-              correction. The customer will not be emailed.
-            </p>
-          ) : (
-            <p className="mt-2 text-sm text-charcoal">
-              Move this order to {pending.label}? The customer will be emailed
-              about this change
-              {pending.to === "canceled"
-                ? " and the team will be notified."
-                : "."}
-            </p>
-          )}
-          {pending.needsShipping && courier.trim() && tracking.trim() && (
-            <p className="mt-2 text-sm text-charcoal">
-              Courier: {courier.trim()} · Tracking: {tracking.trim()}
-            </p>
-          )}
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void run(pending)}
-              className="bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
-            >
-              Confirm
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setPending(null)}
-              className="border border-black px-4 py-2 text-sm text-black disabled:opacity-50"
-            >
-              Cancel
-            </button>
-          </div>
+        <div className="mt-4">
+          <ConfirmPanel
+            title="Confirm status change"
+            subject={pending.label}
+            role="dialog"
+            ariaLabel="Confirm status change"
+            actions={
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setPending(null)}
+                  className={secondaryButtonClass}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void run(pending)}
+                  className={buttonClass}
+                >
+                  Confirm
+                </button>
+              </>
+            }
+          >
+            {pending.correction ? (
+              <p>
+                Step this order back to {pending.label}? This is an
+                internal correction. The customer will not be emailed.
+              </p>
+            ) : (
+              <p>
+                Move this order to {pending.label}? The customer will
+                be emailed about this change
+                {pending.to === "canceled"
+                  ? " and the team will be notified."
+                  : "."}
+              </p>
+            )}
+            {pending.needsShipping && courier.trim() && tracking.trim() && (
+              <p className="mt-2">
+                Courier: {courier.trim()} · Tracking: {tracking.trim()}
+              </p>
+            )}
+          </ConfirmPanel>
         </div>
       )}
 
       {corrections.length > 0 && (
         <div className="mt-6">
-          <h3 className="text-sm font-semibold tracking-wide text-black uppercase">Correct a mistake</h3>
+          <h3 className="text-[11px] font-bold tracking-[0.18em] text-black uppercase">Correct a mistake</h3>
           <p className="mt-1 text-sm text-medium-grey">
             Step the order one status back. No email is sent.
           </p>
@@ -152,7 +165,7 @@ export default function TransitionPanel({
                 type="button"
                 disabled={busy || pending !== null}
                 onClick={() => setPending({ ...option, correction: true })}
-                className="border border-black px-4 py-2 text-sm text-black disabled:opacity-50"
+                className={`${secondaryButtonClass} w-full`}
               >
                 Step back to {option.label}
               </button>

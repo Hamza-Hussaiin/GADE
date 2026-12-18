@@ -13,6 +13,8 @@ import {
   inputClass,
   labelClass,
   secondaryButtonClass,
+  sectionTitleClass,
+  pageIntroClass,
 } from "@/components/forms";
 import SavedNotice from "@/components/SavedNotice";
 import ProductFields from "../ProductFields";
@@ -101,7 +103,7 @@ export default async function AdminEditProductPage({
   return (
     <div>
       <h1 className={headingClass}>{product.name}</h1>
-      <p className="mt-2 text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         <Link href="/admin/products" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
           Back to products
         </Link>{" "}
@@ -136,7 +138,7 @@ export default async function AdminEditProductPage({
       </EditProductForm>
 
       <section className={`${cardClass} mt-8`} aria-label="Images">
-        <h2 className="text-lg font-semibold text-black">
+        <h2 className={sectionTitleClass}>
             Images · {product.images.length}
           </h2>
           <p className="mt-1 text-sm text-medium-grey">
@@ -284,8 +286,8 @@ export default async function AdminEditProductPage({
       </section>
 
       <section className={`${cardClass} mt-8`} aria-label="Size chart">
-        <h2 className="text-lg font-semibold text-black">Size chart</h2>
-        <p className="mt-2 text-sm text-medium-grey">
+        <h2 className={sectionTitleClass}>Size chart</h2>
+        <p className={pageIntroClass}>
           One size chart picture for this product. Customers see it on
           the product page, in the Size chart section under the size
           guide. PNG, JPEG or WebP, maximum 5 MB.
@@ -337,8 +339,8 @@ export default async function AdminEditProductPage({
       </section>
 
       <section className={`${cardClass} mt-8`} aria-label="Product video">
-        <h2 className="text-lg font-semibold text-black">Product video</h2>
-        <p className="mt-2 text-sm text-medium-grey">
+        <h2 className={sectionTitleClass}>Product video</h2>
+        <p className={pageIntroClass}>
           One video for this product. Customers see it in the photo
           gallery on the product page, after the pictures, and can
           play it there. MP4, WebM or MOV.
@@ -370,7 +372,7 @@ export default async function AdminEditProductPage({
       </section>
 
       <section className={`${cardClass} mt-8`} aria-label="Save changes">
-        <h2 className="text-lg font-semibold text-black">Save changes</h2>
+        <h2 className={sectionTitleClass}>Save changes</h2>
         <p className="mt-1 text-sm text-medium-grey">
           This button saves the Details, Colours and Variants sections
           above, all together. Picture, size chart and video changes

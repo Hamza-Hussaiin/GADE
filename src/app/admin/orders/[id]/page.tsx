@@ -9,6 +9,8 @@ import {
   formatInternalOrderNumber,
   formatPublicOrderId,
   nextStatuses,
+  paymentMethodLabel,
+  paymentStatusLabel,
   ORDER_STATUS_LABELS,
   stepBackStatuses,
   type OrderStatusValue,
@@ -17,6 +19,19 @@ import { formatPKR } from "@/lib/money";
 import { toWaMe } from "@/lib/pk";
 import TransitionPanel from "./TransitionPanel";
 import ReturnPanel from "./ReturnPanel";
+import StatusBadge from "@/components/admin/StatusBadge";
+import {
+  headingClass,
+  pageIntroClass,
+  secondaryButtonClass,
+  sectionTitleClass,
+  tableClass,
+  tableHeadRowClass,
+  tableRowClass,
+  tableWrapClass,
+  tdClass,
+  thClass,
+} from "@/components/forms";
 
 export const metadata: Metadata = { title: "Order · GADE Admin" };
 
@@ -53,69 +68,105 @@ export default async function AdminOrderPage({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-black">{formatPublicOrderId(order)}</h1>
+        <h1 className={headingClass}>{formatPublicOrderId(order)}</h1>
         <div className="flex gap-2">
           {wa && (
             <a
               href={`https://wa.me/${wa}?text=${waText}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="border border-black px-4 py-2 text-sm text-black"
+              className={secondaryButtonClass}
             >
               WhatsApp customer
             </a>
           )}
-          <Link href={`/admin/orders/${order.id}/print`} className="border border-black px-4 py-2 text-sm text-black">
+          <Link href={`/admin/orders/${order.id}/print`} className={secondaryButtonClass}>
             Packing slip / label
           </Link>
         </div>
       </div>
-      <p className="mt-2 text-sm text-medium-grey">
-        Internal order number {formatInternalOrderNumber(order.internalNumber)} · {ORDER_STATUS_LABELS[status]} · Payment: {order.paymentMethod === "cod" ? "Cash on Delivery" : order.paymentMethod} ({order.paymentStatus})
-        {brand.email ? ` · Store: ${brand.email}` : ""}
+      <p className={`${pageIntroClass} flex flex-wrap items-center gap-x-3 gap-y-2`}>
+        <span>
+          Internal order number {formatInternalOrderNumber(order.internalNumber)}
+        </span>
+        <StatusBadge status={status} />
+        <span>
+          {paymentMethodLabel(order.paymentMethod)} ·{" "}
+          {paymentStatusLabel(order.paymentStatus)}
+        </span>
+        {brand.email ? <span>Store: {brand.email}</span> : null}
       </p>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_340px]">
         <div>
-          <div className="overflow-x-auto border border-charcoal/30">
-            <table className="w-full text-left text-sm text-charcoal">
-              <thead className="bg-light-grey text-xs tracking-wide uppercase">
-                <tr><th className="px-4 py-3">Item</th><th className="px-4 py-3">SKU</th><th className="px-4 py-3">Qty</th><th className="px-4 py-3">Price</th></tr>
+          <div className={tableWrapClass}>
+            <table className={`${tableClass} min-w-[520px]`}>
+              <thead>
+                <tr className={tableHeadRowClass}>
+                  <th className={thClass}>Item</th>
+                  <th className={thClass}>SKU</th>
+                  <th className={`${thClass} text-right`}>Qty</th>
+                  <th className={`${thClass} text-right`}>Price</th>
+                </tr>
               </thead>
-              <tbody className="divide-y divide-charcoal/20">
+              <tbody>
                 {order.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="px-4 py-3">{item.productName}<span className="block text-xs text-medium-grey">{item.variantLabel}</span></td>
-                    <td className="px-4 py-3">{item.sku}</td>
-                    <td className="px-4 py-3">{item.qty}</td>
-                    <td className="px-4 py-3">{formatPKR(item.pricePaisa * item.qty)}</td>
+                  <tr key={item.id} className={tableRowClass}>
+                    <td className={tdClass}>
+                      <span className="font-medium text-black">{item.productName}</span>
+                      <span className="block text-xs text-medium-grey">{item.variantLabel}</span>
+                    </td>
+                    <td className={`${tdClass} whitespace-nowrap text-charcoal`}>{item.sku}</td>
+                    <td className={`${tdClass} text-right text-charcoal`}>{item.qty}</td>
+                    <td className={`${tdClass} text-right font-semibold whitespace-nowrap text-black`}>
+                      {formatPKR(item.pricePaisa * item.qty)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <dl className="mt-4 max-w-sm space-y-1 text-sm text-charcoal">
+          <dl className="mt-5 max-w-sm space-y-2 border border-charcoal/15 bg-white p-5 text-sm text-charcoal">
             <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatPKR(order.subtotalPaisa)}</dd></div>
             <div className="flex justify-between"><dt>Delivery</dt><dd>{formatPKR(order.shippingPaisa)}</dd></div>
             {order.codFeePaisa > 0 && <div className="flex justify-between"><dt>COD fee</dt><dd>{formatPKR(order.codFeePaisa)}</dd></div>}
-            <div className="flex justify-between font-semibold text-black"><dt>Total (collect on delivery)</dt><dd>{formatPKR(order.totalPaisa)}</dd></div>
+            <div className="flex justify-between border-t border-charcoal/15 pt-2 font-bold text-black"><dt>Total (collect on delivery)</dt><dd>{formatPKR(order.totalPaisa)}</dd></div>
           </dl>
 
-          <h2 className="mt-8 text-sm font-semibold tracking-wide text-black uppercase">History</h2>
-          <ul className="mt-3 space-y-2 text-sm text-medium-grey">
-            {order.events.map((event) => (
-              <li key={event.id}>
-                {event.createdAt.toLocaleString("en-PK", { timeZone: "Asia/Karachi" })} ·{" "}
-                {ORDER_STATUS_LABELS[event.toStatus as OrderStatusValue]}
-                {event.note ? ` · ${event.note}` : ""}
-              </li>
-            ))}
-          </ul>
+          <h2 className={`${sectionTitleClass} mt-10`}>History</h2>
+          {order.events.length === 0 ? (
+            <p className="mt-3 text-sm text-medium-grey">
+              No status changes recorded yet.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-0 border border-charcoal/15 bg-white px-5 py-2 text-sm">
+              {order.events.map((event) => (
+                <li
+                  key={event.id}
+                  className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-charcoal/10 py-3 last:border-b-0"
+                >
+                  <span className="font-semibold text-black">
+                    {ORDER_STATUS_LABELS[event.toStatus as OrderStatusValue]}
+                  </span>
+                  <span className="text-xs whitespace-nowrap text-medium-grey">
+                    {event.createdAt.toLocaleString("en-GB", {
+                      timeZone: "Asia/Karachi",
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </span>
+                  {event.note ? (
+                    <span className="w-full text-charcoal">{event.note}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <aside className="space-y-6">
-          <section className="border border-charcoal/30 p-4">
-            <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Customer</h2>
+          <section className="border border-charcoal/15 bg-white p-5">
+            <h2 className="text-[11px] font-bold tracking-[0.18em] text-black uppercase">Customer</h2>
             <p className="mt-2 text-sm leading-6 text-charcoal">
               {order.customerName}
               <br />{order.mobile}

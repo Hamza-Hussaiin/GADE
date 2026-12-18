@@ -12,6 +12,8 @@ import {
   inputClass,
   labelClass,
   secondaryButtonClass,
+  sectionTitleClass,
+  pageIntroClass,
 } from "@/components/forms";
 import SavedNotice from "@/components/SavedNotice";
 import {
@@ -75,7 +77,7 @@ export default async function AdminBrandPage({
   return (
     <div>
       <h1 className={headingClass}>Brand settings</h1>
-      <p className="mt-2 text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         One logo upload updates the header, footer, login and admin
         everywhere. The last {brandService.LOGO_VERSIONS_KEPT} logo
         versions are kept for rollback. Every change is audit-logged.
@@ -89,7 +91,7 @@ export default async function AdminBrandPage({
       ) : null}
 
       <section className={`${cardClass} mt-8`} aria-label="Logo">
-        <h2 className="text-lg font-semibold text-black">Logo</h2>
+        <h2 className={sectionTitleClass}>Logo</h2>
         <div className="mt-4 border border-charcoal/20 bg-light-grey p-4">
           <BrandLogo logoSrc={brand.logoSrc} tone="dark" className="h-12" />
           <p className="mt-2 text-xs text-medium-grey">
@@ -166,8 +168,8 @@ export default async function AdminBrandPage({
       </section>
 
       <section className={`${cardClass} mt-8`} aria-label="Home page banner">
-        <h2 className="text-lg font-semibold text-black">Home page banner</h2>
-        <p className="mt-2 text-sm text-medium-grey">
+        <h2 className={sectionTitleClass}>Home page banner</h2>
+        <p className={pageIntroClass}>
           The big banner at the top of the home page: the paragraph
           under the heading, and the photograph beside it. Change
           either one here and the home page updates. Clearing the text
@@ -245,8 +247,8 @@ export default async function AdminBrandPage({
       </section>
 
       <section className={`${cardClass} mt-8`} aria-label="Home page video">
-        <h2 className="text-lg font-semibold text-black">Home page video</h2>
-        <p className="mt-2 text-sm text-medium-grey">
+        <h2 className={sectionTitleClass}>Home page video</h2>
+        <p className={pageIntroClass}>
           One video for the home page, shown under the main banner. It
           plays silently on a loop. With no video uploaded, the home
           page looks exactly as it does now; removing the video brings
@@ -277,7 +279,7 @@ export default async function AdminBrandPage({
       </section>
 
       <section className={`${cardClass} mt-8`} aria-label="Contact and phase">
-        <h2 className="text-lg font-semibold text-black">
+        <h2 className={sectionTitleClass}>
           Contact channels &amp; site phase
         </h2>
         <form

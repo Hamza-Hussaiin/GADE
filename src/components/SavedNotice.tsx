@@ -30,7 +30,7 @@ export default function SavedNotice({
       <span>{text}</span>
       <style>{`
         .saved-notice { animation: saved-notice-in 220ms ease-out both; }
-        .saved-notice-badge { animation: saved-notice-pop 300ms cubic-bezier(0.2, 0.9, 0.3, 1.35) 70ms both; }
+        .saved-notice-badge { animation: saved-notice-pop 240ms cubic-bezier(0.2, 0.9, 0.3, 1.35) 70ms both; }
         @keyframes saved-notice-in {
           from { opacity: 0; transform: translateY(-4px); }
           to { opacity: 1; transform: translateY(0); }

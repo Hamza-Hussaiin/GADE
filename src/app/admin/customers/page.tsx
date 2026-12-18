@@ -9,6 +9,10 @@ import {
   formErrorClass,
   headingClass,
   labelClass,
+  sectionTitleClass,
+  pageIntroClass,
+  badgeMutedClass,
+  badgeOutlineClass,
 } from "@/components/forms";
 import SavedNotice from "@/components/SavedNotice";
 import DeleteAccountButton from "@/components/admin/DeleteAccountButton";
@@ -41,8 +45,11 @@ function CustomerRow({
     <article className={cardClass}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-base font-semibold text-black">{customer.name}</h3>
-        <p className="text-xs tracking-wide text-medium-grey uppercase">
-          Customer · {customer.status}
+        <p className="flex items-center gap-2">
+          <span className={badgeOutlineClass}>Customer</span>
+          <span className={customer.status === "active" ? badgeOutlineClass : badgeMutedClass}>
+            {customer.status}
+          </span>
         </p>
       </div>
       <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
@@ -107,7 +114,7 @@ export default async function AdminCustomersPage({
   return (
     <div>
       <h1 className={headingClass}>Customers</h1>
-      <p className="mt-2 text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         Customer accounts registered on the store. A Super Admin can
         permanently delete an account that has no orders, which frees
         its email to register again. Every deletion is written to the
@@ -122,7 +129,7 @@ export default async function AdminCustomersPage({
       ) : null}
 
       <section className="mt-8 flex flex-col gap-4" aria-label="Customer accounts">
-        <h2 className="text-lg font-semibold text-black">
+        <h2 className={sectionTitleClass}>
           Customers ({customers.length})
         </h2>
         {customers.length === 0 ? (

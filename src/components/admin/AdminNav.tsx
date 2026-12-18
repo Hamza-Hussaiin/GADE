@@ -68,7 +68,7 @@ export default function AdminNav({
 
   return (
     <nav aria-label="Admin">
-      <ul className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-col lg:overflow-visible lg:px-3 lg:py-4">
+      <ul className="scrollbar-dark flex gap-1 overflow-x-auto px-3 py-3 lg:flex-col lg:overflow-visible lg:px-3 lg:py-4">
         {items.map((item) => {
           const Icon = ICONS[item.icon];
           const active = isActive(item.href);
@@ -79,8 +79,8 @@ export default function AdminNav({
                 aria-current={active ? "page" : undefined}
                 className={
                   active
-                    ? "flex items-center gap-3 bg-white px-3.5 py-2.5 text-[13px] font-semibold tracking-wide text-black uppercase transition-colors duration-200"
-                    : "flex items-center gap-3 px-3.5 py-2.5 text-[13px] font-medium tracking-wide text-light-grey uppercase transition-colors duration-200 hover:bg-white/10 hover:text-white"
+                    ? "flex items-center gap-3 bg-white px-3.5 py-2.5 text-[13px] font-semibold tracking-wide whitespace-nowrap text-black uppercase transition-colors duration-200"
+                    : "flex items-center gap-3 px-3.5 py-2.5 text-[13px] font-medium tracking-wide whitespace-nowrap text-light-grey uppercase transition-colors duration-200 hover:bg-white/10 hover:text-white focus-visible:bg-white/10 focus-visible:text-white"
                 }
               >
                 <Icon className="h-4.5 w-4.5 shrink-0" />

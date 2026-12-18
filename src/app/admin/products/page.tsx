@@ -4,11 +4,22 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/session";
 import { hasPermission } from "@/server/auth/permissions";
 import * as catalog from "@/server/services/catalog";
-import { formatPKR } from "@/lib/money";
 import {
+  badgeMutedClass,
+  badgeSolidClass,
   buttonClass,
+  emptyStateClass,
   formErrorClass,
   headingClass,
+  pageIntroClass,
+  smallButtonClass,
+  smallSecondaryButtonClass,
+  tableClass,
+  tableHeadRowClass,
+  tableRowClass,
+  tableWrapClass,
+  tdClass,
+  thClass,
 } from "@/components/forms";
 import SavedNotice from "@/components/SavedNotice";
 import Image from "next/image";
@@ -58,7 +69,7 @@ export default async function AdminProductsPage({
           New product
         </Link>
       </div>
-      <p className="mt-2 text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         Stock changes only happen on the Inventory page, never by
         editing a product. Every change is audit-logged.
       </p>
@@ -71,28 +82,27 @@ export default async function AdminProductsPage({
       ) : null}
 
       {products.length === 0 ? (
-        <p className="mt-8 text-sm text-medium-grey">
-          No products yet. Create the first one. Saving needs a
-          connected database.
+        <p className={`${emptyStateClass} mt-8`}>
+          No products yet. Create the first one to start selling.
         </p>
       ) : (
-        <div className="mt-8 overflow-x-auto border border-charcoal/20 bg-white">
-          <table className="w-full min-w-[640px] text-left text-sm">
+        <div className={`${tableWrapClass} mt-8`}>
+          <table className={`${tableClass} min-w-[760px]`}>
             <thead>
-              <tr className="border-b border-charcoal/20 text-xs tracking-wide text-medium-grey uppercase">
-                <th className="px-4 py-3 font-medium">Picture</th>
-                <th className="px-4 py-3 font-medium">Product</th>
-                <th className="px-4 py-3 font-medium">Category</th>
-                <th className="px-4 py-3 font-medium">Variants</th>
-                <th className="px-4 py-3 font-medium">Total stock</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Actions</th>
+              <tr className={tableHeadRowClass}>
+                <th className={thClass}>Picture</th>
+                <th className={thClass}>Product</th>
+                <th className={thClass}>Category</th>
+                <th className={thClass}>Variants</th>
+                <th className={thClass}>Total stock</th>
+                <th className={thClass}>Status</th>
+                <th className={thClass}>Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-charcoal/10">
+            <tbody>
               {products.map((product) => (
-                <tr key={product.id} className="transition-colors duration-200 hover:bg-light-grey/60">
-                  <td className="px-4 py-3">
+                <tr key={product.id} className={tableRowClass}>
+                  <td className={tdClass}>
                     <Link href={`/admin/products/${product.id}`} className="block h-14 w-12 shrink-0 overflow-hidden bg-light-grey">
                       {product.imageUrl ? (
                         <Image
@@ -109,7 +119,7 @@ export default async function AdminProductsPage({
                       )}
                     </Link>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className={tdClass}>
                     <Link
                       href={`/admin/products/${product.id}`}
                       className="font-semibold text-black transition-opacity duration-200 hover:opacity-70"
@@ -125,25 +135,21 @@ export default async function AdminProductsPage({
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-4 py-3">{product.categoryName}</td>
-                  <td className="px-4 py-3">{product.variantCount}</td>
-                  <td className="px-4 py-3">{product.totalStock}</td>
-                  <td className="px-4 py-3">
+                  <td className={`${tdClass} whitespace-nowrap text-charcoal`}>{product.categoryName}</td>
+                  <td className={`${tdClass} text-right text-charcoal`}>{product.variantCount}</td>
+                  <td className={`${tdClass} text-right font-semibold text-black`}>{product.totalStock}</td>
+                  <td className={tdClass}>
                     {product.isActive ? (
-                      <span className="bg-black px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-white uppercase">
-                        Active
-                      </span>
+                      <span className={badgeSolidClass}>Active</span>
                     ) : (
-                      <span className="border border-charcoal/30 px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase">
-                        Inactive
-                      </span>
+                      <span className={badgeMutedClass}>Inactive</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className={tdClass}>
                     <div className="flex items-center gap-3">
                     <Link
                       href={`/admin/products/${product.id}`}
-                      className="bg-black px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.12em] text-white uppercase transition-opacity duration-200 hover:opacity-80"
+                      className={smallButtonClass}
                     >
                       Edit
                     </Link>
@@ -156,7 +162,7 @@ export default async function AdminProductsPage({
                       />
                       <button
                         type="submit"
-                        className="border border-charcoal/30 px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.12em] text-black uppercase transition-colors duration-200 hover:bg-black hover:text-white"
+                        className={smallSecondaryButtonClass}
                       >
                         {product.isActive ? "Deactivate" : "Activate"}
                       </button>
@@ -169,10 +175,7 @@ export default async function AdminProductsPage({
           </table>
         </div>
       )}
-      <p className="mt-4 text-xs text-medium-grey">
-        Prices are stored in integer paisa and displayed with formatPKR
-        (for example {formatPKR(249900)}).
-      </p>
+
     </div>
   );
 }

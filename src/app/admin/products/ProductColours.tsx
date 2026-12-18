@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { inputClass, labelClass, secondaryButtonClass } from "@/components/forms";
+import { inputClass, labelClass, secondaryButtonClass,
+  pageIntroClass,
+} from "@/components/forms";
 
 /**
  * The Colours editor for the product form (owner request,
@@ -72,7 +74,7 @@ export default function ProductColours({
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-sm text-medium-grey">
+        <p className={pageIntroClass}>
           No colours yet. Add the colours this product comes in, for
           example Black and White. Each colour gets its own pictures
           below, and shoppers pick the colour on the product page.

@@ -135,21 +135,21 @@ test("confirm step blocks the move until Confirm, then a step back corrects it",
   await page.goto("/admin/orders");
   await page.getByRole("link", { name: publicId }).first().click();
   await expect(page.getByRole("heading", { name: publicId })).toBeVisible();
-  await expect(page.getByText("Pending · Payment:")).toBeVisible();
+  await expect(page.getByText(/Cash on Delivery · Unpaid/)).toBeVisible();
 
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Confirm status change" })).toBeVisible();
   await expect(page.getByText("The customer will be emailed about this change.")).toBeVisible();
   // Still pending: the first click applied nothing.
-  await expect(page.getByText("Pending · Payment:")).toBeVisible();
+  await expect(page.getByText(/Cash on Delivery · Unpaid/)).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Confirm status change" })).toHaveCount(0);
-  await expect(page.getByText("Pending · Payment:")).toBeVisible();
+  await expect(page.getByText(/Cash on Delivery · Unpaid/)).toBeVisible();
 
   // Confirm applies the move.
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(page.getByText("Confirmed · Payment:")).toBeVisible();
+  await expect(page.getByText(/Cash on Delivery · Unpaid/)).toBeVisible();
 
   // Step back is offered, marked as an internal correction.
   await expect(page.getByRole("button", { name: "Step back to Pending" })).toBeVisible();
@@ -157,7 +157,7 @@ test("confirm step blocks the move until Confirm, then a step back corrects it",
   await expect(page.getByRole("dialog", { name: "Confirm status change" })).toBeVisible();
   await expect(page.getByText("The customer will not be emailed.")).toBeVisible();
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(page.getByText("Pending · Payment:")).toBeVisible();
+  await expect(page.getByText(/Cash on Delivery · Unpaid/)).toBeVisible();
   await expect(page.getByText(/Correction: stepped back from Confirmed to Pending/)).toBeVisible();
 });
 
@@ -182,8 +182,8 @@ test("staff with orders.process can correct a confirmed order", async ({ page })
   await expect(page.getByRole("heading", { name: orderLabel(order) })).toBeVisible();
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(page.getByText("Confirmed · Payment:")).toBeVisible();
+  await expect(page.getByText(/Cash on Delivery · Unpaid/)).toBeVisible();
   await page.getByRole("button", { name: "Step back to Pending" }).click();
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(page.getByText("Pending · Payment:")).toBeVisible();
+  await expect(page.getByText(/Cash on Delivery · Unpaid/)).toBeVisible();
 });

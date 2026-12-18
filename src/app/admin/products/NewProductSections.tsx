@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { cardClass, inputClass, labelClass } from "@/components/forms";
+import { cardClass, inputClass, labelClass,
+  sectionTitleClass,
+  pageIntroClass,
+} from "@/components/forms";
 import ProductColours from "./ProductColours";
 import VariantRows from "./VariantRows";
 
@@ -24,7 +27,7 @@ export default function NewProductSections() {
   return (
     <>
       <section className={cardClass} aria-label="Colours">
-        <h2 className="text-lg font-semibold text-black">Colours</h2>
+        <h2 className={sectionTitleClass}>Colours</h2>
         <p className="mt-1 text-sm text-medium-grey">
           The colours this product comes in. Everything else on this
           page follows from this list.
@@ -35,8 +38,8 @@ export default function NewProductSections() {
       </section>
 
       <section className={cardClass} aria-label="Pictures">
-        <h2 className="text-lg font-semibold text-black">Pictures</h2>
-        <p className="mt-2 text-sm text-medium-grey">
+        <h2 className={sectionTitleClass}>Pictures</h2>
+        <p className={pageIntroClass}>
           Add the pictures of each colour in its own group. On the
           product page, picking a colour shows that colour&apos;s
           pictures: the first is the front, the second is the back.
@@ -126,7 +129,7 @@ export default function NewProductSections() {
       </section>
 
       <section className={cardClass} aria-label="Variants">
-        <h2 className="text-lg font-semibold text-black">Variants</h2>
+        <h2 className={sectionTitleClass}>Variants</h2>
         <p className="mt-1 text-sm text-medium-grey">
           Sizes and stock for the colours above. Price in rupees;
           initial stock is recorded as an opening stock movement. More

@@ -13,9 +13,14 @@ export interface ZoneFormData {
   isActive: boolean;
 }
 
-const inputClass =
-  "w-full border border-charcoal/40 bg-white px-3 py-2 text-sm text-charcoal focus:border-black focus:outline-none";
-const labelClass = "block text-xs font-medium tracking-wide text-charcoal uppercase";
+import {
+  buttonClass,
+  formErrorClass,
+  inputClass,
+  labelClass,
+  sectionTitleClass,
+  smallSecondaryButtonClass,
+} from "@/components/forms";
 
 export default function ShippingForms({
   zones,
@@ -53,11 +58,11 @@ export default function ShippingForms({
   }
 
   return (
-    <div className="mt-10 space-y-10">
-      {error && <p className="border border-black bg-white px-3 py-2 text-sm text-black">{error}</p>}
+    <div className="mt-6 space-y-6">
+      {error && <p className={formErrorClass} role="alert">{error}</p>}
 
-      <section>
-        <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Add a zone</h2>
+      <section className="border border-charcoal/15 bg-white p-5 sm:p-6">
+        <h2 className={sectionTitleClass}>Add a zone</h2>
         <form
           className="mt-3 grid max-w-3xl gap-3 sm:grid-cols-2"
           onSubmit={(e) => {
@@ -91,7 +96,7 @@ export default function ShippingForms({
             <input type="checkbox" checked={zone.isActive} onChange={(e) => setZone({ ...zone, isActive: e.target.checked })} /> Active
           </label>
           <div>
-            <button type="submit" disabled={busy} className="bg-black px-5 py-2 text-sm text-white disabled:opacity-50">Add zone</button>
+            <button type="submit" disabled={busy} className={buttonClass}>Add zone</button>
           </div>
         </form>
         {zones.length > 0 && (
@@ -102,7 +107,7 @@ export default function ShippingForms({
                 type="button"
                 disabled={busy}
                 onClick={() => void run(() => deleteZoneAction(z.id))}
-                className="border border-charcoal/40 px-3 py-1 text-xs text-charcoal"
+                className={smallSecondaryButtonClass}
               >
                 Delete {z.name}
               </button>
@@ -111,8 +116,8 @@ export default function ShippingForms({
         )}
       </section>
 
-      <section>
-        <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Checkout settings</h2>
+      <section className="border border-charcoal/15 bg-white p-5 sm:p-6">
+        <h2 className={sectionTitleClass}>Checkout settings</h2>
         <form
           className="mt-3 max-w-xl space-y-4"
           onSubmit={(e) => {
@@ -136,7 +141,7 @@ export default function ShippingForms({
             <label className={labelClass}>Free delivery over (PKR, blank = no threshold)</label>
             <input inputMode="decimal" value={cfg.freeThresholdRupees} onChange={(e) => setCfg({ ...cfg, freeThresholdRupees: e.target.value })} className={inputClass} />
           </div>
-          <button type="submit" disabled={busy} className="bg-black px-5 py-2 text-sm text-white disabled:opacity-50">Save settings</button>
+          <button type="submit" disabled={busy} className={buttonClass}>Save settings</button>
         </form>
       </section>
     </div>

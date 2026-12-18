@@ -4,6 +4,14 @@ import { getCurrentUser } from "@/server/auth/session";
 import * as orders from "@/server/services/orders";
 import { formatPKR } from "@/lib/money";
 import ShippingForms from "./ShippingForms";
+import {
+  badgeMutedClass,
+  badgeOutlineClass,
+  emptyStateClass,
+  headingClass,
+  pageIntroClass,
+  sectionTitleClass,
+} from "@/components/forms";
 
 export const metadata: Metadata = { title: "Shipping and checkout · GADE Admin" };
 
@@ -18,27 +26,32 @@ export default async function AdminShippingPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-black">Shipping &amp; checkout</h1>
-      <p className="mt-2 max-w-2xl text-sm text-medium-grey">
+      <h1 className={headingClass}>Shipping and checkout</h1>
+      <p className={pageIntroClass}>
         Delivery fees come from zones: a city zone beats a province zone, which beats the
         nationwide fallback. Amounts are entered in rupees and stored as paisa.
       </p>
 
-      <section className="mt-8">
-        <h2 className="text-sm font-semibold tracking-wide text-black uppercase">Zones</h2>
+      <section className="mt-8 border border-charcoal/15 bg-white p-5 sm:p-6">
+        <h2 className={sectionTitleClass}>Delivery zones</h2>
         {zones.length === 0 ? (
-          <p className="mt-3 text-sm text-medium-grey">No zones yet. Delivery is free until you add one.</p>
+          <p className={`${emptyStateClass} mt-4`}>No zones yet. Delivery is free until you add one.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-charcoal/20 border border-charcoal/30">
+          <ul className="mt-4 divide-y divide-charcoal/10 border border-charcoal/15">
             {zones.map((zone) => (
-              <li key={zone.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-charcoal">
+              <li key={zone.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-sm text-charcoal transition-colors duration-200 hover:bg-light-grey/50">
                 <span>
                   <span className="font-medium text-black">{zone.name}</span>{" "}
                   <span className="text-medium-grey">
                     ({zone.matchType}{zone.matchValue ? `: ${zone.matchValue}` : ""})
                   </span>
                 </span>
-                <span>{zone.isActive ? formatPKR(zone.feePaisa) : "Inactive"}</span>
+                <span className="flex items-center gap-3">
+                  <span className="font-semibold text-black">{formatPKR(zone.feePaisa)}</span>
+                  <span className={zone.isActive ? badgeOutlineClass : badgeMutedClass}>
+                    {zone.isActive ? "Active" : "Inactive"}
+                  </span>
+                </span>
               </li>
             ))}
           </ul>

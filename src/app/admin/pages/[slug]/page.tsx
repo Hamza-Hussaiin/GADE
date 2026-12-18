@@ -10,6 +10,7 @@ import {
   inputClass,
   labelClass,
   secondaryButtonClass,
+  pageIntroClass,
 } from "@/components/forms";
 import SavedNotice from "@/components/SavedNotice";
 import { restorePageVersionAction, updatePageAction } from "../actions";
@@ -64,7 +65,7 @@ export default async function AdminPageEditor({
         / {page.slug}
       </p>
       <h1 className={`${headingClass} mt-2`}>{page.title}</h1>
-      <p className="mt-2 text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         Live at /pages/{page.slug}.{" "}
         {page.isDefault
           ? "This is the drafted default text, not yet edited."

@@ -87,20 +87,20 @@ export default async function AdminLayout({
       </a>
       <aside className="bg-black text-white print:hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
         <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-1 lg:pb-3">
-          <Link href="/admin" aria-label="GADE admin home" className="flex items-center gap-3">
-            <BrandLogo logoSrc={brand.logoSrc} tone="light" priority className="h-8 sm:h-9" />
-            <span className="border-l border-white/25 pl-3 text-[11px] font-semibold tracking-[0.25em] text-light-grey uppercase">
+          <Link href="/admin" aria-label="GADE admin home" className="flex min-w-0 items-center gap-3">
+            <BrandLogo logoSrc={brand.logoSrc} tone="light" priority className="h-6 sm:h-7" />
+            <span className="border-l border-white/25 pl-3 text-[11px] font-semibold tracking-[0.25em] whitespace-nowrap text-light-grey uppercase">
               Admin
             </span>
           </Link>
-          <div className="lg:hidden">
-            <LogoutButton />
+          <div className="shrink-0 lg:hidden">
+            <LogoutButton compact />
           </div>
         </div>
-        <p className="hidden px-5 pb-1 text-xs text-light-grey lg:block">
+        <p className="hidden truncate px-5 pb-1 text-xs text-light-grey lg:block">
           {user.name} · {user.role === "super_admin" ? "Super Admin" : "Staff"}
         </p>
-        <div className="lg:flex-1 lg:overflow-y-auto">
+        <div className="scrollbar-dark lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <AdminNav items={visibleNav} />
         </div>
         <div className="hidden border-t border-white/15 px-5 py-4 lg:block">

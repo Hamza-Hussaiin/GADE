@@ -5,7 +5,9 @@ import { getCurrentUser } from "@/server/auth/session";
 import { PAGE_DEFINITIONS } from "@/lib/page-defaults";
 import * as pagesService from "@/server/services/pages";
 import { FileIcon } from "@/components/icons";
-import { formErrorClass, headingClass } from "@/components/forms";
+import { formErrorClass, headingClass,
+  pageIntroClass,
+} from "@/components/forms";
 
 export const metadata: Metadata = {
   title: "Pages · GADE Admin",
@@ -41,7 +43,7 @@ export default async function AdminPagesPage() {
   return (
     <div>
       <h1 className={headingClass}>Pages</h1>
-      <p className="mt-2 max-w-2xl text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         The legal and help pages of the store. The current texts are
         drafts written for launch; review each one, edit where needed,
         and every save keeps the previous version so nothing is lost.

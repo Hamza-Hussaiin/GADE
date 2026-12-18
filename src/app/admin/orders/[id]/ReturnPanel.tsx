@@ -4,6 +4,13 @@ import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { resolveReturnAction } from "../actions";
+import {
+  buttonClass,
+  formErrorClass,
+  inputClass,
+  labelClass,
+  secondaryButtonClass,
+} from "@/components/forms";
 
 /**
  * Return request resolution (FR-ORD-8/9, final slice): the customer's
@@ -49,8 +56,8 @@ export default function ReturnPanel({
   }
 
   return (
-    <section className="border border-black p-4">
-      <h2 className="text-sm font-semibold tracking-wide text-black uppercase">
+    <section className="border-2 border-black bg-white p-5">
+      <h2 className="text-[11px] font-bold tracking-[0.18em] text-black uppercase">
         Return request
       </h2>
       <p className="mt-2 text-sm leading-6 text-charcoal">
@@ -86,11 +93,11 @@ export default function ReturnPanel({
       {request.status === "pending" && canResolve ? (
         <div className="mt-4 flex flex-col gap-2">
           {error ? (
-            <p className="text-sm font-medium text-black" role="alert">
+            <p className={formErrorClass} role="alert">
               {error}
             </p>
           ) : null}
-          <label className="text-xs font-semibold tracking-[0.14em] text-charcoal uppercase" htmlFor="return-note">
+          <label className={labelClass} htmlFor="return-note">
             Note or refund reference
           </label>
           <input
@@ -98,14 +105,14 @@ export default function ReturnPanel({
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder="For COD: how the refund was sent"
-            className="border border-charcoal/40 px-3 py-2 text-sm text-charcoal focus:border-black focus:outline-none"
+            className={inputClass}
           />
           <div className="flex gap-2">
             <button
               type="button"
               disabled={busy}
               onClick={() => void resolve("refunded")}
-              className="flex-1 bg-black px-4 py-2.5 text-sm text-white disabled:opacity-50"
+              className={`${buttonClass} flex-1 px-3`}
             >
               Approve and refund
             </button>
@@ -113,7 +120,7 @@ export default function ReturnPanel({
               type="button"
               disabled={busy}
               onClick={() => void resolve("declined")}
-              className="flex-1 border border-black px-4 py-2.5 text-sm text-black disabled:opacity-50"
+              className={`${secondaryButtonClass} flex-1 px-3`}
             >
               Decline
             </button>

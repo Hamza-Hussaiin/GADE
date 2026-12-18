@@ -11,6 +11,8 @@ import {
   inputClass,
   labelClass,
   secondaryButtonClass,
+  sectionTitleClass,
+  pageIntroClass,
 } from "@/components/forms";
 import SavedNotice from "@/components/SavedNotice";
 import {
@@ -60,7 +62,7 @@ export default async function AdminCategoriesPage({
   return (
     <div>
       <h1 className={headingClass}>Categories</h1>
-      <p className="mt-2 text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         Root categories (Clothing, Accessories) can hold sub-categories.
         Deactivated categories disappear from the storefront. Every
         change is audit-logged.
@@ -74,7 +76,7 @@ export default async function AdminCategoriesPage({
       ) : null}
 
       <section className={`${cardClass} mt-8`} aria-label="Create category">
-        <h2 className="text-lg font-semibold text-black">New category</h2>
+        <h2 className={sectionTitleClass}>New category</h2>
         <form
           action={createCategoryAction}
           className="mt-4 grid gap-4 sm:grid-cols-2"
@@ -130,7 +132,7 @@ export default async function AdminCategoriesPage({
       </section>
 
       <section className="mt-8" aria-label="All categories">
-        <h2 className="text-lg font-semibold text-black">All categories</h2>
+        <h2 className={sectionTitleClass}>All categories</h2>
         {categories.length === 0 ? (
           <p className="mt-3 text-sm text-medium-grey">
             No categories yet. Connect a database and run the seed, or

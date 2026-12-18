@@ -7,10 +7,17 @@ import { hasPermission } from "@/server/auth/permissions";
 import * as reviewsService from "@/server/services/reviews";
 import Stars from "@/components/Stars";
 import {
+  badgeMutedClass,
+  badgeOutlineClass,
+  badgeSolidClass,
+  buttonClass,
+  emptyStateClass,
   formErrorClass,
   headingClass,
   secondaryButtonClass,
+  pageIntroClass,
 } from "@/components/forms";
+import ConfirmPanel from "@/components/admin/ConfirmPanel";
 import { deleteReviewAction, setReviewVisibilityAction } from "./actions";
 
 export const metadata: Metadata = {
@@ -67,7 +74,7 @@ export default async function AdminReviewsPage({
   return (
     <div>
       <h1 className={headingClass}>Reviews</h1>
-      <p className="mt-2 text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         Customer reviews publish immediately. Hide a review to remove it
         from the store, or delete it permanently.
       </p>
@@ -88,39 +95,36 @@ export default async function AdminReviewsPage({
       ) : null}
 
       {toDelete ? (
-        <div
-          className="mt-4 border border-black bg-white p-5"
-          role="alertdialog"
-          aria-label="Confirm review deletion"
-        >
-          <p className="text-sm font-semibold text-black">
-            Delete this review permanently?
-          </p>
-          <p className="mt-1 text-sm text-charcoal">
-            The {toDelete.rating} star review of {toDelete.productName} by{" "}
-            {toDelete.authorName ?? "GADE customer"} will be removed for
-            good. This cannot be undone.
-          </p>
-          <div className="mt-4 flex gap-2">
-            <form action={deleteReviewAction}>
-              <input type="hidden" name="reviewId" value={toDelete.id} />
-              <input type="hidden" name="productSlug" value={toDelete.productSlug} />
-              <button
-                type="submit"
-                className="bg-black px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-white uppercase transition-opacity duration-200 hover:opacity-85"
-              >
-                Confirm delete
-              </button>
-            </form>
-            <Link href="/admin/reviews" className={secondaryButtonClass}>
-              Cancel
-            </Link>
-          </div>
+        <div className="mt-6">
+          <ConfirmPanel
+            title="Delete this review?"
+            subject={`${toDelete.rating} star review of ${toDelete.productName}`}
+            ariaLabel="Confirm review deletion"
+            actions={
+              <>
+                <Link href="/admin/reviews" className={secondaryButtonClass}>
+                  Cancel
+                </Link>
+                <form action={deleteReviewAction}>
+                  <input type="hidden" name="reviewId" value={toDelete.id} />
+                  <input type="hidden" name="productSlug" value={toDelete.productSlug} />
+                  <button type="submit" className={buttonClass}>
+                    Confirm delete
+                  </button>
+                </form>
+              </>
+            }
+          >
+            <p>
+              Written by {toDelete.authorName ?? "GADE customer"}. The
+              review will be removed for good. This cannot be undone.
+            </p>
+          </ConfirmPanel>
         </div>
       ) : null}
 
       {total === 0 ? (
-        <p className="mt-8 border border-charcoal/15 bg-white p-5 text-sm text-charcoal">
+        <p className={`${emptyStateClass} mt-8`}>
           No reviews yet. Customer reviews will appear here as soon as
           they are written.
         </p>
@@ -131,7 +135,15 @@ export default async function AdminReviewsPage({
               <div className="flex flex-wrap items-center gap-3">
                 <Stars rating={review.rating} />
                 <span className="text-sm font-semibold break-words text-black">{review.productName}</span>
-                <span className="bg-light-grey px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-charcoal uppercase">
+                <span
+                  className={
+                    review.status === "approved"
+                      ? badgeSolidClass
+                      : review.status === "pending"
+                        ? badgeOutlineClass
+                        : badgeMutedClass
+                  }
+                >
                   {STATUS_LABELS[review.status] ?? review.status}
                 </span>
                 <span className="text-xs text-medium-grey">
@@ -166,10 +178,7 @@ export default async function AdminReviewsPage({
                     <input type="hidden" name="reviewId" value={review.id} />
                     <input type="hidden" name="productSlug" value={review.productSlug} />
                     <input type="hidden" name="visible" value="true" />
-                    <button
-                      type="submit"
-                      className="bg-black px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-white uppercase transition-opacity duration-200 hover:opacity-85"
-                    >
+                    <button type="submit" className={buttonClass}>
                       {review.status === "pending" ? "Publish" : "Unhide"}
                     </button>
                   </form>

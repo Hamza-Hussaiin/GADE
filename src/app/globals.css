@@ -23,6 +23,12 @@ body {
   overflow-x: clip;
 }
 
+/* Monochrome checkboxes and radios instead of the browser blue. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--gade-black);
+}
+
 img,
 picture,
 svg {
@@ -105,9 +111,67 @@ svg {
   color: var(--gade-white);
 }
 
+/* Thin monochrome scrollbars (admin polish, 2026-12-19). The thick
+   default browser bar looked crude against the black admin sidebar.
+   `.scrollbar-thin` suits light content areas, `.scrollbar-dark`
+   the black sidebar; both cover Firefox (scrollbar-width/color)
+   and WebKit/Blink (pseudo elements). Colours come from the locked
+   tokens only. */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--gade-medium-grey) var(--gade-light-grey);
+}
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: var(--gade-light-grey);
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: var(--gade-medium-grey);
+}
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: var(--gade-charcoal);
+}
+
+.scrollbar-dark {
+  scrollbar-width: thin;
+  scrollbar-color: var(--gade-medium-grey) var(--gade-black);
+}
+.scrollbar-dark::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-dark::-webkit-scrollbar-track {
+  background: var(--gade-black);
+}
+.scrollbar-dark::-webkit-scrollbar-thumb {
+  background: var(--gade-charcoal);
+}
+.scrollbar-dark::-webkit-scrollbar-thumb:hover {
+  background: var(--gade-medium-grey);
+}
+
+/* Confirm panels settle in quickly (200 ms, transform + fade only). */
+@keyframes gade-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.panel-in {
+  animation: gade-panel-in 200ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fade-in,
-  .rise {
+  .rise,
+  .panel-in {
     animation: none;
   }
   .lift {

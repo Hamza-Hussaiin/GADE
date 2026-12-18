@@ -281,3 +281,22 @@ export function EyeOffIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function AlertIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 3.5 2.8 20h18.4L12 3.5Z" />
+      <path d="M12 10v4.5" />
+      <path d="M12 17.4h.01" />
+    </svg>
+  );
+}
+
+export function TrashIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 6.5h16M9.5 6V4h5v2M6.5 6.5l1 13.5h9l1-13.5" />
+      <path d="M10 10.5v6M14 10.5v6" />
+    </svg>
+  );
+}

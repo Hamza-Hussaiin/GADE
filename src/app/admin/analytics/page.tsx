@@ -11,7 +11,9 @@ import {
 } from "@/server/services/analytics";
 import { formatPKR } from "@/lib/money";
 import { ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/order-machine";
-import { formErrorClass, headingClass } from "@/components/forms";
+import { formErrorClass, headingClass,
+  pageIntroClass,
+} from "@/components/forms";
 
 export const metadata: Metadata = {
   title: "Analytics · GADE Admin",
@@ -84,7 +86,7 @@ export default async function AdminAnalyticsPage({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className={headingClass}>Analytics</h1>
-          <p className="mt-2 text-sm text-medium-grey">
+          <p className={pageIntroClass}>
             All times are Asia/Karachi. Definitions follow the PRD and
             are printed under every figure.
           </p>

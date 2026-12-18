@@ -36,14 +36,20 @@ async function latestSafetyOrder() {
   const order = await prisma.order.findFirst({
     where: { customerEmail: { startsWith: "safety-customer-" } },
     orderBy: { createdAt: "desc" },
-    select: { id: true, number: true },
+    select: { id: true, internalNumber: true, publicId: true },
   });
   if (!order) throw new Error("no safety order found in the QA database");
   return order;
 }
 
-function orderLabel(number: number) {
-  return `GADE-${String(number).padStart(6, "0")}`;
+function orderLabel(order: {
+  internalNumber: number;
+  publicId: string | null;
+}) {
+  return (
+    order.publicId ??
+    `GADE-${String(order.internalNumber).padStart(6, "0")}`
+  );
 }
 
 test.beforeAll(async () => {
@@ -116,16 +122,19 @@ test("confirm step blocks the move until Confirm, then a step back corrects it",
   await page.locator("#co-line").fill("1 Test Street");
   await page.locator("#co-city").fill("Lahore");
   await page.getByRole("button", { name: "Place order" }).click();
-  await expect(page).toHaveURL(/\/checkout\/confirmation\/GADE-\d+/);
-  const orderNumber = page.url().split("/").pop() ?? "";
-  expect(orderNumber).toMatch(/^GADE-\d+$/);
+  await expect(page).toHaveURL(/\/checkout\/confirmation\/GADE-[A-HJ-KM-NP-Z2-9]{6}$/);
+  const publicId = page.url().split("/").pop() ?? "";
+  expect(publicId).toMatch(/^GADE-[A-HJ-KM-NP-Z2-9]{6}$/);
+  expect(
+    publicId.slice("GADE-".length).replace(/[^A-Z]/g, "").length,
+  ).toBeGreaterThanOrEqual(3);
 
   // Admin: first click must NOT move the order.
   await signOut(page);
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await page.goto("/admin/orders");
-  await page.getByRole("link", { name: orderNumber }).first().click();
-  await expect(page.getByRole("heading", { name: orderNumber })).toBeVisible();
+  await page.getByRole("link", { name: publicId }).first().click();
+  await expect(page.getByRole("heading", { name: publicId })).toBeVisible();
   await expect(page.getByText("Pending · Payment:")).toBeVisible();
 
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
@@ -156,7 +165,7 @@ test("staff without orders.process sees no actions at all", async ({ page }) => 
   const order = await latestSafetyOrder();
   await signIn(page, staffViewEmail, STAFF_PASSWORD);
   await page.goto(`/admin/orders/${order.id}`);
-  await expect(page.getByRole("heading", { name: orderLabel(order.number) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: orderLabel(order) })).toBeVisible();
   // Without orders.process the staff member cannot move the order
   // (pre-existing permission gate), so there is no move panel and
   // no correction section either.
@@ -170,7 +179,7 @@ test("staff with orders.process can correct a confirmed order", async ({ page })
   const order = await latestSafetyOrder();
   await signIn(page, staffProcessEmail, STAFF_PASSWORD);
   await page.goto(`/admin/orders/${order.id}`);
-  await expect(page.getByRole("heading", { name: orderLabel(order.number) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: orderLabel(order) })).toBeVisible();
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(page.getByText("Confirmed · Payment:")).toBeVisible();

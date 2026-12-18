@@ -25,8 +25,8 @@
 
 /** The order facts a lifecycle email needs (audit MAJ-19, FR-NTF-1). */
 export interface OrderEmailData {
-  /** Formatted order number, e.g. GADE-000123. */
-  number: string;
+  /** Public Order ID, e.g. GADE-7K4P9X for new orders. */
+  publicId: string;
   /** Formatted total, e.g. "Rs 4,750". */
   totalFormatted: string;
   /** One line per item: "2 × Essential Crew Neck Tee (Black / M)". */
@@ -140,8 +140,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendOrderReceived(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Your GADE order ${order.number} has been received`, [
-      `Thank you for shopping with GADE. We have received your order ${order.number}.`,
+    await sendViaResend(to, `Your GADE order ${order.publicId} has been received`, [
+      `Thank you for shopping with GADE. We have received your order ${order.publicId}.`,
       "",
       order.itemSummary,
       "",
@@ -154,8 +154,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendOrderConfirmed(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Your GADE order ${order.number} is confirmed`, [
-      `Good news: your order ${order.number} is confirmed and we are preparing it now.`,
+    await sendViaResend(to, `Your GADE order ${order.publicId} is confirmed`, [
+      `Good news: your order ${order.publicId} is confirmed and we are preparing it now.`,
       "",
       order.itemSummary,
       "",
@@ -168,8 +168,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendOrderPacked(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Your GADE order ${order.number} is packed`, [
-      `Your order ${order.number} is packed and getting ready to ship.`,
+    await sendViaResend(to, `Your GADE order ${order.publicId} is packed`, [
+      `Your order ${order.publicId} is packed and getting ready to ship.`,
       "",
       order.itemSummary,
       "",
@@ -180,8 +180,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendOrderShipped(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Your GADE order ${order.number} has shipped`, [
-      `Good news: your order ${order.number} is on its way.`,
+    await sendViaResend(to, `Your GADE order ${order.publicId} has shipped`, [
+      `Good news: your order ${order.publicId} is on its way.`,
       "",
       order.itemSummary,
       "",
@@ -195,8 +195,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendOrderDelivered(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Your GADE order ${order.number} was delivered`, [
-      `Your order ${order.number} has been delivered. We hope you love it.`,
+    await sendViaResend(to, `Your GADE order ${order.publicId} was delivered`, [
+      `Your order ${order.publicId} has been delivered. We hope you love it.`,
       "",
       order.itemSummary,
       "",
@@ -208,8 +208,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendOrderCanceled(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Your GADE order ${order.number} has been canceled`, [
-      `Your order ${order.number} has been canceled.`,
+    await sendViaResend(to, `Your GADE order ${order.publicId} has been canceled`, [
+      `Your order ${order.publicId} has been canceled.`,
       "",
       order.itemSummary,
       "",
@@ -222,8 +222,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendOrderReturnRequested(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `We received your return request for order ${order.number}`, [
-      `We have received your return request for order ${order.number}.`,
+    await sendViaResend(to, `We received your return request for order ${order.publicId}`, [
+      `We have received your return request for order ${order.publicId}.`,
       "",
       order.itemSummary,
       "",
@@ -235,8 +235,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendOrderRefunded(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Your refund for order ${order.number} is complete`, [
-      `Your refund for order ${order.number} is complete.`,
+    await sendViaResend(to, `Your refund for order ${order.publicId} is complete`, [
+      `Your refund for order ${order.publicId} is complete.`,
       "",
       order.itemSummary,
       "",
@@ -247,8 +247,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendOrderReturnDeclined(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Your return request for order ${order.number} was not accepted`, [
-      `We reviewed your return request for order ${order.number} and we could not accept it.`,
+    await sendViaResend(to, `Your return request for order ${order.publicId} was not accepted`, [
+      `We reviewed your return request for order ${order.publicId} and we could not accept it.`,
       "",
       order.itemSummary,
       "",
@@ -261,8 +261,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendAdminNewOrder(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `New GADE order ${order.number}`, [
-      `A new order was placed on GADE: ${order.number}.`,
+    await sendViaResend(to, `New GADE order ${order.publicId}`, [
+      `A new order was placed on GADE: ${order.publicId}.`,
       "",
       order.itemSummary,
       "",
@@ -280,12 +280,12 @@ class ResendMailer implements Mailer {
     await sendViaResend(
       to,
       byTeam
-        ? `Order ${order.number} canceled by the store team`
-        : `Order ${order.number} canceled by the customer`,
+        ? `Order ${order.publicId} canceled by the store team`
+        : `Order ${order.publicId} canceled by the customer`,
       [
         byTeam
-          ? `A member of the store team canceled order ${order.number}.`
-          : `The customer canceled order ${order.number}.`,
+          ? `A member of the store team canceled order ${order.publicId}.`
+          : `The customer canceled order ${order.publicId}.`,
         "",
         order.itemSummary,
         "",
@@ -314,8 +314,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendAdminReturnRequested(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Return requested for order ${order.number}`, [
-      `A return was requested for order ${order.number}.`,
+    await sendViaResend(to, `Return requested for order ${order.publicId}`, [
+      `A return was requested for order ${order.publicId}.`,
       "",
       order.itemSummary,
       "",
@@ -329,8 +329,8 @@ class ResendMailer implements Mailer {
   }
 
   async sendAdminRefundIssued(to: string, order: OrderEmailData): Promise<void> {
-    await sendViaResend(to, `Refund issued for order ${order.number}`, [
-      `A refund was issued for order ${order.number}.`,
+    await sendViaResend(to, `Refund issued for order ${order.publicId}`, [
+      `A refund was issued for order ${order.publicId}.`,
       "",
       order.itemSummary,
       "",

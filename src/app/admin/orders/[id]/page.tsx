@@ -6,7 +6,8 @@ import { getCurrentUser } from "@/server/auth/session";
 import * as orders from "@/server/services/orders";
 import { getBrand } from "@/server/services/brand";
 import {
-  formatOrderNumber,
+  formatInternalOrderNumber,
+  formatPublicOrderId,
   nextStatuses,
   ORDER_STATUS_LABELS,
   stepBackStatuses,
@@ -35,7 +36,7 @@ export default async function AdminOrderPage({
   const status = order.status as OrderStatusValue;
   const wa = toWaMe(order.mobile);
   const waText = encodeURIComponent(
-    `Hello ${order.customerName}, this is GADE about your order ${formatOrderNumber(order.number)}.`,
+    `Hello ${order.customerName}, this is GADE about your order ${formatPublicOrderId(order)}.`,
   );
   const canAct = (to: OrderStatusValue) => {
     const rule = nextStatuses(status, "staff").includes(to);
@@ -52,7 +53,7 @@ export default async function AdminOrderPage({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-black">{formatOrderNumber(order.number)}</h1>
+        <h1 className="text-xl font-semibold text-black">{formatPublicOrderId(order)}</h1>
         <div className="flex gap-2">
           {wa && (
             <a
@@ -70,7 +71,7 @@ export default async function AdminOrderPage({
         </div>
       </div>
       <p className="mt-2 text-sm text-medium-grey">
-        {ORDER_STATUS_LABELS[status]} · Payment: {order.paymentMethod === "cod" ? "Cash on Delivery" : order.paymentMethod} ({order.paymentStatus})
+        Internal order number {formatInternalOrderNumber(order.internalNumber)} · {ORDER_STATUS_LABELS[status]} · Payment: {order.paymentMethod === "cod" ? "Cash on Delivery" : order.paymentMethod} ({order.paymentStatus})
         {brand.email ? ` · Store: ${brand.email}` : ""}
       </p>
 

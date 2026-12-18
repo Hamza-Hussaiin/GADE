@@ -98,7 +98,7 @@ Request an exchange within 7 days of delivery from your order page. See the Retu
     title: "Contact Us",
     defaultBody: `We reply fastest on WhatsApp during working hours, Monday to Saturday. You can also reach us by email or through our social pages below.
 
-For order questions, include your order number (it looks like GADE-000123) so we can find your order quickly.`,
+For order questions, include your order ID (it looks like GADE-7K4P9X) so we can find your order quickly.`,
   },
 ];
 

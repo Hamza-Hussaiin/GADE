@@ -136,7 +136,7 @@ test("admin discount shows sale pricing everywhere and charges the sale price", 
   await page.locator("#co-city").fill("Lahore");
   await expect(page.locator("main")).toContainText("PKR 1,980");
   await page.getByRole("button", { name: "Place order" }).click();
-  await expect(page).toHaveURL(/\/checkout\/confirmation\/GADE-\d+/);
+  await expect(page).toHaveURL(/\/checkout\/confirmation\/GADE-[A-HJ-KM-NP-Z2-9]{6}$/);
   const orderNumber = page.url().split("/").pop() ?? "";
 
   // The stored order snapshots the discounted amount.

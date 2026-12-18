@@ -446,8 +446,18 @@ model StockReservation {
 model Order {
   id            String        @id @default(cuid())
   checkoutId    String?       @unique @map("checkout_id")
-  /// Human-readable number, formatted GADE-000123 (FR-ORD-1).
-  number        Int           @unique @default(autoincrement())
+  /// Internal Order Number (FR-ORD-1): the sequential order count,
+  /// shown only in admin. The database column keeps its original
+  /// name. Checkout assigns it from OrderNumberCounter inside the
+  /// order transaction; the autoincrement default remains only as a
+  /// schema compatibility fallback for direct inserts.
+  internalNumber Int          @unique @default(autoincrement()) @map("number")
+  /// Public Order ID (FR-ORD-1): GADE- plus six random unambiguous
+  /// characters, at least three of them letters, for new orders.
+  /// Null on orders placed before
+  /// 2026-12-18, whose public ID remains GADE-000009 style and is
+  /// derived from internalNumber.
+  publicId      String?       @unique @map("public_id")
   userId        String?       @map("user_id")
   status        OrderStatus   @default(pending)
   paymentMethod PaymentMethod @default(cod) @map("payment_method")
@@ -483,6 +493,17 @@ model Order {
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@map("orders")
+}
+
+/// Singleton counter for Internal Order Numbers. Checkout locks this
+/// row inside the order transaction and increments it there, so
+/// concurrent orders cannot duplicate a number and a rolled back
+/// order does not leave a gap.
+model OrderNumberCounter {
+  id    Int @id
+  value Int
+
+  @@map("order_number_counter")
 }
 
 /// Order line with purchase-time snapshots (FR-ORD-2).

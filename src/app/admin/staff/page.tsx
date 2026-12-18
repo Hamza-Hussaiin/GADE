@@ -9,14 +9,20 @@ import {
 } from "@/server/auth/permissions";
 import * as staffService from "@/server/services/staff";
 import {
+  badgeMutedClass,
+  badgeOutlineClass,
+  badgeSolidClass,
   buttonClass,
   cardClass,
   formErrorClass,
   headingClass,
   inputClass,
   labelClass,
+  pageIntroClass,
   secondaryButtonClass,
+  sectionTitleClass,
 } from "@/components/forms";
+import { PERMISSION_LABELS } from "@/lib/audit-format";
 import SavedNotice from "@/components/SavedNotice";
 import PasswordInput from "@/components/auth/PasswordInput";
 import DeleteAccountButton from "@/components/admin/DeleteAccountButton";
@@ -55,15 +61,18 @@ function PermissionCheckboxes({
         {PERMISSIONS.map((permission) => (
           <label
             key={permission}
-            className="flex items-center gap-2 text-sm text-charcoal"
+            className="flex items-start gap-2.5 border border-charcoal/10 px-3 py-2.5 text-sm text-charcoal transition-colors duration-200 hover:border-charcoal/35"
           >
             <input
               type="checkbox"
               name={`perm.${permission}`}
               defaultChecked={values[permission] ?? false}
-              className="h-4 w-4 accent-black"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-black"
             />
-            {permission}
+            <span>
+              {PERMISSION_LABELS[permission] ?? permission}
+              <span className="block text-xs text-medium-grey">{permission}</span>
+            </span>
           </label>
         ))}
       </div>
@@ -88,9 +97,13 @@ function StaffRow({
     <article className={cardClass}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-base font-semibold text-black">{member.name}</h3>
-        <p className="text-xs tracking-wide text-medium-grey uppercase">
-          {member.role === "super_admin" ? "Super Admin" : "Staff"} ·{" "}
-          {member.status}
+        <p className="flex items-center gap-2">
+          <span className={member.role === "super_admin" ? badgeSolidClass : badgeOutlineClass}>
+            {member.role === "super_admin" ? "Super Admin" : "Staff"}
+          </span>
+          <span className={member.status === "active" ? badgeOutlineClass : badgeMutedClass}>
+            {member.status}
+          </span>
         </p>
       </div>
       <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
@@ -108,7 +121,7 @@ function StaffRow({
             {member.role === "super_admin"
               ? "All (Super Admin)"
               : granted.length > 0
-                ? granted.join(", ")
+                ? granted.map((permission) => PERMISSION_LABELS[permission] ?? permission).join(", ")
                 : "None"}
           </dd>
         </div>
@@ -213,7 +226,7 @@ export default async function AdminStaffPage({
   return (
     <div>
       <h1 className={headingClass}>Staff</h1>
-      <p className="mt-2 text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         Create staff accounts, set their permission flags, suspend or
         reactivate accounts, and permanently delete accounts. Every
         change is written to the audit log.
@@ -227,7 +240,7 @@ export default async function AdminStaffPage({
       ) : null}
 
       <section className={`${cardClass} mt-8`} aria-label="Create staff account">
-        <h2 className="text-lg font-semibold text-black">Create staff account</h2>
+        <h2 className={sectionTitleClass}>Create staff account</h2>
         <form action={createStaffAction} className="mt-4 flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -276,7 +289,7 @@ export default async function AdminStaffPage({
       </section>
 
       <section className="mt-8 flex flex-col gap-4" aria-label="Staff accounts">
-        <h2 className="text-lg font-semibold text-black">
+        <h2 className={sectionTitleClass}>
           Accounts ({members.length})
         </h2>
         {members.length === 0 ? (

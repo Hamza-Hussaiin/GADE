@@ -2,11 +2,27 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/session";
 import { hasPermission } from "@/server/auth/permissions";
-import { listAuditEntries } from "@/server/auth/audit";
 import {
-  cardClass,
+  listAuditEntries,
+  resolveAuditEntityLabels,
+  type AuditLogRow,
+} from "@/server/auth/audit";
+import {
+  auditActionLabel,
+  auditEntityLabel,
+  describeAuditChange,
+} from "@/lib/audit-format";
+import {
+  emptyStateClass,
   formErrorClass,
   headingClass,
+  pageIntroClass,
+  tableClass,
+  tableHeadRowClass,
+  tableRowClass,
+  tableWrapClass,
+  tdClass,
+  thClass,
 } from "@/components/forms";
 
 export const metadata: Metadata = {
@@ -24,16 +40,54 @@ function formatDateTime(value: Date): string {
   });
 }
 
-function shortJson(value: unknown): string {
-  if (value === null || value === undefined) return "None";
-  const text = JSON.stringify(value);
-  return text.length > 160 ? `${text.slice(0, 160)}…` : text;
+function shortId(id: string): string {
+  return id.length > 14 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
+}
+
+function ChangeLines({ entry }: { entry: AuditLogRow }) {
+  const lines = describeAuditChange(entry);
+  return (
+    <ul className="space-y-1">
+      {lines.map((line, index) => (
+        <li key={index} className="leading-relaxed break-words">
+          {line}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function EntityCell({
+  entry,
+  label,
+}: {
+  entry: AuditLogRow;
+  label: string | undefined;
+}) {
+  return (
+    <>
+      <span className="font-medium text-black">
+        {auditEntityLabel(entry.entity)}
+      </span>
+      {label ? (
+        <span className="block text-xs break-words text-medium-grey">
+          {label}
+        </span>
+      ) : entry.entityId ? (
+        <span className="block text-xs break-words text-medium-grey">
+          {shortId(entry.entityId)}
+        </span>
+      ) : null}
+    </>
+  );
 }
 
 /**
- * Audit log viewer (M1). Super Admin only and never delegable
- * (TRACK.md Super Admin flow step 8): requires the super_admin role
- * AND the `audit.view` permission.
+ * Audit log viewer (M1, readable redesign 2026-12-19). Super Admin
+ * only and never delegable: requires the super_admin role AND the
+ * `audit.view` permission. Changes render as plain lines through
+ * describeAuditChange, never raw JSON, and entities show readable
+ * names where the record still exists.
  */
 export default async function AdminAuditPage() {
   const user = await getCurrentUser();
@@ -53,61 +107,92 @@ export default async function AdminAuditPage() {
   }
 
   const entries = await listAuditEntries(100);
+  const labels = await resolveAuditEntityLabels(entries);
+  const labelFor = (entry: AuditLogRow) =>
+    entry.entityId
+      ? labels.get(`${entry.entity}:${entry.entityId}`)
+      : undefined;
 
   return (
     <div>
       <h1 className={headingClass}>Audit log</h1>
-      <p className="mt-2 text-sm text-medium-grey">
-        The latest {entries.length} recorded changes: brand, staff,
-        permissions and settings, with the old and new values.
+      <p className={pageIntroClass}>
+        The latest {entries.length} recorded changes across orders,
+        products, staff, brand and settings, written in plain words.
       </p>
 
       {entries.length === 0 ? (
-        <p className={`${cardClass} mt-8 text-sm`}>
-          No audit entries yet. When a database is connected, every
-          sensitive change will be recorded here.
+        <p className={`${emptyStateClass} mt-8`}>
+          No audit entries yet. Every sensitive change will be recorded
+          here.
         </p>
       ) : (
-        <div className="mt-8 overflow-x-auto border border-charcoal/20 bg-white">
-          <table className="w-full min-w-3xl text-left text-sm">
-            <thead>
-              <tr className="border-b border-charcoal/20 text-xs tracking-wide text-black uppercase">
-                <th className="px-4 py-3 font-medium">When</th>
-                <th className="px-4 py-3 font-medium">Actor</th>
-                <th className="px-4 py-3 font-medium">Action</th>
-                <th className="px-4 py-3 font-medium">Entity</th>
-                <th className="px-4 py-3 font-medium">Change</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-charcoal/10">
-              {entries.map((entry) => (
-                <tr key={entry.id} className="align-top">
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {formatDateTime(entry.createdAt)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {entry.actorEmail ?? entry.actorId ?? "System"}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-black">
-                    {entry.action}
-                  </td>
-                  <td className="px-4 py-3">
-                    {entry.entity}
-                    {entry.entityId ? (
-                      <span className="block text-xs text-medium-grey">
-                        {entry.entityId}
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-3 text-xs break-all">
-                    <span className="block">Old: {shortJson(entry.oldValue)}</span>
-                    <span className="block">New: {shortJson(entry.newValue)}</span>
-                  </td>
+        <>
+          {/* Phone: stacked cards, nothing squeezes or wraps mid word. */}
+          <ul className="mt-8 space-y-3 md:hidden">
+            {entries.map((entry) => (
+              <li
+                key={entry.id}
+                className="border border-charcoal/15 bg-white p-4"
+              >
+                <p className="font-semibold text-black">
+                  {auditActionLabel(entry.action)}
+                </p>
+                <p className="mt-1 text-xs text-medium-grey">
+                  {formatDateTime(entry.createdAt)} ·{" "}
+                  {entry.actorEmail ?? "System"}
+                </p>
+                <p className="mt-2 text-sm">
+                  <EntityCell entry={entry} label={labelFor(entry)} />
+                </p>
+                <div className="mt-3 border-t border-charcoal/10 pt-3 text-sm text-charcoal">
+                  <ChangeLines entry={entry} />
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {/* Desktop: table with comfortable columns. */}
+          <div className={`${tableWrapClass} mt-8 hidden md:block`}>
+            <table className={`${tableClass} min-w-[900px]`}>
+              <thead>
+                <tr className={tableHeadRowClass}>
+                  <th className={thClass}>When</th>
+                  <th className={thClass}>Who</th>
+                  <th className={thClass}>What happened</th>
+                  <th className={thClass}>Record</th>
+                  <th className={thClass}>Change</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {entries.map((entry) => (
+                  <tr key={entry.id} className={tableRowClass}>
+                    <td className={`${tdClass} whitespace-nowrap text-charcoal`}>
+                      {formatDateTime(entry.createdAt)}
+                    </td>
+                    <td className={`${tdClass} min-w-44 break-words text-charcoal`}>
+                      {entry.actorEmail ?? "System"}
+                    </td>
+                    <td className={tdClass}>
+                      <span className="font-semibold text-black">
+                        {auditActionLabel(entry.action)}
+                      </span>
+                      <span className="block text-xs text-medium-grey">
+                        {entry.action}
+                      </span>
+                    </td>
+                    <td className={tdClass}>
+                      <EntityCell entry={entry} label={labelFor(entry)} />
+                    </td>
+                    <td className={`${tdClass} min-w-56 text-charcoal`}>
+                      <ChangeLines entry={entry} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

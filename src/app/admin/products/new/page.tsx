@@ -8,6 +8,8 @@ import {
   cardClass,
   formErrorClass,
   headingClass,
+  sectionTitleClass,
+  pageIntroClass,
 } from "@/components/forms";
 import SavedNotice from "@/components/SavedNotice";
 import ProductFields from "../ProductFields";
@@ -58,7 +60,7 @@ export default async function AdminNewProductPage({
   return (
     <div>
       <h1 className={headingClass}>New product</h1>
-      <p className="mt-2 text-sm text-medium-grey">
+      <p className={pageIntroClass}>
         <Link href="/admin/products" className="font-semibold text-black transition-opacity duration-200 hover:opacity-70">
           Back to products
         </Link>
@@ -73,7 +75,7 @@ export default async function AdminNewProductPage({
 
       <CreateProductForm action={createProductAction}>
         <section className={cardClass} aria-label="Product details">
-          <h2 className="text-lg font-semibold text-black">Details</h2>
+          <h2 className={sectionTitleClass}>Details</h2>
           <div className="mt-4">
             <ProductFields categories={categories} idPrefix="new" />
           </div>

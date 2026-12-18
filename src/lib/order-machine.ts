@@ -200,3 +200,29 @@ export const ORDER_STATUS_LABELS: Record<OrderStatusValue, string> = {
   return_requested: "Return requested",
   refunded: "Refunded",
 };
+
+/** Readable payment wording for admin and account screens. */
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cod: "Cash on Delivery",
+  easypaisa: "Easypaisa",
+  jazzcash: "JazzCash",
+  card: "Card",
+};
+
+export const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  unpaid: "Unpaid",
+  pending: "Payment pending",
+  paid: "Paid",
+  cod_collected: "Cash collected",
+  failed: "Payment failed",
+  partially_refunded: "Partly refunded",
+  refunded: "Refunded",
+};
+
+export function paymentMethodLabel(method: string): string {
+  return PAYMENT_METHOD_LABELS[method] ?? method;
+}
+
+export function paymentStatusLabel(status: string): string {
+  return PAYMENT_STATUS_LABELS[status] ?? status;
+}
